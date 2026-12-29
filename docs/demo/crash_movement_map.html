@@ -697,7 +697,7 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 .seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--link);color:#fff}
 #more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
 #morebox .f{max-width:100%;flex-wrap:wrap}#morebox select{max-width:100%;min-width:0}
-#nofilt{color:var(--muted)}.leaflet-control.covered{visibility:hidden}
+#yrs{color:var(--muted)}#yrs.on{color:inherit;font-weight:600}#filters.yo>:not(#yf):not(#fend){display:none}.leaflet-control.covered{visibility:hidden}
 #count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 #fon{color:var(--muted);font-size:13px}#here{flex-basis:100%;font-size:14px}#fon button{margin-left:6px}
@@ -802,7 +802,7 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:640px){#rkw{display:inline-flex;flex:1 1 100%;max-width:100%;flex-wrap:wrap;align-items:center;gap:6px 8px}#seg button{padding:3px 8px}}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
-  #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
+  #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden]):not(.yo)~#print{display:none}
   #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}
   #find{flex:1 1 0;min-width:0}#lk{flex:none}#filters[hidden]~#find{flex:1 1 13em}
   body:not(.printing) #filters.open #fend{display:flex;position:sticky;bottom:0;flex-basis:100%;align-items:center;gap:8px;margin-top:4px;padding:6px 0;background:var(--panel);border-top:1px solid var(--line)}
@@ -923,13 +923,12 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <header>
 <h1 id="title">Bike crashes, Claremont</h1>
 <span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><details id="lyr" class="lyr"><summary>Layers</summary><div id="lyrbox"></div></details><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
-<span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <button id="tools" type="button" aria-expanded="false" aria-label="Search, copy link and print"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
 <span id="filters">
 <span class="f"><label>Cyclists <select id="who"><option value="all">all ages</option><option value="child">18 or under</option><option value="adult">adult</option></select></label><button type="button" class="def" data-term="age" aria-label="What the age groups mean">?</button></span>
 <label>Area <select id="area"><option value="la">Claremont</option><option value="all">whole area</option></select></label>
-<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label><label>to <input type="number" id="y1" aria-label="To year"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
+<span class="f" id="yf"><label>Years <input type="number" id="y0" aria-label="From year"></label><label>to <input type="number" id="y1" aria-label="To year"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
 <span id="more"><button id="moretog" type="button" aria-expanded="false" aria-controls="morebox">More filters</button><span id="morebox" hidden>
 <span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 <span class="f"><label for="cause">Cause</label><button type="button" class="def" data-term="cause" aria-label="What cause means">?</button><select id="cause"><option value="">any cause</option></select></span>
@@ -939,6 +938,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <button id="reset" type="button">Reset filters</button></span></span>
 <span id="fend"><span id="fsum" aria-hidden="true"></span><button id="freset" type="button">Reset filters</button><button id="fdone" type="button">Done</button></span>
 </span>
+<span id="yrs" hidden><span id="yrsay" role="status"></span> <button type="button" class="lk screen" id="yrgo"></button></span>
 <button id="print" type="button">Print<span class="w"> this view</span></button>
 <div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
 <span id="lk"><button id="link" type="button">Copy link<span class="w"> to this view</span></button><span id="lkb"><span id="linked" role="status"></span><input id="linkf" type="text" readonly hidden aria-label="Link to this view, to copy by hand"></span></span>
@@ -1756,15 +1756,15 @@ function cornerCard({v,n,e,k,la,lo}){const key=at(la,lo),odd=v==="unusual",rs=cr
 <p class="big">${N?`${crashN(N)}${SINCE?` since ${SINCE}`:""}.`:"No bike crash at this intersection is on this map."}<br>${howBad(rs)}</p>${ch&&ch.s==="risky"?`<p>${esc(ch.t)}</p>`:""}${
 few?`<p><b>Too few to be sure.</b> It is listed because similar corners usually have fewer.</p>`:odd&&N?`<div class="cmp"><span>This corner</span><span>${bar(N,UCOL[1])}${N}</span><span>Similar corners</span><span>${bar(k.t,"#9aa5aa")}${whole(k.t)}</span></div>`:
 est?`<p>Our estimate: ${whole(est)} ${isAre(est<1?1:Math.round(est),"bike crash","bike crashes")} ${esc(PER)}.</p>`:""}${
-p&&N?`<p><b>Most common:</b> ${esc(k.m||inWords(p[2]))} (${p[0]} of ${p[1]}).</p>`:""}${changed&&!(ch&&ch.s==="risky")?`<p><b>Changed:</b> ${esc(changed)}${/[.]$/.test(changed)?"":"."}</p>`:""}<div class="stu">${few&&k.sd?`<p>${esc(k.w.split(/\. (?=[A-Z])/).pop())}</p>`:""}</div><div class="go">${
-N?`<a href="#" role="button" data-see="${la},${lo}">${isAre(N,"See the crash",`See the ${N} crashes`)}</a>`:""}</div>${T.svg?`<div class="tl">${T.svg}<div class="tl-key">${sevKey(rs)}</div></div>`:""}${
+p&&N?`<p><b>Most common:</b> ${esc(k.m||inWords(p[2]))} (${p[0]} of ${p[1]}).</p>`:""}${changed&&!(ch&&ch.s==="risky")?`<p><b>Changed:</b> ${esc(changed)}${/[.]$/.test(changed)?"":"."}</p>`:""}<div class="stu">${few&&k.sd?`<p>${esc(k.w.split(/\. (?=[A-Z])/).pop())}</p>`:""}</div><div class="go" data-go="${key}">${yrGo(key)}</div>${T.svg?`<div class="tl">${T.svg}<div class="tl-key">${sevKey(rs)}</div></div>`:""}${
 ""}${mate?`<p>${odd?`Also on the Risky list, ${mate.c} of ${RANKED.length}.`:`Also a stand-out, ${mate.c} of ${UNUSUAL.c.length}.`}</p>`:""}
 <details class="abt"><summary>About these numbers</summary>${fold}${odd?streetNote(k):""}${kd?`<p>${kindLine(kd)} ${kindSee(kd)}</p>`:""}<div class="stf"></div>${T.list||""}</details></div>`;}
 const monthOf=s=>{const [y,m]=s.split("-"),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return m?`${M[+m-1]} ${y}`:y;};
 
-// Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
-const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
-  L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
+// Underneath, the recorded bike crashes of the years as faint grey dots, for context: where the crashes are, and where these corners stand among them.
+const unContext=L_.layerGroup().addTo(unLayer);let unMade=null; // the years its dots are of
+const makeUn=()=>{const y=yrKey();if(unMade===y)return;unMade=y;unContext.clearLayers();const seenAt=new Set();for(const r of yrRows()){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
+  L_.circleMarker([r.lat,r.lon],{radius:Math.max(1,3*modelK("unusual")),stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(unContext);}};
 // The first in the list on top. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.c-a.c)){const c=cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k),CARDED).addTo(unLayer),k.lat,k.lon,unAt,unAll);c.rank=k.c;unOf.set(k.c,c);}
 // The model views' circles too are drawn at one share (modelK) of full size, for the map and the zoom, so that a dense city's do not cover one
@@ -1857,10 +1857,11 @@ function stName(){stNames.clearLayers();for(const e of stHid)e.style.display="";
   for(const o of said)if(used.some(b=>stCovers(b,o,1))){o.e.style.display="none";stHid.push(o.e);}}
 // The recorded crashes in the streets' own view: none until the map is close enough to tell them apart (STZOOM), then those on
 // the listed streets as on the crashes view and the rest small and gray under the streets; closer still, all as their diagrams.
-const stSee=(z=map.getZoom())=>z>=STZOOM,stDots=L_.layerGroup(),stCounts=L_.layerGroup().addTo(stDots),stGray=L_.svg({pane:"stgray",padding:.3}),stOver=L_.svg({pane:"stdots",padding:.3});let stDotsOf=null,stDotsAt="";
+const stSee=(z=map.getZoom())=>z>=STZOOM,stDots=L_.layerGroup(),stCounts=L_.layerGroup().addTo(stDots),stGray=L_.svg({pane:"stgray",padding:.3}),stOver=L_.svg({pane:"stdots",padding:.3});let stDotsOf=null,stDotsY=null,stDotsAt="";
 function stCrashes(){if(!(stv()&&marked.has("crashes")&&stSee()&&level()<2)){stDots.remove();return;}
-  stDots.addTo(map);const z=map.getZoom();if(!stDotsOf){stDotsOf=[];
-    for(const on of STC?[false,true]:[true])for(const o of spotsOf(DATA.filter((r,i)=>!STC||STON.has(i)===on))){
+  stDots.addTo(map);const z=map.getZoom(),y=yrKey();if(stDotsY!==y){stDotsY=y;stDotsAt="";for(const [m] of stDotsOf||[])stDots.removeLayer(m);stDotsOf=null;}
+  if(!stDotsOf){stDotsOf=[];
+    for(const on of STC?[false,true]:[true])for(const o of spotsOf(DATA.filter((r,i)=>yrIn(r,y)&&(!STC||STON.has(i)===on)))){
       const m=L_.circleMarker(o.w,on?{renderer:stOver,radius:4,color:edge(o.sv),weight:1.2,fillColor:sevc(o.sv),fillOpacity:.95}:{renderer:stGray,radius:3,stroke:false,fillColor:"#7d868d",fillOpacity:.55}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name));stDotsOf.push([m,o,on]);}}
   if(stDotsAt===String(z))return;stDotsAt=String(z);stCounts.clearLayers();
   for(const [m,o,on] of stDotsOf){const R=o.n===1&&o.mid?midR(o.mid):dotR(o.n),g=on?R:Math.max(1.35,Math.min(6,.55*R));m.setRadius(g);m.addTo(stDots);
@@ -1911,15 +1912,39 @@ const mkCap=()=>map.getSize().x<500?10:20,mkCapped=()=>marked.has("unusual")&&UN
 const ringed=()=>new Set(marked.has("unusual")?(mkCapped()?UNUSUAL.c.slice(0,mkCap()):UNUSUAL.c).map(k=>at(k.lat,k.lon)):[]);
 const markedCorners=()=>{const out=[];if(marked.has("unusual"))for(const k of mkCapped()?UNUSUAL.c.slice(0,mkCap()):UNUSUAL.c)out.push({key:at(k.lat,k.lon),lat:k.lat,lon:k.lon,n:k.n});
   if(marked.has("risk"))for(const k of RANKED){const key=at(k.lat,k.lon);if(!out.some(o=>o.key===key))out.push({key,lat:k.lat,lon:k.lon,n:k.n});}return out;};
+// The years are the one filter that acts in the model's views, and only on the recorded crashes drawn there: the ranks, rings, lists
+// and a corner's own counts are of every year. Years at fault draw no crash, as in the crashes view (see yearFault).
+const yrKey=()=>yearFault().says?"":$("y0").value+"-"+$("y1").value,yrIn=(r,k=yrKey())=>{const [a,b]=k.split("-");return !!k&&r.y>=+a&&r.y<=+b;};
+const yrRows=()=>{const k=yrKey();return DATA.filter(r=>yrIn(r,k));};
+const yrCut=()=>START.some(([i,v])=>(i==="y0"||i==="y1")&&asIs(i)!==v),yrSpan=()=>+$("y0").value===+$("y1").value?String(+$("y0").value):`${+$("y0").value}–${+$("y1").value}`;
+const yrAll=()=>{for(const [i,v] of START)if(i==="y0"||i==="y1")$(i).value=v;};
+const yrLayer=()=>yearFault().says?"Recorded crashes (none: see the years)":yrCut()?`Recorded crashes (${yrSpan()} only)`:"Recorded crashes (every one on this map)";
+// The way from a corner's card to its crashes, which opens them with the years as set: so it counts those, or puts every year back.
+function yrGo(key){const [la,lo]=key.split(",").map(Number),rs=crashesAt(key),N=rs.length;if(!N)return "";
+  const n=shown()==="crashes"?N:rs.filter(r=>yrIn(r)).length,to=(says,every="")=>`<a href="#" role="button" data-see="${la},${lo}"${every}>${says}</a>`;
+  if(n===N)return to(isAre(N,"See the crash",`See the ${N} crashes`));
+  const all=to(isAre(N,"See the crash",`See all ${N} crashes`),' data-every="1"');if(yearFault().says)return all;
+  return n?`<p class="yn">${n} of ${N} crashes here ${isAre(n,"is","are")} from ${yrSpan()}.</p>`+to(isAre(n,`See the crash from ${yrSpan()}`,`See the ${n} crashes from ${yrSpan()}`)):
+    `<p class="yn">${isAre(N,`The crash here is not from ${yrSpan()}.`,`None of the ${N} crashes here is from ${yrSpan()}.`)}</p>`+all;}
+// What the years do in a model's view, said by the filters: what is drawn, and the way to the rest.
+// Whether the view draws recorded crashes at all: its layer, or the stand-out view's grey dots.
+const yrOn=()=>marked.has("crashes")||odd();
+function yrSay(){const v=shown(),on=yrOn(),bad=yearFault().says,cut=yrCut(),box=$("yrs"),go=$("yrgo");
+  box.hidden=v==="crashes"||!DATA.length;$("filters").classList.toggle("yo",v!=="crashes");if(box.hidden)return;
+  const says=bad?`${bad} No recorded crash is drawn.`:!on?"The years act on recorded crashes, which are not shown in this view.":
+    cut?`Crashes drawn: ${yrSpan()} only. Ranks, rings and lists stay the same.`:"The years choose which recorded crashes are drawn. Ranks, rings and lists stay the same.";
+  if($("yrsay").textContent!==says)$("yrsay").textContent=says;
+  box.classList.toggle("on",!!bad||on&&cut);go.hidden=!bad&&on&&!cut;go.dataset.do=bad||on?"all":"show";go.textContent=bad||on?"Every year":"Show them";
+  for(const g of document.querySelectorAll("[data-go]"))g.innerHTML=yrGo(g.dataset.go);}
 // The recorded crashes in a model's view: a dot per place, sized by its crashes and coloured by the worst injury, under the circles.
-const WORST={"1":0,"2":1,"3":2,"4":3,"0":4},ovCrash=L_.layerGroup();let ovMade=false;
-const ovPop=(la,lo,n,sv,name)=>`<b>${esc(name||"Recorded bike crashes")}</b><br>${n} bike crash${n===1?"":"es"} on this map; worst injury: ${esc(SEV[sv]||SEV["0"]||"none recorded")}.${see(la,lo)}`;
+const WORST={"1":0,"2":1,"3":2,"4":3,"0":4},ovCrash=L_.layerGroup();let ovMade=null; // the years its dots are of
+const ovPop=(la,lo,n,sv,name)=>`<b>${esc(name||"Recorded bike crashes")}</b><br>${n} bike crash${n===1?"":"es"} on this map; worst injury: ${esc(SEV[sv]||SEV["0"]||"none recorded")}.${yrCut()?` Crashes drawn: ${yrSpan()} only.`:""}${see(la,lo)}`;
 // The places of some crashes, the most crashes first: how many, the worst injury, the corner's name (mid: the crash itself, away from one).
 const spotsOf=rows=>{const by=new Map();
   for(const r of rows){const w=where(r),k=at(w[0],w[1]),s=String(r.sv in WORST?r.sv:"0"),o=by.get(k),sited=r.si!==null&&SITE[r.si];
     if(!o)by.set(k,{w,n:1,sv:s,name:sited?SITE[r.si].n:"",mid:sited?null:r});else{o.n++;if(WORST[s]<WORST[o.sv])o.sv=s;}}
   return [...by.values()].sort((a,b)=>b.n-a.n);};
-const makeOv=()=>{if(ovMade)return;ovMade=true;const by=spotsOf(DATA);
+const makeOv=()=>{const y=yrKey();if(ovMade===y)return;ovMade=y;ovCrash.clearLayers();const by=spotsOf(yrRows());
   for(const o of by)L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(o.sv),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);};
 // A mark is sized by what it surrounds: the circle of every crash on the map at its corner (not those the filters keep, so the
 // filters never change a mark: CMM-01), the model's circle in its own view, or a small default.
@@ -1933,21 +1958,21 @@ const crashesOn=key=>{if(!allAt)allAt=new Map();if(!allAt.has(key))allAt.set(key
 const drawnR=(m,key)=>m.has(key)?m.get(key).getRadius():6;
 // At collision-diagram zoom the recorded crashes in a model's view are their collision diagrams, so that a corner's crashes read
 // one by one inside its ring or square rather than as dots on top of each other. They are laid out as on the crashes view, from
-// every crash on this map (no filter, as the dots), above the model's circles and below the marks' lines, and the view's own
+// every crash of the chosen years (no other filter, as the dots), above the model's circles and below the marks' lines, and the view's own
 // corners get their ring or square (see drawMarks). Only those near the
 // window are drawn, and kept while the map moves at one zoom; a diagram whose pop-up is open stays, and a new zoom gives its
 // pop-up to the diagram of the same crash.
 {const dp=map.createPane("ovd");dp.style.zIndex=445;} // above the model's circles (corners, 440), below the marks' lines (455)
-const ovDia=L_.layerGroup(),ovOf=new Map();let ovZ=null,ovF=null; // ovF: the intersection whose folded drawings the marks were made showing (see faintAt)
+const ovDia=L_.layerGroup(),ovOf=new Map();let ovY="",ovZ=null,ovF=null; // ovF: the intersection whose folded drawings the marks were made showing (see faintAt)
 function ovDiagrams(on){
   if(!on){ovDia.remove();ovDia.clearLayers();ovOf.clear();ovZ=null;return;}
-  ovDia.addTo(map);layout(DATA);const z=map.getZoom(),size=map.getSize(),open=ms=>ms.find(m=>m.of&&m.isPopupOpen());let pop=null,was=null;
-  if(z!==ovZ||faintAt!==ovF){ovZ=z;ovF=faintAt;for(const ms of ovOf.values()){const m=open(ms);if(m){pop=m.getPopup();was=m;m.unbindPopup();}}ovDia.clearLayers();ovOf.clear();}
+  const rows=yrRows(),y=yrKey();ovDia.addTo(map);layout(rows);const z=map.getZoom(),size=map.getSize(),open=ms=>ms.find(m=>m.of&&m.isPopupOpen());let pop=null,was=null;
+  if(z!==ovZ||faintAt!==ovF||y!==ovY){ovZ=z;ovF=faintAt;ovY=y;for(const ms of ovOf.values()){const m=open(ms);if(m){pop=m.getPopup();was=m;m.unbindPopup();}}ovDia.clearLayers();ovOf.clear();}
   // Kept by what they are of: a crash away from an intersection, or an intersection (all its marks: see cornerMarks).
   const near=q=>q.x>=-80&&q.y>=-80&&q.x<=size.x+80&&q.y<=size.y+80,nearby=k=>SITE[k.i]===k?near(map.latLngToContainerPoint([k.lat,k.lon])):near(drawnPx(k));
   const put=(k,ms)=>ovOf.set(k,ms.map(x=>{if(x.of){x.m.of=x.of;x.m.many=!!x.many;x.m.html=x.html;x.m.bindPopup(x.html);}return x.m.addTo(ovDia);}));
   for(const [k,ms] of ovOf)if(!nearby(k)&&!open(ms)){for(const m of ms)ovDia.removeLayer(m);ovOf.delete(k);}
-  for(const r of DATA)if(!r.g&&!ovOf.has(r)&&(was&&was.of===r||nearby(r)))
+  for(const r of rows)if(!r.g&&!ovOf.has(r)&&(was&&was.of===r||nearby(r)))
     put(r,[{m:L_.marker(where(r),{pane:"ovd",icon:diagram(r),title:`${r.st||"Location not named"}, ${r.ym}`}),of:r,html:()=>popup(r)}]);
   for(const [si,gs] of GROUPS){const s=SITE[si];if(!ovOf.has(s)&&(was&&(was.of===s||gs.some(g=>g.rs.includes(was.of)))||nearby(s)))put(s,cornerMarks(si,gs,"ovd"));}
   // The pop-up that was open goes to the mark that now stands for the same crash, crashes or intersection; with none, it closes.
@@ -1957,7 +1982,7 @@ function drawMarks(){sizeModel();const v=shown(),lv=level(),crash=v!=="crashes"&
   stDraw();if(crash&&lv<2&&v!=="streets"){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
   ovDiagrams(crash&&lv===2);
   if(v!=="streets"&&marked.has("streets"))stMark.addTo(map);else stMark.remove();
-  if(v==="unusual"){if(crash)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
+  if(v==="unusual"){if(crash)unContext.remove();else{makeUn();unContext.addTo(unLayer);}} // the faint grey dots, when the crashes are not drawn themselves
   // The marks change only with the view, the zoom and the choice: a move alone (a pop-up's own pan into view, say) keeps them,
   // and with them a mark's open pop-up (CLV-01).
   const sig=[v,map.getZoom(),modelK(v),map.getSize().x<500,[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
@@ -2163,13 +2188,17 @@ const showView=(v,to)=>{hk=null;leftAt[curView]=[map.getCenter(),map.getZoom()];
 byId("view").addEventListener("change",()=>{spot="";showView(shown());});
 // A corner's pop-up leads to its crashes: the recorded crashes at that place, close enough for the collision diagrams. The reader is
 // not to arrive at an empty map: where the Area filter would hide any of the corner's crashes, Area is widened to all the map holds.
-// The other filters stay as they were, and while any is on the header says so beside the count, with a way to every crash there (see head).
+// From a model's view, whose links count the crashes of the years whatever the other filters were left at, those go back to the start where
+// they would hide any of the crashes counted. From the crashes themselves they stay as they were, and while any is on the header says so
+// beside the count, with a way to every crash there (see head).
 // openZoom: the zoom at which an intersection's crashes are drawn (see opensAt), as close as the map goes: of the crashes that match
-// the filters, or of all of them (`every`), which a view of the model's corners draws.
-const openZoom=(k,every=shown()!=="crashes")=>{const s=siteBy.get(k),rs=s?DATA.filter(r=>r.si===s.i&&(every||keep(r))):[];
+// the filters, or of all in the chosen years (`every`), which a view of the model's corners draws.
+const openZoom=(k,every=shown()!=="crashes")=>{const s=siteBy.get(k),rs=s?DATA.filter(r=>r.si===s.i&&(every?yrIn(r):keep(r))):[];
   return Math.min(map.getMaxZoom?map.getMaxZoom():20,DIRECTED&&rs.length?opensAt(rs,scale()*Math.pow(2,17-map.getZoom()),pinned):17);};
-const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";spot=key;showView("crashes",[ll,Math.max(18,openZoom(key,false))]);};
-document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();seeAt(a.dataset.see.split(",").map(Number));});
+const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";
+  if(shown()!=="crashes"&&crashesAt(key).some(r=>yrIn(r)&&!keep(r)))for(const [i,v] of START){if(i==="area"||i==="y0"||i==="y1")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}
+  spot=key;showView("crashes",[ll,Math.max(18,openZoom(key,false))]);};
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();if(a.dataset.every)yrAll();seeAt(a.dataset.see.split(",").map(Number));});
 // A kind that stands out at a corner: its crashes, with the others drawn faint.
 // One pick at a time: the kind's takes the place of a picked pattern. The filters go back to the start where they would
 // hide any of its crashes, so the pick is never empty (KM-02); Area is widened as for any corner (seeAt).
@@ -2291,7 +2320,9 @@ $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.conta
 // On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
 // (the one under More filters is hidden there) and Done, which puts the filters away as set and gives the focus back to
 // Filters. Escape in them does the same, once More filters is closed (Escape closes that first).
-$("freset").addEventListener("click",()=>$("reset").click());
+$("freset").addEventListener("click",()=>{if(shown()==="crashes")$("reset").click();else yrBack();});
+const yrBack=()=>{yrAll();yrDraw();},yrDraw=()=>{if(shown()!=="crashes"){legendLevel=-1;legend();}draw();}; // a model view's key says the years drawn
+$("yrgo").addEventListener("click",()=>{if($("yrgo").dataset.do==="show"){tick("crashes",true);yrDraw();}else yrBack();const y=$("y0");if($("yrgo").hidden&&y.offsetParent)y.focus();});
 $("fdone").addEventListener("click",()=>{if($("filters").classList.contains("open"))$("ftog").click();$("ftog").focus();});
 $("filters").addEventListener("keydown",e=>{if(e.key==="Escape"&&phone()&&$("morebox").hidden&&$("filters").classList.contains("open"))$("fdone").click();});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
@@ -2483,7 +2514,7 @@ const SITE_NAME=(document.querySelector('meta[name="crash-map-site"]')||{}).cont
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=titled();document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the heading and the browser's tab name the city and what is shown
-  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";document.body.classList.toggle("filtering",shown()==="crashes"&&$("filters").classList.contains("open"));$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("nofilt").hidden=shown()==="crashes";seg();
+  const model=shown()!=="crashes";$("filters").hidden=$("ftog").hidden=model&&!DATA.length;document.body.classList.toggle("filtering",!$("filters").hidden&&$("filters").classList.contains("open"));$("ftog").innerHTML=model?"Years"+(yrCut()?` (${esc($("y0").value)}–${esc($("y1").value)})`:""):"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");yrSay();seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
   if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
@@ -2493,7 +2524,7 @@ function head(n,lv){
   {const sk=spotted(),hr=sk?crashesAt(sk):[],hs=hr.find(r=>r.si!==null&&r.si!==undefined&&SITE[r.si]);$("here").hidden=!sk;
    if(sk){const n=hr.filter(r=>passes(r)).length;$("here").innerHTML=`<b>${esc(hs?SITE[hs.si].n:"This intersection")}</b>: ${num(hr.length)} bike crash${hr.length===1?"":"es"} recorded here${n<hr.length?`, ${num(n)} shown with the filters on`:""}`;}}
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
-  $("fsum").textContent=bad||`${num(n)} crash${n===1?"":"es"} match${n===1?"es":""}`;
+  if(model)$("fsum").textContent=bad||`${num(yrRows().length)} of ${num(DATA.length)} crashes`;else $("fsum").textContent=bad||`${num(n)} crash${n===1?"":"es"} match${n===1?"es":""}`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} intersection${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} intersection${UNUSUAL.c.length===1?"":"s"} with more crashes than similar ones`
     :stv()?`${STUDY.length} street${STUDY.length===1?"":"s"} to study`
@@ -2709,7 +2740,7 @@ function panel(lv,rows,all=rows,more=0){
 map.on("click",e=>{const o=e.originalEvent||{};if(level()===2||shown()!=="crashes"||(o.pointerType||(window.matchMedia&&matchMedia("(pointer:coarse)").matches?"touch":""))!=="touch")return;
   let best=null,d=8;for(const m of layer.getLayers()){if(!m.of||!m.getRadius)continue;const p=map.latLngToContainerPoint(m.getLatLng()),q=Math.hypot(p.x-e.containerPoint.x,p.y-e.containerPoint.y);if(q<=d){d=q;best=m;}}
   if(best)best.openPopup();});
-map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";hk=null;draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
+map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";hk=null;yrDraw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
 function filters(){if(shown()!=="crashes")return ""; // the model's corners: no filter had a part in them
   const n=DATA.filter(r=>keep(r)).length;
   const t=[`${num(n)} bike crash${n===1?"":"es"} recorded by police`,`${$("y0").value}–${$("y1").value}`,$("who").selectedOptions[0].text==="all ages"?"cyclists of all ages":"cyclists "+$("who").selectedOptions[0].text,$("area").selectedOptions[0].text];
@@ -2724,7 +2755,7 @@ const drawnMarks=()=>[...marked].filter(o=>o!=="crashes"||!stv()||stSee());
 const alsoShown=()=>"also shown: "+[drawnMarks().includes("crashes")?"recorded crashes":"",marked.has("unusual")?"more crashes than similar intersections":"",marked.has("risk")?`risky top ${RANKED.length}`:"",marked.has("streets")?`streets to study (${STUDY.length})`:"",marked.has("changed")?"changed corners, still watching":"",marked.has("kinds")?`one kind of crash unusually common (${KINDS.length})`:""].filter(Boolean).join(", ");
 // The paper's foot: the reporting warning and what the records miss, the sources (in the markup), the address of this
 // view and the date. On the site the page's name is the site's, beside the title.
-const onPaper=()=>{const f=filters(),i=f.indexOf(" recorded");$("pfilters").innerHTML=i>0?`<b>${esc(f.slice(0,i))}</b>${esc(f.slice(i))}`:drawnMarks().length?esc(alsoShown()):""; // a model view: its other layers shown (CLV-02)
+const onPaper=()=>{const model=shown()!=="crashes",yrs=!drawnMarks().includes("crashes")&&!odd()?"":yearFault().says?" · no crash drawn: see the years":yrCut()?` · crashes drawn: ${yrSpan()} only`:"",f=filters(),i=f.indexOf(" recorded");$("pfilters").innerHTML=i>0?`<b>${esc(f.slice(0,i))}</b>${esc(f.slice(i))}`:model?esc((drawnMarks().length?alsoShown()+yrs:yrs.slice(3))):""; // a model view: its other layers shown (CLV-02), and the years drawn
   $("psite").hidden=!byId("site-bar");$("ppats").innerHTML="";
   $("pwarn").innerHTML=REPORTING.map((w,i)=>`<b>${esc(i?w.slice(0,w.indexOf(". ")+1||w.length):w)}</b> `).join("")+esc(MISSEDTEXT);
   const u=/^https?:/.test(location.protocol||"")?location.host+location.pathname+location.search+location.hash:"";
@@ -2780,7 +2811,7 @@ function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");le
     const nb=box.querySelector(`input[data-mk="${b.dataset.mk}"]`);if(nb&&nb.focus)nb.focus();draw();};}
 const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os.length)return "";
   const sw=inner=>`<svg width="26" height="22" viewBox="-13 -11 26 22" aria-hidden="true">${inner}</svg>`,row=(o,svg,text)=>os.includes(o)?`<label data-on="${(inPrint?drawnMarks().includes(o):marked.has(o))?1:0}"><input type="checkbox" data-mk="${o}"${marked.has(o)?" checked":""}>${svg}${text}</label>`:"";
-  return (menu?"":"<b>Also show</b>")+row("crashes",sw(`<circle cx="-4" cy="2" r="3.5" fill="${sevc("3")}"/><circle cx="4" cy="-2" r="4.5" fill="${sevc("2")}"/>`),v!=="streets"||level()===2?"Recorded crashes (every one on this map)":stSee()?"Recorded crashes (every one on this map)"+(STC?", gray away from these streets":""):"Recorded crashes (drawn once you zoom in)")+
+  return (menu?"":"<b>Also show</b>")+row("crashes",sw(`<circle cx="-4" cy="2" r="3.5" fill="${sevc("3")}"/><circle cx="4" cy="-2" r="4.5" fill="${sevc("2")}"/>`),v!=="streets"||level()===2?yrLayer():stSee()?yrLayer()+(STC?", gray away from these streets":""):"Recorded crashes (drawn once you zoom in)")+
     row("unusual",sw(`<circle r="5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/><circle r="8.5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/>`),`More crashes than similar intersections (${UNUSUAL.c.length>mkCap()&&level()===0?`top ${mkCap()} of ${num(UNUSUAL.c.length)} at this zoom`:num(UNUSUAL.c.length)})`)+
     row("risk",sw(`<rect x="-8" y="-8" width="16" height="16" rx="2" fill="none" stroke="${MKBLUE}" stroke-width="3"/>`),`Risky intersections: the model's top ${RANKED.length}`)+
     row("kinds",sw(`<path d="M0 -9L9 0L0 9L-9 0Z" fill="none" stroke="${KCOL}" stroke-width="2.5"/>`),`One kind of crash unusually common (${KINDS.length})`)+
@@ -2863,7 +2894,7 @@ function unusualLegend(){
   return `<b>More crashes than similar intersections</b>`+
     (hi>lo?`<div>${udot(true,oddR(lo))} ${udot(true,oddR(hi))} bigger: more extra bike crashes</div>`:"")+
     `<div>${udot(true)} hard to explain by chance</div><div>${udot(false)} could still be chance</div>`+(FEWO?`<div>${udot(false)} only ${FEWO} crashes: too few to be sure</div>`:"")+ // what a circle is: said once, at the head of the list (UNNOTE)
-    (marked.has("crashes")?"":`<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`)+ // gone with the crashes themselves drawn (CLV-03)
+    (marked.has("crashes")?"":`<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> ${yrCut()&&!yearFault().says?`recorded bike crashes, for context (${yrSpan()} only)`:"recorded bike crashes, for context"}</div>`)+ // gone with the crashes themselves drawn (CLV-03)
     `<div style='color:#5d646c'>The number on a circle is the intersection's number in the list.${numbered(Math.min(UNUSUAL.c.length,UCAP))<Math.min(UNUSUAL.c.length,UCAP)?` The first ${numbered(UNUSUAL.c.length)} are numbered; zoom in for more numbers.`:""}</div>`+(UNUSUAL.c.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the intersection's record. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-more-crashes-than-similar-intersections" target="_blank" rel="noopener">How these intersections are found</a></div>`;}
