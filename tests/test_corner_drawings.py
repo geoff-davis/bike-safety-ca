@@ -115,6 +115,8 @@ function layout(rows){GROUPS=new Map(zoom!==19?[]:rows[0].si?[[1,[{t:"c",rs:rows
     assert corner_drawings.kinds(page, [A, B], 19) == {
         A: {
             "grouped": True,
+            "box": True,
+            "counted": False,
             "onward": False,
             "straight": False,
             "drawn": [["a", "a"], ["b"]],
@@ -122,6 +124,8 @@ function layout(rows){GROUPS=new Map(zoom!==19?[]:rows[0].si?[[1,[{t:"c",rs:rows
         },
         B: {
             "grouped": True,
+            "box": False,
+            "counted": True,
             "onward": False,
             "straight": False,
             "drawn": [],

@@ -351,7 +351,8 @@ def sketchable(n: int, line: bool = False) -> deck.Corner:
 
 def held_at(n: int, drawn: list[list[str]], worst: str = "3344") -> dict[Any, Any]:
     every = [[RIGHT, sv] for sv in worst] + [[LEFT, "1"]] * 3
-    lines = {"onward": True, "straight": False}
+    left = sum(map(len, drawn)) < len(every)
+    lines = {"onward": True, "straight": False, "box": left}
     return {(37 + n / 10, -122.1): {"grouped": True, "drawn": drawn, "all": every} | lines}
 
 
