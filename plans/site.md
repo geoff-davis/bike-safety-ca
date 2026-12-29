@@ -489,6 +489,26 @@ biking map and Oakland's walking map at both widths; and 154 report, briefing, s
 and findings addresses returning 404. Known gaps: 3 corner pages and 26 places on city
 pages say "On the city boundary" with no name, as no other city is within 30 m.
 
+Published on 2026-12-29 at 14:49 UTC, from main `4b3f0e9`: deployment `eb20e0e2`;
+the one before it, `600c9133`, is the rollback. City pages have a new section order:
+the figures, the slide tour and a short row of links, the intersection lists, the crash
+maps with a button each for biking and walking, streets to study, routes, changed
+corners, hospital figures and "Take it to a meeting"; long lists and the
+missing-reports chart fold. The front page's dots count bike and pedestrian crashes
+together, and a walking example stands beside the biking one (PR 590). The maps are the
+same (folders `_2026-12-28c`). 1,098 pages, 749 of them corners;
+`site/published-corners.txt` is unchanged by this publish. Built from the merged main
+and checked before the upload: no report, briefing or findings files
+(`site/publishable.py`) and no links to them; `noindex` in `_headers`; all 749 corner
+addresses published before and all 1,097 addresses of the live sitemap present; no
+broken link among 20,644 between pages; and the front page, Los Altos, San Francisco
+and Alameda at 390 and 1280 px, with Alameda's "one police agency stopped reporting"
+link opening its folded chart. Uploaded once, with the `wrangler` command of `make
+publish`. Checked live: 1,107 page, script, style and text files load, send `noindex` and match
+the build, apart from what Cloudflare adds or hides (email addresses, its script); the same four pages at both widths; and 110 report,
+briefing, residents' and slides addresses returning 404. Seconds after the upload one
+load of Los Altos still gave the old page; every later one gave the new.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
