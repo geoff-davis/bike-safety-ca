@@ -809,6 +809,14 @@ main{flex:1;display:flex;min-height:0}
   #fsum{flex:1;min-width:0;font-weight:600;font-size:15px}#fend button{padding:0 14px}#morebox #reset{display:none}
   body.filtering:not(.printing) #count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 #fend{display:none}
+/*! The filters wait behind their button at every width, which leaves the room to the map: open, they are the last row above it. The years'
+   sentence stays in sight while it has something to say (a part of the crashes, or a wrong year). */
+@media screen{#ftog{display:inline-block}#ftog[aria-expanded=true]{background:var(--line)}#ftog.on{font-weight:600}
+  #filters:not(.open),#filters:not(.open)~#yrs:not(.on){display:none}#ftog[hidden],#yrs[hidden],#filters[hidden]{display:none}}
+/*! The open row is a little lower and closer than the others, so the map is no smaller than when the filters were always out. */
+@media screen and (min-width:761px){#filters.open{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;flex-basis:100%;order:11;margin-top:-6px}#filters.open #area{max-width:15em}#filters.open #moretog,#filters.open~#yrs button{padding-block:1px}
+  header:has(#filters.open.yo)::after{content:"";flex-basis:100%;height:0;order:10}#filters.open.yo{flex-basis:auto;margin-top:-14px}#filters.open.yo~#yrs{order:12;margin-top:-14px}}
+@media screen and (max-width:480px){#rkw{flex:1 1 230px!important;min-width:0}#rkw #seg{flex:1 1 230px;min-width:0}#rkw #seg button{flex:1 1 auto}#ftog{flex:none;padding:0 8px}}
 .card{font-family:system-ui,sans-serif;font-size:14px;line-height:1.4;color:var(--ink)}.card p{margin:0 0 7px}.card .cn{font-size:16px;line-height:1.25;margin:0 22px 1px 0}.card .cn:focus{outline:none}
 .card .cwhere{font-size:12.5px;color:#5d646c;margin-bottom:6px}.card .big{font-size:16px;font-weight:700;line-height:1.3}
 .card .cmp{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;font-size:13px;margin:0 0 7px}.card .cmp i{display:inline-block;height:11px;border-radius:2px;vertical-align:-1px;margin-right:6px}
@@ -2296,7 +2304,7 @@ $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.incl
 // "Show every crash here" (see seeAt): every filter but Area as the page opens with it, and no picked pattern; the map stays where it
 // is. The button goes with the filters it put back, so the focus goes to the map: not to the top of the page.
 $("allhere").addEventListener("click",()=>{for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();byId("map").focus({preventScroll:true});});
-// On a narrow screen the filters are put away behind their button until asked for: open, they took most of the screen above the map.
+// The filters are put away behind their button until asked for, at every width: the room is the map's.
 // The view switch: three buttons over the Show menu, which keeps the view as before.
 let mxWords=()=>{}; // the whole-screen map's words for its view (see mxsay), told with the buttons however the view came to change
 const seg=()=>{for(const v of Object.keys(VIEWS)){const b=$("v-"+v);if(b)b.setAttribute("aria-pressed",String(v===shown()));}mxWords();};
@@ -2316,15 +2324,15 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden
   moreOpen(false);if(inside)$("moretog").focus();});
 // On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
-  document.body.classList.toggle("filtering",open);if(open)sheet(false);});
+  document.body.classList.toggle("filtering",open);if(phone()||maxed){if(open)sheet(false);}else draw();}); // beside the map the panel keeps its place, and the map is told its new height (see head)
 // On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
 // (the one under More filters is hidden there) and Done, which puts the filters away as set and gives the focus back to
 // Filters. Escape in them does the same, once More filters is closed (Escape closes that first).
 $("freset").addEventListener("click",()=>{if(shown()==="crashes")$("reset").click();else yrBack();});
 const yrBack=()=>{yrAll();yrDraw();},yrDraw=()=>{if(shown()!=="crashes"){legendLevel=-1;legend();}draw();}; // a model view's key says the years drawn
-$("yrgo").addEventListener("click",()=>{if($("yrgo").dataset.do==="show"){tick("crashes",true);yrDraw();}else yrBack();const y=$("y0");if($("yrgo").hidden&&y.offsetParent)y.focus();});
+$("yrgo").addEventListener("click",()=>{if($("yrgo").dataset.do==="show"){tick("crashes",true);yrDraw();}else yrBack();const y=$("y0");if($("yrgo").hidden||!$("yrgo").offsetParent)(y.offsetParent?y:$("ftog")).focus();});
 $("fdone").addEventListener("click",()=>{if($("filters").classList.contains("open"))$("ftog").click();$("ftog").focus();});
-$("filters").addEventListener("keydown",e=>{if(e.key==="Escape"&&phone()&&$("morebox").hidden&&$("filters").classList.contains("open"))$("fdone").click();});
+$("filters").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("morebox").hidden&&$("filters").classList.contains("open"))$("fdone").click();});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
 // least and greatest: so empty or not a number, not a whole year, before the first, after the last), and both are when
@@ -2514,7 +2522,7 @@ const SITE_NAME=(document.querySelector('meta[name="crash-map-site"]')||{}).cont
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=titled();document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the heading and the browser's tab name the city and what is shown
-  const model=shown()!=="crashes";$("filters").hidden=$("ftog").hidden=model&&!DATA.length;document.body.classList.toggle("filtering",!$("filters").hidden&&$("filters").classList.contains("open"));$("ftog").innerHTML=model?"Years"+(yrCut()?` (${esc($("y0").value)}–${esc($("y1").value)})`:""):"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");yrSay();seg();
+  const model=shown()!=="crashes";$("filters").hidden=$("ftog").hidden=model&&!DATA.length;document.body.classList.toggle("filtering",!$("filters").hidden&&$("filters").classList.contains("open"));$("ftog").innerHTML=model?"Years"+(yrCut()?`<span class="fx"> (${esc($("y0").value)}–${esc($("y1").value)})</span>`:""):"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("ftog").classList.toggle("on",model?yrCut():set>0);yrSay();seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
   if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
