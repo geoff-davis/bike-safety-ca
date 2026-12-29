@@ -103,9 +103,11 @@ def test_the_pictures_are_taken_of_the_map_alone_at_the_corner_up_close(
 
     seen: list[tuple[str, str]] = []
 
-    def shot(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+    def shot(
+        page: Path, target: Path, view: str = "", size: str = "1000,640", scale: int = 1
+    ) -> bool:
         seen.append((view, size))
-        width, height = (int(n) for n in size.split(","))
+        width, height = (int(n) * scale for n in size.split(","))
         Image.new("RGB", (width, height), "white").save(target)
         return True
 
@@ -122,7 +124,7 @@ def test_the_pictures_are_taken_of_the_map_alone_at_the_corner_up_close(
             ("?view=unusual", "1200,800"),
             ("?view=risk", "1200,800"),
             ("?view=unusual&corner=37.00100,-122.00100", "720,560"),
-            ("?area=all#37.00100,-122.00100,19", "720,480"),
+            ("?area=all#37.00100,-122.00100,19", "360,240"),  # shown at twice the size
         ]
     )
     # A map whose address cannot open a corner gives no pop-up picture; no browser, none.

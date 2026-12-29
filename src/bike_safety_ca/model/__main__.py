@@ -31,6 +31,11 @@ def main() -> None:
         default=Path("data/raw/boundaries"),
         help="the Census place outlines, to name the city across the line at a boundary corner",
     )
+    parser.add_argument(
+        "--no-neighbours",
+        action="store_true",
+        help="rank without the place outlines: no city across the line is named",
+    )
     parser.add_argument("--out", type=Path, default=Path("output/ranking"))
     parser.add_argument(
         "--children",
@@ -61,11 +66,21 @@ def main() -> None:
         parser.error("--nearby goes with --walking")
     config = settings.load(args.config)
     places = args.boundaries / f"{census.names()['places']}.zip"
-    if not places.exists():
-        print(f"note: no {places}: corners on the city line are not given a neighbour's name")
     try:
         found = ranking.inputs(config, args.crashes, args.processed, args.area)
         assert found["ways"] is not None and found["area"] is not None
+        named = places.exists() and not args.no_neighbours
+        if not places.exists():
+            # A note here was missed on 2026-12-21, and 22 cities lost the names.
+            missing = f"no {places}: corners on the city line would have no neighbour's name"
+            if found["city_limit"] is not None and not args.no_neighbours:
+                raise SystemExit(
+                    f"error: {missing}. Give their folder with --boundaries, or pass"
+                    " --no-neighbours to go without."
+                )
+            print(f"note: {missing}")
+        elif not named:
+            print("note: --no-neighbours: corners on the city line get no neighbour's name")
         table, summary = ranking.rank(
             config,
             args.crashes,
@@ -74,7 +89,7 @@ def main() -> None:
             found["city_limit"],
             args.children,
             args.force,
-            places if places.exists() else None,
+            places if named else None,
             args.walking,
             (args.nearby or args.processed / nearby.FILE) if args.walking else None,
         )

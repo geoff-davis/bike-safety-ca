@@ -768,14 +768,41 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     held = {n: (named, sides, at) for n, named, sides, at in _listed(city, deep=True)[view]}
     if number not in held or held[number][0] != name or not held[number][1]:
         return ""
-    _, sides, (lat, lon) = held[number]
+    _, sides, at = held[number]
+    return _line_tag(site, city, sides, at, lambda other: _listed(other)[view])
+
+
+def walking_line_note(site: Site, city: City, corner: Corner) -> str:
+    """``line_note`` for a corner of the walking list, from its map: the rank there is the
+    neighbour's walking list's."""
+    if corner.across is None:
+        return ""
+
+    def listed(other: City) -> list[tuple[int, str, list[str], tuple[float, float]]]:
+        foot = on_foot(other)
+        corners = foot.corners[:TOP] if foot else ()
+        return [(c.number, c.name, list(c.across or ()), (c.lat, c.lon)) for c in corners]
+
+    return _line_tag(site, city, corner.across, (corner.lat, corner.lon), listed)
+
+
+def _line_tag(
+    site: Site,
+    city: City,
+    sides: Sequence[str],
+    at: tuple[float, float],
+    theirs: Callable[[City], list[tuple[int, str, list[str], tuple[float, float]]]],
+) -> str:
+    """The tag of ``line_note``: the cities across (``sides``) from the corner ``at``, each
+    with the corner's rank in its own list (``theirs``) where it is there."""
+    lat, lon = at
     others = {c.name: c for c in site.cities if c.id != city.id}
     named = []
     for across in sides:
         if not across:
             continue
         other = others.get(across)
-        listed = _listed(other)[view] if other is not None else []
+        listed = theirs(other) if other is not None else []
         rank = _same_corner(listed, lat, lon)
         there = f" (#{rank} there)" if rank is not None else ""
         named.append(f"{e(across)}{there}")
@@ -1872,6 +1899,7 @@ def _walking_heading(held: walking_corners.Walking) -> str:
 
 
 def _walking_list(
+    site: Site,
     city: City,
     held: walking_corners.Walking,
     pictured: bool,
@@ -1906,11 +1934,12 @@ def _walking_list(
         why = f"{why} {why_here.why(c.shared, say=walking_corners.SAY)}".strip()
         look = walking_corners.look(c, controls.get(c.name, ""))
         unsuggested = unsuggested or not look
-        changed = f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
-        changed += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
+        also = walking_line_note(site, city, c)
+        also += f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
+        also += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
         return (
             f'<tr><td class="n">{c.number}</td><td><a href="{e(_walking_address(c))}"'
-            f' title="Open this intersection on the walking map">{e(c.name)}</a>{changed}</td>'
+            f' title="Open this intersection on the walking map">{e(c.name)}</a>{also}</td>'
             f'<td class="why"><b>Why here:</b> {e(why)}{_look_html(look)}</td></tr>'
         )
 
@@ -1932,7 +1961,7 @@ def _walking_list(
     )
     fold = _fold(_ranks(folded[0].number, folded[-1].number), rows(folded)) if folded else ""
     more = [
-        f'<li><a href="{to}">#{c.number} {e(c.name)}</a></li>'
+        f'<li><a href="{to}">#{c.number} {e(c.name)}</a>{walking_line_note(site, city, c)}</li>'
         for c in held.corners[len(table) + len(folded) :]
         if (to := corner_pages.href_at(pages(), c.name, c.lat, c.lon))
     ]
@@ -2880,6 +2909,7 @@ def city_page(
     standout = _unusual(site, city, "unusual" in pictures, walked is not None) if top else ""
     walking = (
         _walking_list(
+            site,
             city,
             walked,
             "walking" in pictures,
@@ -5539,10 +5569,12 @@ def print_briefing(page: Path, name: str = "") -> Path:
     return target
 
 
-def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+def thumbnail(
+    page: Path, target: Path, view: str = "", size: str = "1000,640", scale: int = 1
+) -> bool:
     """A screenshot of a map, at ``view`` ("#lat,lon,zoom" for the crash map) or its
-    opening view, in a ``size`` ("width,height") window; False when no browser is
-    installed."""
+    opening view, in a ``size`` ("width,height") window, with ``scale`` picture points to
+    each of the window's; False when no browser is installed."""
     browser = next((found for b in pdf.BROWSERS if (found := shutil.which(b))), None)
     if browser is None:
         return False
@@ -5555,6 +5587,7 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
                 "--no-first-run",
                 f"--user-data-dir={home}/profile",
                 f"--window-size={size}",
+                f"--force-device-scale-factor={scale}",
                 "--hide-scrollbars",
                 "--virtual-time-budget=8000",
                 f"--screenshot={target}",
@@ -5576,13 +5609,15 @@ def small_map(
     window: str = SMALL_WINDOW,
     size: tuple[int, int] = SMALL_MAP,
     extra: str = "",
+    scale: int = 1,
 ) -> bool:
     """A picture of the map on ``page`` with nothing else of the page in it (no
     controls, lists or credits): a small one for the home page, or with ``window`` and
     ``size`` (``CITY_WINDOW``, ``CITY_MAP``) the one on a city's page. A WebP file, a
     small part of the size of a screenshot. False when no browser is installed or the
     text is not a page (no ``<head>`` and no ``<html>`` tag). ``extra``: more for the
-    copy's head, such as a report's own numbers (``report_marks``).
+    copy's head, such as a report's own numbers (``report_marks``). ``scale``: as in
+    ``thumbnail``, for a small window shown larger.
 
     The browser photographs a copy of the page in which all but the map is hidden; the
     copy sits beside the page, so that anything the page loads from its folder is
@@ -5600,7 +5635,7 @@ def small_map(
         alone.write_text(text[:at] + MAP_ALONE + extra + text[at:])
         with tempfile.TemporaryDirectory() as folder:
             shot = Path(folder) / "map.png"
-            if not thumbnail(alone, shot, view, size=window):
+            if not thumbnail(alone, shot, view, size=window, scale=scale):
                 return False
             with Image.open(shot) as picture:
                 picture.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(
@@ -6582,6 +6617,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     from bike_safety_ca.site import deck  # it imports this module
 
     decks: list[deck.CityDeck] = []  # each city's deck, for the site's own
+    sketched: set[tuple[str, str]] = set()  # the corners the decks before have sketched
     pictured: dict[str, set[str]] = {}  # which of each city's two lists has its map
     shapes: dict[str, tuple[int, str]] = {}  # each city's deck: slides, cover picture
     for city in site.cities:
@@ -6652,7 +6688,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             deck.add_walking(shown, site, city, on_foot_map.read_text())
         taken = set()
         if thumbnails:
-            deck.pick_sketch(shown, out / city.id / "crash-map.html")
+            deck.pick_sketch(shown, out / city.id / "crash-map.html", sketched)
             taken = deck.pictures(
                 out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown
             )

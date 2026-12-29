@@ -128,6 +128,17 @@ def test_the_walking_ranking_counts_pedestrians_and_uses_what_is_nearby(
     assert ranking.describe(summary).startswith(
         f"Method: street-length model, fitted on {summary['bike_crashes']:,} pedestrian crashes"
     )
+    # A corner is on the city line by the same rule for walking as for biking.
+    limit = tmp_path / "limit.geojson"
+    held = gpd.read_file(walked["area"]) if walked["area"].suffix != ".parquet" else None
+    outline = gpd.read_parquet(walked["area"]) if held is None else held
+    outline.to_crs(SETTINGS.crs).buffer(-150).to_crs(4326).to_file(limit)
+    marked = [
+        ranking.rank(WALKING, *where, city_limit=limit, walking=kind, nearby=near)[0]
+        for kind, near in ((True, walked["nearby"]), (False, None))
+    ]
+    on_line = [t.set_index("intersection").sort_index().on_city_line for t in marked]
+    assert on_line[0].any() and not on_line[0].all() and on_line[0].equals(on_line[1])
     # The same crashes with nothing nearby anywhere: the counts hold, the estimates move.
     flat = tmp_path / "flat.parquet"
     pd.read_parquet(walked["nearby"]).assign(stops=0.0, places=0.0).to_parquet(flat)
@@ -140,7 +151,15 @@ def test_the_walking_ranking_counts_pedestrians_and_uses_what_is_nearby(
     text = (ROOT / "config" / "demo_claremont.yaml").read_text()
     settings.write_text(text + "\nwalking: true\n")
     monkeypatch.setattr(command.settings, "load", lambda _: WALKING)
-    argv = ["model", "--config", settings, "--processed", walked["processed"], "--walking"]
+    argv = [
+        "model",
+        "--no-neighbours",
+        "--config",
+        settings,
+        "--processed",
+        walked["processed"],
+        "--walking",
+    ]
     argv += ["--crashes", walked["crashes"], "--out", tmp_path / "out"]
     monkeypatch.setattr(sys, "argv", [str(a) for a in argv])
     command.main()

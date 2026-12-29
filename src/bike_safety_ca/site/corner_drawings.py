@@ -55,7 +55,7 @@ map.setView([lat,lon],__ZOOM__,{animate:false});
 const rows=DATA.filter(r=>r.si===s.i);if(!rows.length)continue;
 layout(rows);
 const grouped=typeof cornerGroups==="function";
-out.push([lat,lon,{grouped,drawn:(grouped?(GROUPS.get(s.i)||[]).filter(g=>g.t==="d").map(g=>g.rs)
+out.push([lat,lon,{grouped,all:rows.map(r=>[r.pk||"",r.sv||""]),drawn:(grouped?(GROUPS.get(s.i)||[]).filter(g=>g.t==="d").map(g=>g.rs)
 :rows.filter(r=>r.plan&&!r.nomeet).map(r=>[r])).map(rs=>rs.map(r=>r.pk||""))}]);
 }catch(e){failed.push([lat,lon,String(e)])}}
 const said=encodeURIComponent(JSON.stringify({out,failed}));
@@ -74,8 +74,9 @@ def drawn(page: Path, spots: list[Spot], years: tuple[int, int]) -> dict[Spot, d
 
 def kinds(page: Path, spots: list[Spot], zoom: int) -> dict[Spot, dict[str, Any]]:
     """Which crashes the map on ``page`` draws at each of ``spots`` at ``zoom``, with every
-    year shown: ``drawn``, the crashes' patterns, one list for each drawing, and ``grouped``,
-    whether the map draws crashes alike as one. Empty as ``drawn`` is."""
+    year shown: ``drawn``, the crashes' patterns, one list for each drawing; ``grouped``,
+    whether the map draws crashes alike as one; and ``all``, each of the corner's crashes, drawn
+    or not, as its pattern and its worst injury's code ("1" fatal, "2" serious). Empty as ``drawn`` is."""
     return _asked(page, spots, _KINDS.replace("__ZOOM__", str(int(zoom))))
 
 
