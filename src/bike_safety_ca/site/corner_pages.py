@@ -707,7 +707,8 @@ def walk_words(
     common, beside, how = _said_more(site, city, about, corner, "walk", listed.shared)
     before = (
         '<ul class="corner-facts"><li><strong>More pedestrian crashes than similar'
-        f" intersections #{listed.number}</strong> in {e(city.name)}</li></ul>"
+        f" intersections #{listed.number}</strong> in {e(city.name)}"
+        f"{build.walking_line_note(site, city, listed)}</li></ul>"
         f'<p class="big">{e(listed.words)}</p>'
         + common
         + _clues(

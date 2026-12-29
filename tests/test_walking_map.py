@@ -340,6 +340,17 @@ def _rankings(folder: Path) -> tuple[Path, Path]:
     return bike, walk
 
 
+def test_both_maps_mark_a_corner_on_the_city_line_the_same(tmp_path: Path) -> None:
+    for path in _rankings(tmp_path):
+        held = pd.read_csv(path).assign(
+            rank=[1, 2], on_city_line=[True, False], shared_with=["", ""]
+        )
+        held.to_csv(path, index=False)
+        listed = ranking.markers(ranking.top(path, 2, None), None)
+        assert [k.get("l") for k in listed] == [[], None]  # on the line, no neighbour named
+        assert ranking.standouts(path, None, None)["c"][0]["l"] == []
+
+
 def test_each_map_s_marks_of_the_other_list_leave_out_changed_corners(tmp_path: Path) -> None:
     """A corner still watched or cleared after a change is not marked as on the other map's
     list, by that list's changed corners as they are now: not by the biking states an earlier

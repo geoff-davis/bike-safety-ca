@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -54,8 +55,15 @@ class _Sample:
 CITY: Any = _Sample()
 
 
+class _Alone:
+    cities = (CITY,)
+
+
+SITE: Any = _Alone()
+
+
 def _list(page: str) -> str:
-    assert (html := site._walking_list(CITY, walking_corners.read(page), False))
+    assert (html := site._walking_list(SITE, CITY, walking_corners.read(page), False))
     return html
 
 
@@ -107,9 +115,9 @@ def test_what_the_map_says_first_is_said_once() -> None:
         _map([], [_crash(1)], years=0),
     ):
         held = walking_corners.read(page + 'const REPORTING=["Few & far.","Told."];')
-        part = site._walking_list(CITY, held, False, {None, "Told."})
+        part = site._walking_list(SITE, CITY, held, False, {None, "Told."})
         assert part.count("Few &amp; far.") == 1 and "Told." not in part
-        silent = site._walking_list(CITY, held, False, set(held.notes))
+        silent = site._walking_list(SITE, CITY, held, False, set(held.notes))
         assert "Few" not in silent and not re.search(r"<p[^>]*>\s*</p>", silent)
 
 
@@ -183,7 +191,7 @@ def test_a_long_list_is_cut_as_the_biking_one_is() -> None:
 def test_a_city_with_too_few_crashes_says_so_and_ranks_nothing() -> None:
     held = walking_corners.read(_map([], [_crash(1)] * 9, years=0))
     assert not held.ranked
-    part = site._walking_list(CITY, held, False)
+    part = site._walking_list(SITE, CITY, held, False)
     assert "too few pedestrian crashes" in part and "<table" not in part
     assert "crash-map-walking.html" in part
     empty = _list(_map([], [_crash(1)] * 9))
@@ -301,13 +309,23 @@ def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> Non
     assert "shops and bus stops ©" not in plain
 
 
-def _walkers(tmp_path: Path, walking: list[tuple[int, int, bool]], published: str = "") -> Path:
+def _walkers(
+    tmp_path: Path,
+    walking: list[tuple[int, int, bool]],
+    published: str = "",
+    line: Mapping[int, list[str]] | None = None,
+) -> Path:
     """The built city with corners 1 to 14, the first five on its risky list, and a walking
-    list of the corners in ``walking`` (corner, crashes, too few)."""
+    list of the corners in ``walking`` (corner, crashes, too few). Those in ``line`` are on
+    the city line, with the cities across it."""
+    line = line or {}
     config = _outputs(tmp_path)
     folder = tmp_path / "out" / "exampleton"
     names = [(n, f"{n}th Street / Main Street", 1, 3 - n / 10, 0.1) for n in range(1, 15)]
-    _ranking(names).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    ranked = _ranking(names)
+    ranked["on_city_line"] = [n in line for n, *_ in names]
+    ranked["shared_with"] = ["; ".join(line.get(n, [])) for n, *_ in names]
+    ranked.to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
     span = {"a": "2015-01", "b": "2026-06"}
     change = [37.013, -122.013, "2021-05", None, "New signal", "https://example.org/s"]
     places = [{"i": n, "lat": 37 + n / 1000, "lon": -122 - n / 1000} for n in range(1, 15)]
@@ -333,6 +351,7 @@ def _walkers(tmp_path: Path, walking: list[tuple[int, int, bool]], published: st
             "lat": 37 + n / 1000,
             "lon": -122 - n / 1000,
         }
+        | ({"l": line[n]} if n in line else {})
         for place, (n, count, few) in enumerate(walking, start=1)
     ]
     held = f"const UNUSUAL={json.dumps({'y': '2015–2026', 'c': listed})};const CHANGED=[];"
@@ -383,12 +402,46 @@ def test_a_corner_page_covers_walking_and_biking(tmp_path: Path) -> None:
     assert "corner/14th-street" not in rows
 
 
+def test_a_corner_on_the_city_line_says_the_same_for_walking_and_biking(tmp_path: Path) -> None:
+    lists = [(1, 6, False), (2, 5, False), (3, 5, False), (12, 4, False)]
+    built = _walkers(tmp_path, lists, line={1: [], 2: ["Westfield"], 12: []})
+    tag = r'<span class="tag line">([^<]*)</span>'
+    said = {1: "On the city boundary", 2: "On the boundary with Westfield", 3: None}
+    for n, words in said.items():  # each on both lists
+        page = (built / "corner" / f"{n}th-street-main-street" / "index.html").read_text()
+        assert re.findall(tag, page) == ([words] * 2 if words else [])
+    alone = (built / "corner" / "12th-street-main-street" / "index.html").read_text()
+    assert re.findall(tag, alone) == ["On the city boundary"]
+    rows = (built / "index.html").read_text().split('id="list-walking"')[1].split("</section>")[0]
+    assert re.findall(tag, rows) == [said[1], said[2], "On the city boundary"]
+
+
+def test_a_neighbour_s_walking_list_gives_the_corner_s_rank_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Across:
+        id, name = "westfield", "Westfield"
+
+    corner = _corner(1, 9) | {"l": ["Westfield"]}
+    held = walking_corners.read(_map([corner], []))
+    theirs = walking_corners.read(_map([_corner(4, 9), corner | {"c": 5}], []))
+
+    class Pair:
+        cities = (CITY, Across())
+
+    pair: Any = Pair()
+    monkeypatch.setattr(site, "on_foot", lambda city: theirs if city.id == "westfield" else held)
+    assert "Westfield (#5 there)" in site.walking_line_note(pair, CITY, held.corners[0])
+
+
 def test_walking_corners_past_the_fold_are_linked_together(tmp_path: Path) -> None:
-    built = _walkers(tmp_path, [(n, 20 - n, False) for n in range(1, 13)])
+    built = _walkers(tmp_path, [(n, 20 - n, False) for n in range(1, 13)], line={11: ["Westfield"]})
     page = (built / "index.html").read_text()
     more = page.split("more-pages")[1].split("</details>")[0]
     assert "Pages for 2 more intersections on this list" in more
     assert re.findall(r">#(\d+) ", more) == ["11", "12"]
+    on_line, inside = re.findall(r"<li>(.*?)</li>", more)
+    assert "On the boundary with Westfield" in on_line and "tag line" not in inside
 
 
 def test_a_published_walking_page_is_kept(tmp_path: Path) -> None:
