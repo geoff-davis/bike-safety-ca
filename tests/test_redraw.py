@@ -272,7 +272,9 @@ def test_no_upload_is_made_before_the_check() -> None:
     lines = (Path(__file__).parents[1] / "Makefile").read_text().splitlines()
     uploads = [i for i, line in enumerate(lines) if "pages deploy" in line]
     assert len(uploads) == 2
-    assert all("bike_safety_ca.site.publishable $(SITE)" in lines[i - 1] for i in uploads)
+    assert all("bike_safety_ca.site.publishable $(SITE)" in lines[i - 2] for i in uploads)
+    assert all("bike_safety_ca.site.upload $(SITE) $(UPLOAD)" in lines[i - 1] for i in uploads)
+    assert all("pages deploy $(UPLOAD) " in lines[i] for i in uploads)
 
 
 def test_the_page_pairs_every_picture(place: Path, monkeypatch: pytest.MonkeyPatch) -> None:
