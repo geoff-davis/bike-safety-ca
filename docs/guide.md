@@ -753,7 +753,9 @@ picture at the top of a city's report is sized in the same way, but every place 
 numbers keeps its number. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
-dark. Crashes there with the same reported movements are one drawing with their
+dark. Where a turning party's arrow shows less than 45 degrees of the turn, a thin
+dashed line in its color carries the turn on past the crash (`onward` in the page's
+script): the reported turn, not where the party went. Crashes there with the same reported movements are one drawing with their
 count; at a busy intersection only the drawings that repeat most are shown, five at
 most, and a dashed box counts the rest; and an intersection with more drawings than the zoom has
 room for stays a numbered circle (`cornerGroups` in the page's script). On a map
