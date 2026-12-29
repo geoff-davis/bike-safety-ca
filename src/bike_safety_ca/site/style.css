@@ -199,13 +199,14 @@ p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
-/* A city's page: links to its sections between two rules. */
-nav.actions { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 1.75rem 0 2rem;
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-nav.actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-/* The city page's main ways in, under its figures (#313). */
-p.lead-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.25rem 0 0; }
-/* What to take to a meeting, folded: separate actions, not one sentence (#313). */
+/* A city's page: one short row of links to its sections, above its lists. */
+nav.on-page { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem;
+  margin: .5rem 0 .75rem; font-size: 15px; }
+nav.on-page span { color: var(--muted); }
+nav.on-page a { display: inline-flex; align-items: center; min-height: 44px; }
+/* The city page's briefing button, under its lists (#313), and its crash map's buttons. */
+p.lead-actions, p.map-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+p.lead-actions { margin: 1.25rem 0 0; }
 /* A city's reports on its priority corners, under the page's buttons (build.py: _reports_box). */
 section.reports { margin: 1.25rem 0 0; padding: .75rem 1rem; border: 1px solid var(--line);
   border-left: 4px solid var(--accent); border-radius: 6px; }
@@ -214,7 +215,7 @@ section.reports ul { margin: 0; padding-left: 1.2rem; }
 section.reports li { margin: .45rem 0; }
 section.reports li > a { font-weight: 600; }
 /* A slide deck as a card with a small picture of its cover (build.py: deck_card): on a
-   city's page under its buttons, on the home page under its figures. Filled in the
+   city's page above its lists, on the home page by its figures. Filled in the
    site's soft green, so it does not read as another box of reports. */
 a.deck-card { display: flex; gap: 1rem; align-items: center; margin: 1.25rem 0 0;
   padding: .75rem; border-radius: 8px; background: var(--soft); color: var(--fg);
@@ -231,6 +232,13 @@ a.deck-card .says { font-size: 14px; color: var(--muted); line-height: 1.4; }
 a.deck-card .go { font-size: 15px; font-weight: 600; color: var(--accent); }
 a.deck-card:hover .go { text-decoration: underline; }
 div.at-a-glance a.deck-card { margin-top: 1rem; }
+/* The home page's card is first beside the opening words, so a phone shows it ahead of the
+   map; beside them on a wider screen it goes under the figures. */
+@media (min-width: 860px) {
+  div.at-a-glance { display: flex; flex-direction: column; }
+  div.at-a-glance a.deck-card { order: 1; }
+}
+@media (max-width: 859px) { div.at-a-glance a.deck-card { margin: 0 0 1rem; } }
 /* On a phone the card stays short: a smaller cover, and no line under the title. */
 @media (max-width: 640px) {
   a.deck-card { gap: .75rem; padding: .6rem; }
@@ -238,10 +246,6 @@ div.at-a-glance a.deck-card { margin-top: 1rem; }
   a.deck-card b { font-size: 15px; }
   a.deck-card .says { display: none; }
 }
-details.meeting { margin: 1rem 0 1.5rem; font-size: 15px; }
-details.meeting summary { cursor: pointer; font-weight: 600; min-height: 44px; }
-details.meeting ul { margin: .2rem 0 0; padding-left: 1.2rem; }
-details.meeting li { margin: .35rem 0; }
 /* One main link per section, as a button; a quiet one for a link away. */
 a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem;
   border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600;
@@ -329,8 +333,8 @@ a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   .skip { display: none; }
-  header, div.crumbs, nav.actions { display: none; }
-  details.meeting, p.lead-actions, p.to-sections, a.deck-card { display: none; }
+  header, div.crumbs, nav.on-page { display: none; }
+  p.lead-actions, p.to-sections, a.deck-card { display: none; }
   details.fold > summary { display: none; }
   details.fold::details-content { content-visibility: visible; }
   .screen { display: none; }
@@ -510,16 +514,10 @@ p.to-sections { display: none; }
   table.both tbody tr:not(.county) > :nth-child(5)::before { content: "Crash maps: "; }
   table.both tbody tr:not(.county) > :nth-child(6)::before { content: "Intersections: "; }
 
-  /* City page: the page's sections as chips that
-     scroll sideways; each corner a short stack; buttons the width of the column. */
-  /* The chips wrap onto a second line rather than scroll sideways with the last one cut
-     off, which hid that there was more (#229). */
+  /* City page: each corner a short stack; buttons the width of the column. */
   p.to-sections { display: block; font-size: 14px; margin: 1rem 0 0; text-align: right; }
   p.to-sections a { display: inline-flex; align-items: center; min-height: 44px; }
   p.lead-actions a.button { flex: 1 1 100%; justify-content: center; }
-  nav.actions { gap: .5rem; }
-  nav.actions a { flex: 0 1 auto; max-width: 100%; border: 1px solid var(--line);
-    border-radius: 999px; padding: .35rem .8rem; min-height: 0; }
   table.corners, table.corners tbody { display: block; min-width: 0; }
   table.corners thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); }
@@ -971,7 +969,10 @@ div.pick :focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 /* After the rules above, which would otherwise show them again on paper. */
 @media print { form.pick, div.pick, p.located { display: none; } }
 p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; max-width: none; }
-@media print { p.example + p.also { display: none; } }
+div.examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem; margin: 1rem 0; }
+div.examples p.example { margin: 0; }
+@media print { p.example + p.also, div.examples + p.also { display: none; } }
 /* The note on a corner's page that crashes are high along its street too. */
 .street-note { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 16px 0; }
 .street-note p { margin: 0; }

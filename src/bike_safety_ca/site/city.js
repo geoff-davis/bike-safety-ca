@@ -1,5 +1,21 @@
 // A city page's switch between its two lists of intersections, each with its map. Without
 // this script both lists show, one under the other, as they do in print (style.css).
+// A link into a closed fold opens it: the warning at the top links to the years it means.
+(() => {
+  const open = () => {
+    const id = decodeURIComponent(location.hash.slice(1)), at = id && document.getElementById(id);
+    let closed = false;
+    for (let d = at && at.closest("details:not([open])"); d; d = at.closest("details:not([open])"))
+      closed = d.open = true;
+    if (closed) at.scrollIntoView();
+  };
+  document.addEventListener("click", ev => {
+    const a = ev.target.closest('a[href^="#"]');
+    if (a && a.getAttribute("href") === location.hash) open();
+  });
+  addEventListener("hashchange", open);
+  open();
+})();
 (() => {
   const box = document.querySelector(".toplists[data-switch]");
   if (!box) return;

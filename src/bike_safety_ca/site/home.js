@@ -31,12 +31,11 @@
     attribution:
       '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
-  var most = Math.max.apply(
-    null,
-    dots.map(function (d) {
-      return d.n;
-    }),
-  );
+  // Bike and pedestrian crashes together where every city has both, else the bike ones.
+  function size(d) {
+    return d.t === undefined ? d.n : d.t;
+  }
+  var most = Math.max.apply(null, dots.map(size));
   // The biggest dot is a twentieth of the map's width, at most 22 pixels across its radius.
   var biggest = Math.min(22, box.clientWidth / 20);
   // "Oakland: 1,687 bike crashes, 3,154 pedestrian crashes": the second where the city has a walking map.
@@ -46,7 +45,7 @@
   }
   var marks = dots.map(function (d) {
     var mark = L.circleMarker(d.ll, {
-      radius: 4 + (biggest - 4) * Math.sqrt(d.n / most),
+      radius: 4 + (biggest - 4) * Math.sqrt(size(d) / most),
       color: "#fff",
       weight: 1.5,
       fillColor: "#17643a",
@@ -65,7 +64,7 @@
   var named = dots
     .slice()
     .sort(function (a, b) {
-      return b.n - a.n;
+      return size(b) - size(a);
     })
     .slice(0, 3)
     .map(function (d) {

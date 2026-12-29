@@ -572,6 +572,10 @@ def records_partial(city: City) -> bool:
     return False
 
 
+# How many of a route study's priorities show before the fold under them.
+SHOWN = 3
+
+
 def _priorities(
     entries: list[dict], study: dict[str, Any] | None = None
 ) -> list[tuple[str, str, int]]:
@@ -579,7 +583,8 @@ def _priorities(
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
-    never ranked against the other.  A school study's place says how many students the
+    never ranked against the other.  The first ``SHOWN`` show and the rest are folded, so
+    a study does not fill a phone's screens (Geoff, 2026-12-28).  A school study's place says how many students the
     model sends through it (``_students``), under its reason or the reason they all share.
     """
     modes = sorted(
@@ -592,7 +597,7 @@ def _priorities(
         reasons = [_route_words(str(p.get("why", "")), study or {}) for p in chosen]
         shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
         counts = [_students(p, study or {}) for p in chosen]
-        items = "".join(
+        items = [
             f"<li><b>{_on_the_route_map(p, study or {})}</b>"
             + (
                 ""
@@ -602,11 +607,14 @@ def _priorities(
             + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
             + "</li>"
             for p, why, n in zip(chosen, reasons, counts, strict=True)
-        )
+        ]
+        listed = f"<ol>{''.join(items[:SHOWN])}</ol>"
+        if rest := items[SHOWN:]:
+            listed += _fold(
+                f"Show {len(rest)} more", f'<ol start="{SHOWN + 1}">{"".join(rest)}</ol>'
+            )
         said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
-        found.append(
-            (MODES.get(mode, mode.capitalize() or "Other"), f"{said}<ol>{items}</ol>", len(chosen))
-        )
+        found.append((MODES.get(mode, mode.capitalize() or "Other"), said + listed, len(chosen)))
     return found
 
 
@@ -2190,8 +2198,8 @@ def _watching(city: City, pages: Callable[[], corner_pages.Pages]) -> str:
     )
     flagged = any(c["change"].get("still_seeing") for c in found)
     return (
-        '<h3 id="watching">Changed, still watching</h3>'
-        # The streets to study come between this and the list it is about, so it names it.
+        '<h2 id="watching">Changed, still watching</h2>'
+        # Well below the list it is about, so it names it.
         "<p>These intersections had more crashes than similar ones, and the city has since"
         f" changed them. We leave each one off the list for {span}, then judge it only on"
         " crashes since the change. Crashes at one intersection rise and fall by chance, so"
@@ -2235,7 +2243,7 @@ def _years_words(n: int) -> str:
 
 
 def _other_views(city: City) -> str:
-    """The crash map's other views of the city, each under a short heading of its own
+    """The crash map's other views of the city, each a section of its own
     and only where the city has any: the first three streets to study, listed, then its
     corners where one kind of crash is unusually common."""
     out = ""
@@ -2259,7 +2267,7 @@ def _other_views(city: City) -> str:
 
     if streets:
         out += (
-            '<h3 id="streets">Streets to study</h3>'
+            '<h2 id="streets">Streets to study</h2>'
             f"<p>The {'street' if len(streets) == 1 else f'{len(streets)} streets'}"
             + (
                 " with the most recorded bike crashes:"
@@ -2279,7 +2287,7 @@ def _other_views(city: City) -> str:
     if kinds:
         view = "view=unusual&amp;marks=kinds" if shows_unusual(city) else "marks=kinds"
         out += (
-            '<h3 id="kinds">Intersections where one kind of crash is unusually common</h3>'
+            '<h2 id="kinds">Intersections where one kind of crash is unusually common</h2>'
             f"<p>At {'one intersection' if kinds == 1 else f'{kinds} intersections'} one kind"
             " of crash is unusually common, compared with the city's other intersections."
             f' <a href="crash-map.html?{view}">See {"it" if kinds == 1 else "them"} on the'
@@ -2527,7 +2535,7 @@ What would you use the maps for, and is there a deadline, such as a plan update 
 
 Which schools, stations or streets matter most?
 
-Links to the city's bike or safety plan, and to finished projects with their dates:
+Links to the city's walking, biking or safety plan, and to finished projects with their dates:
 
 Could you check a draft, or suggest someone who could?
 """
@@ -2545,7 +2553,7 @@ def _request_city(contact: str) -> str:
         f'<p id="request-a-city">Don’t see your city? <a href="{e(href)}">Request a city</a>'
         " by email. It can be anywhere in California. Its name is all we need to start, but"
         " more information helps: what you’d use the maps for, which places matter most, and"
-        " links to any bike or safety plan. We add cities as time allows, so we can’t promise a date.</p>"
+        " links to any walking, biking or safety plan. We add cities as time allows, so we can’t promise a date.</p>"
     )
 
 
@@ -2832,7 +2840,7 @@ def city_page(
     # Records that end before a department's year without reports say, where the end is
     # given, that it stopped (a fact, not the cause of the end), linking to the warning.
     if upto and reports_stopped(city):
-        upto += ' (<a href="#crashes">one police agency stopped reporting</a>)'
+        upto += ' (<a href="#reporting">one police agency stopped reporting</a>)'
     dates = (f"Crash data {period}{upto} · " if period else "") + f"built {e(site.built)}"
     # The page's totals in a sentence, so the intersections start on the first screen
     # (Geoff, 2026-12-22).
@@ -2855,8 +2863,6 @@ def city_page(
         f'<p class="sub">{e(county.name)} · {dates}'
         + (f" · {IN_BOTH}" if walked and walked.crashes and look.years else "")
         + "</p>",
-        # The message to city staff, as a small link (``share.fill``), where it has one.
-        share.STAFF_SLOT,
     ]
     notes = reporting_notes(city)
     said = reporting_caution(city)
@@ -2866,22 +2872,9 @@ def city_page(
             f'<p class="short-reports">{WARN_ICON}<span>Some police reports appear to be missing,'
             ' so these counts may be low. <a href="#reporting">See which years</a></span></p>'
         )
-    lists_at = len(parts)
-    # The page's two main ways in as buttons, under the figures (#313): the crash map,
-    # and the briefing where the build printed one.
-    parts.append(
-        '<p class="buttons lead-actions"><a class="button" href="crash-map.html">Open the'
-        " crash map</a>"
-        + (
-            f'<a class="button quiet" href="{e(briefing)}">Print the two-page briefing</a>'
-            if report and briefing
-            else ""
-        )
-        + "</p>"
-    )
-    # The city's slide deck (``site/deck.py``) as a card with its cover under the
-    # buttons: the best first thing to show a newcomer, so not folded away with the
-    # meeting links.
+    # The city's slide deck (``site/deck.py``) as a card with its cover, ahead
+    # of the lists: the best first thing to show a newcomer, and it was easy to miss under
+    # them (Geoff, 2026-12-28).
     if slides:
         parts.append(
             deck_card(
@@ -2894,6 +2887,15 @@ def city_page(
                 " introducing the site to someone.",
                 cover,
             )
+        )
+    # The links to the page's sections go here once its lists are known, then the lists.
+    lists_at = len(parts)
+    # The briefing as a button under the lists, where the build printed one (#313). The crash map's
+    # buttons are in its own section only: here they were the same button twice.
+    if report and briefing:
+        parts.append(
+            '<p class="buttons lead-actions">'
+            f'<a class="button quiet" href="{e(briefing)}">Print the two-page briefing</a></p>'
         )
     if report:
         parts.append(
@@ -2919,43 +2921,7 @@ def city_page(
         if walked
         else ""
     )
-    parts.append(
-        '<nav class="actions" id="sections" aria-label="On this page">'
-        + "".join(
-            f'<a href="#{section}" title="{_hint(section, city)}">{_icon(section)}{name}</a>'
-            for section, name in (
-                ("unusual", _biking(ranking.UNUSUAL, bool(walking))),
-                ("model", _biking("Risky intersections", bool(walking))),
-                ("walking", f"Walking: {_walking_heading(walked)}" if walked else ""),
-                ("crashes", "Crash map"),
-                ("routes", "Walking and cycling routes"),
-                ("hospital", "Bike injuries treated in hospital"),
-            )
-            if (section != "model" or top)
-            and (section != "unusual" or standout)
-            and (section != "walking" or walking)
-            and (section != "routes" or studies)
-        )
-        + "</nav>"
-    )
-
     downloads = pdfs(city)
-    # For a council member or an advocate on the way to a meeting: what to print, how to
-    # credit the page and the guide's advice, near the top (#228), as one folded list of
-    # separate actions rather than one long sentence, so the first screen stays short
-    # (#313). Each is offered only where the page has it.
-    meeting = [
-        # The reports are listed in their own box above; this points to it.
-        '<a href="#reports">The reports on where to start</a>' if report else "",
-        '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
-        '<a href="#cite">Credit this page: a line to paste</a>',
-        _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
-    ]
-    parts.append(
-        '<details class="meeting"><summary>Preparing for a meeting</summary><ul>'
-        + "".join(f"<li>{link}</li>" for link in meeting if link)
-        + "</ul></details>"
-    )
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
     # Why the chart is there comes first, then the counts, then the agency's detail (#309).
@@ -2989,24 +2955,32 @@ def city_page(
         if notes or said
         else ""
     )
+    # Folded: the warning itself is at the top of the page, never folded, and its link
+    # opens this (``city.js``; browsers open a fold for a link into it too).
+    if reporting_note:
+        reporting_note = _fold("Which years have missing reports", reporting_note)
     preview = (
         f'<a class="map" href="crash-map.html"><img src="crash-map.webp"'
         f' width="{CITY_MAP[0]}" height="{CITY_MAP[1]}" alt="The crash map" loading="lazy"></a>'
         if has_thumb
         else ""
     )
+    watched = (
+        _watching(city, functools.cache(lambda: corner_pages.by_place(city, site, walked)))
+        if standout
+        else ""
+    )
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + f'<div class="pair">{preview}<div class="about">'
-        "<p>Every injury crash involving a cyclist that police recorded. Filter by age, year,"
-        " time of day and how the crash happened, and zoom in for collision diagrams.</p>"
-        '<p><a class="button" href="crash-map.html">Open the crash map</a></p>'
-        + (
-            f'<p><a href="{WALKING_MAP}">Open the walking map</a>: the same for crashes'
-            " involving a person walking. A switch on the map goes between the two.</p>"
-            if walked
-            else ""
-        )
+        f"<p>Every injury crash involving a cyclist{' or a person walking' if walked else ''}"
+        " that police recorded. Filter by age, year, time of day and how the crash happened,"
+        " and zoom in for collision diagrams.</p>"
+        # Named as on the home page (``_answers``): one map for each, where there are two.
+        '<p class="buttons map-buttons"><a class="button" href="crash-map.html">Open the'
+        f" {'biking' if walked else 'crash'} map</a>"
+        + (f'<a class="button" href="{WALKING_MAP}">Open the walking map</a>' if walked else "")
+        + "</p>"
         + '<ul class="more">'
         + "".join(
             f"<li>{link}</li>"
@@ -3027,18 +3001,13 @@ def city_page(
             else ""
         )
         + reporting_note
-        # The crash map's other views, and the changed corners, under their own headings.
-        + (_other_views(city) if top else "")
-        + (
-            _watching(
-                city, functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
-            )
-            if standout
-            else ""
-        )
-        + _tell(site, city)
+        # Where to tell us of a change: with the changed corners, where there are any.
+        + ("" if watched else _tell(site, city))
         + BACK
     )
+    # The crash map's other views stand on their own inputs, ranked corners or not.
+    if views := _other_views(city):
+        parts.append(views + BACK)
     if top:
         places = map_places(city)["risk"]
         pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
@@ -3139,10 +3108,6 @@ def city_page(
         parts.insert(lists_at, _top_lists(standout, risky, not listed_any, walking))
     elif walking:
         parts.insert(lists_at, _top_lists("", "", False, walking))
-    if not top and (views := _other_views(city)):
-        # No ranked corners to list, but the crash map's other views stand on their own
-        # inputs: its streets to study, say.
-        parts.append('<h2 id="map-views">On the crash map</h2>' + views + BACK)
 
     if studies:
         kinds = _study_kinds(studies)
@@ -3181,6 +3146,10 @@ def city_page(
         )
     # A city with no route study has no routes section at all (#89).
 
+    # The corners the city has already changed come after the places still to look at.
+    if watched:
+        parts.append(watched + _tell(site, city) + BACK)
+
     # County figures, which link away from the page, come after the city's own.
     parts.append(
         '<section class="callout"><div>'
@@ -3216,26 +3185,57 @@ def city_page(
         if report
         else []
     )
-    if downloads or reports:
-        links = "".join(reports) + "".join(
-            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
-            f' <span class="sub">PDF, {_size(source)}</span></li>'
-            for name, source in downloads.items()
-        )
-        parts.append(
-            f'<h2 id="prints">Printable {"reports, maps" if report else "maps"} and lists</h2>'
-            f"<p>{'To' if report else 'PDFs to'} print or hand out at a meeting.</p>"
-            f'<ul class="prints">{links}</ul>'
-        )
-    # The line to paste is a section of its own, where the meeting line above points,
-    # not small grey text after the data credits (#228).
+    # What a council member or an advocate takes to a meeting, together in one section: what
+    # to print, the message to city staff (``share.fill``), the guide's advice and the line
+    # to paste (#228, #313; one section since Geoff, 2026-12-28).
+    links = "".join(reports) + "".join(
+        f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
+        f' <span class="sub">PDF, {_size(source)}</span></li>'
+        for name, source in downloads.items()
+    )
     parts.append(
-        '<h2 id="cite">Credit this page</h2>'
+        '<h2 id="meeting">Take it to a meeting</h2>'
+        + (
+            f'<h3 id="prints">Printable {"reports, maps" if report else "maps"} and lists</h3>'
+            f'<ul class="prints">{links}</ul>'
+            if links
+            else ""
+        )
+        + share.STAFF_SLOT
+        + _more(
+            _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../")
+        )
+        + '<h3 id="cite">Credit this page</h3>'
         "<p>Where you use its figures or maps, a line to paste:</p>"
-        f'<p class="cite">{e(cite(site, city, look))}</p>'
+        f'<p class="cite">{e(cite(site, city, look))}</p>' + BACK
     )
     streets = OSM_WALKING if walked else OSM_CREDIT
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(streets)}</p>')
+    # One short row, ahead of the lists: the lists have their own buttons, so it names only
+    # what is under them.
+    body = "".join(parts)
+    # The switch between the lists brings the script; a page without one still needs it for
+    # the links into the fold.
+    if 'id="reporting"' in body and CITY_SCRIPT not in body:
+        parts.append(f'<script src="../{CITY_SCRIPT}" defer></script>')
+    parts.insert(
+        lists_at,
+        '<nav class="on-page" id="sections" aria-label="On this page"><span>On this page:</span>'
+        + "".join(
+            f' <a href="#{section}">{name}</a>'
+            for section, name in (
+                ("reports", "Reports"),
+                ("crashes", "Crash map"),
+                ("streets", "Streets to study"),
+                ("routes", "Routes"),
+                ("watching", "Changed"),
+                ("hospital", "Hospital"),
+                ("meeting", "Take it to a meeting"),
+            )
+            if f'id="{section}"' in body
+        )
+        + "</nav>",
+    )
     # The page's first words are its bike crashes: one with a walking map too says both in
     # its title and description.
     both = found(city, WALKING_MAP) is not None
@@ -3875,10 +3875,11 @@ def _answers(
     return out
 
 
-def _finding(shown: Sequence[City]) -> str:
+def _finding(shown: Sequence[City], also: bool = False) -> str:
     """One real finding, as an example of what the site holds: of the intersections first
     on each city's stand-out list, the one with the most crashes, where the record is
-    hard to explain by chance (``ranking.UNLIKELY_CHANCE``) and no police reports appear to be missing. Worked out at each build."""
+    hard to explain by chance (``ranking.UNLIKELY_CHANCE``) and no police reports appear to be missing. Worked out at each build. ``also``: a walking one is beside it
+    (``_walking_finding``), so it says it is about biking."""
     best: tuple[int, City, int, pd.Series] | None = None
     for city in shown:
         odd = unusual(city) if corners(city) else None
@@ -3897,10 +3898,40 @@ def _finding(shown: Sequence[City]) -> str:
     place = f"{city.id}/{to}" if to else _door(city, "unusual")
     over = f" in {years[0]}–{years[1]}" if years else ""
     return (
-        '<p class="example"><b>For example:</b> police recorded'
+        f'<p class="example"><b>{"Biking, for" if also else "For"} example:</b> police recorded'
         f" {seen:,} bike crashes at {e(name)} in {e(city.name)}{over}. A similar intersection"
         f" would have {e(ranking.typical(row))}."
         f' <a href="{e(place)}">See what happened there</a></p>'
+    )
+
+
+def _walking_finding(
+    site: Site, shown: Sequence[City], feet: Mapping[str, walking_corners.Walking | None]
+) -> str:
+    """The walking example beside ``_finding``'s, chosen the same way from the first
+    intersection on each city's walking list; one with a street change on record is
+    passed over, since its count spans the change."""
+    best: tuple[City, walking_corners.Walking, Corner] | None = None
+    for city in shown:
+        held = feet.get(city.id)
+        if held is None or not held.years or not held.corners or reporting_caution(city):
+            continue
+        top = held.corners[0]
+        sure = top.beyond_chance and not top.few and not top.changed
+        if sure and (best is None or top.crashes > best[2].crashes):
+            best = (city, held, top)
+    if best is None:
+        return ""
+    city, held, top = best
+    assert held.years is not None
+    to = corner_pages.href_at(
+        corner_pages.by_place(city, site, held), top.name, top.lat, top.lon
+    ) or _walking_address(top)
+    return (
+        '<p class="example"><b>Walking, for example:</b> police recorded'
+        f" {top.crashes:,} pedestrian crashes at {e(top.name)} in {e(city.name)} in"
+        f" {held.years[0]}–{held.years[1]}. Similar intersections average {e(top.usual)}."
+        f' <a href="{e(f"{city.id}/{to}")}">See what happened there</a></p>'
     )
 
 
@@ -4005,13 +4036,16 @@ def _home_tasks(
         if len(shown) > 1
         else ""
     )
+    walking = _walking_finding(site, shown, feet)
+    biking = _finding(shown, bool(walking))
+    examples = f'<div class="examples">{biking}{walking}</div>' if walking else biking
     return (
         '<h2 id="tasks">What you can find here</h2>'
         '<div class="pick" id="task-pick" hidden>'
         '<label for="task-city">Pick a city to see its figures and links</label>'
         f'<select id="task-city">{_city_options(shown)}</select>{LOCATE}'
         f'<a class="overview" href="#cities" hidden></a></div>{LOCATED}'
-        f'<div class="tasks">{"".join(cards)}</div>{_finding(shown)}{also}'
+        f'<div class="tasks">{"".join(cards)}</div>{examples}{also}'
         f'<script type="application/json" id="city-answers">{held}</script>'
         f'<script src="{PICK_SCRIPT}" defer></script>'
     )
@@ -4107,9 +4141,11 @@ def city_point(city: City) -> tuple[float, float] | None:
 
 
 def _bay_map(shown: Sequence[City], feet: Mapping[str, walking_corners.Walking | None]) -> str:
-    """The home page's map: a dot for each city with crash records, sized by its crashes,
-    that opens the city's page (home.js draws it). "" when no city can be placed."""
-    dots = []
+    """The home page's map: a dot for each city with crash records, sized by its crashes
+    (bike and pedestrian ones together, ``t``, where every city on it has both; one between
+    a cyclist and a person walking is in both, which the note under the map says), that
+    opens the city's page (home.js draws it). "" when no city can be placed."""
+    dots: list[dict[str, Any]] = []
     for city in shown:
         look, point = glance(city), city_point(city)
         if point and look.years:
@@ -4125,6 +4161,8 @@ def _bay_map(shown: Sequence[City], feet: Mapping[str, walking_corners.Walking |
             dots.append(dot)
     if not dots:
         return ""
+    if all("w" in dot for dot in dots):
+        dots = [dot | {"t": dot["n"] + dot["w"]} for dot in dots]
     data = json.dumps(dots).replace("</", "<\\/")
     return (
         '<link rel="stylesheet" href="leaflet/leaflet.css">'
@@ -4152,7 +4190,7 @@ def deck_shape(html: str) -> tuple[int, str]:
 
 def deck_card(href: str, title: str, says: str, picture: str = "") -> str:
     """A slide deck offered as a card with a small picture of its cover: on a city's page
-    under its buttons, on the home page beside its figures. The whole card is the link."""
+    ahead of its lists, on the home page beside its figures. The whole card is the link."""
     cover = (
         f'<span class="cover"><img src="{e(picture)}" alt="" loading="lazy"></span>'
         if picture
@@ -4233,6 +4271,20 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     hero = [
         '<div class="opening"><div class="intro">' + "".join(hero) + "</div>"
         '<div class="at-a-glance">'
+        # The site's own slide deck (``deck.site_page``), for a newcomer or for showing
+        # the site to someone: ahead of the map on a phone, under the figures on a wider
+        # screen (``style.css``).
+        + (
+            deck_card(
+                "deck/index.html",
+                f"New here? Take a quick tour in {slides} slides",
+                f"How the site's {'walking and biking maps' if both else 'maps'} and tools work,"
+                " with examples from its cities.",
+                cover,
+            )
+            if slides
+            else ""
+        )
         + bay
         + '<div class="figures">'
         + _figure(f"{len(shown):,}", "cities" if len(shown) != 1 else "city")
@@ -4253,25 +4305,13 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
         )
         + "</div>"
         + (
-            '<p class="sub dotnote">Each dot is a city, sized by its bike crashes. Pick one'
-            " to open it.</p>"
+            '<p class="sub dotnote">Each dot is a city, sized by its bike'
+            + (f" and pedestrian crashes together ({IN_BOTH})" if '"t": ' in bay else " crashes")
+            + ". Pick one to open it.</p>"
             if bay
             else ""
         )
         + _in_brief(shown)
-        # The site's own slide deck (``deck.site_page``), for a newcomer or for showing
-        # the site to someone, under the figures.
-        + (
-            deck_card(
-                "deck/index.html",
-                f"New here? Take a quick tour in {slides} slides",
-                f"How the site's {'walking and biking maps' if both else 'maps'} and tools work,"
-                " with examples from its cities.",
-                cover,
-            )
-            if slides
-            else ""
-        )
         + "</div></div>"
     ]
     hero.append(_home_tasks(site, shown, counties, feet))
