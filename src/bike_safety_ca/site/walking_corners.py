@@ -41,6 +41,13 @@ class Corner:
     beyond_chance: bool
     shared: tuple[Shared, ...] = ()
     changed: bool = False  # a street change is on record here, which the map describes
+    # The cities across the city line, none named or not; ``None`` for a corner inside the city.
+    across: tuple[str, ...] | None = None
+
+    @property
+    def boundary(self) -> bool:
+        """On the city line, by the biking list's rule (``model.ranking.LINE_M``)."""
+        return self.across is not None
 
 
 @dataclass(frozen=True)
@@ -129,6 +136,8 @@ def read(page: str) -> Walking:
                 beyond_chance="Hard to explain by chance" in c["w"],
                 shared=tuple(corner_clues.shared(here, walking=True)),
                 changed=(c["lat"], c["lon"], c["n"]) in noted,
+                # An empty list is a corner on the line with no neighbour named.
+                across=tuple(c["l"]) if c.get("l") is not None else None,
             )
         )
     inside, fatal, serious = severities(page)

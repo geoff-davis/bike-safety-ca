@@ -229,7 +229,7 @@ def main() -> None:
         table = out / "ranking" / "intersection_ranking.csv"
         places = ("--config", CONFIG, "--crashes", tables / "crashes", "--processed", tables)
         run("demo", "--config", CONFIG, "--out", work / "data")
-        run("model", *places, "--out", out / "ranking")
+        run("model", *places, "--no-neighbours", "--out", out / "ranking")
         run("report", *places, "--out", out, "--ranking", table)
         (work / "cities.yaml").write_text(SITE)
         # A stand-in guide, so that the pages' bar has its "How to use" link.

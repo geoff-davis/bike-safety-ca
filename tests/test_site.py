@@ -808,9 +808,11 @@ def _browser(monkeypatch: pytest.MonkeyPatch, seen: list[tuple[str, str, str, st
     page it was shown (name and text), the view and the window."""
     from PIL import Image
 
-    def shot(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+    def shot(
+        page: Path, target: Path, view: str = "", size: str = "1000,640", scale: int = 1
+    ) -> bool:
         seen.append((page.name, page.read_text(), view, size))
-        width, height = (int(n) for n in size.split(","))
+        width, height = (int(n) * scale for n in size.split(","))
         Image.new("RGB", (width, height), "white").save(target)
         return True
 

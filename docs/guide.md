@@ -484,6 +484,11 @@ does and does not tell you" in `docs/where_the_ranking_helps.md`.
 uv run python -m bike_safety_ca.model --config config/los_altos.yaml
 ```
 
+It needs the Census place outlines (`--boundaries`, `data/raw/boundaries` unless
+given) to name the city across the line at a corner on it, and stops without them;
+`--no-neighbours` goes on with none named. `python -m bike_safety_ca.model.line_names`
+adds the names to a ranking already made. The ranking
+
 ranks every intersection in the area from all years of crashes, placed as the
 hold-out check places them. It prints the method used and the number of
 crashes the ranking was built from, and writes two files to `output/ranking/`
@@ -753,7 +758,9 @@ picture at the top of a city's report is sized in the same way, but every place 
 numbers keeps its number. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
-dark. Crashes there with the same reported movements are one drawing with their
+dark. Where a turning party's arrow shows less than 45 degrees of the turn, a thin
+dashed line in its color carries the turn on past the crash (`onward` in the page's
+script): the reported turn, not where the party went. Crashes there with the same reported movements are one drawing with their
 count; at a busy intersection only the drawings that repeat most are shown, five at
 most, and a dashed box counts the rest; and an intersection with more drawings than the zoom has
 room for stays a numbered circle (`cornerGroups` in the page's script). On a map
