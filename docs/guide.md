@@ -719,17 +719,18 @@ mapped lanes (a cyclist near the kerb, a motor vehicle turning right from the
 right-hand lane, one turning left from the lane by the centre line) and the
 crash where their paths first meet. A party is drawn on the other side where
 its report says it was travelling the wrong way or in the opposing lane, or
-where a cyclist's wrong-side riding is coded or suggested by the movements.
-Coded means the cyclist's own movement is "travelling wrong way", or the cause
+where a cyclist's wrong-side riding is coded, or the directions and movements put
+the cyclist there. Coded means the cyclist's own movement is "travelling wrong way", or the cause
 is wrong side of road and the cyclist is the party at fault. A wrong-side cause
-with no cyclist at fault is shown as "wrong side cited, party unclear" and
+with no cyclist at fault is shown as "wrong side cited, but not against the cyclist" and
 counted on its own; no cyclist is drawn against traffic in such a crash, and it
-is not counted as suggested by the movements either. A crash is in one of the
+is not counted as worked out from the directions either. A crash is in one of the
 three counts at most. "Crossed into the opposing lane" is drawn across the
 centre line and is not counted as wrong-side riding.
-Where the movements as reported meet only with the cyclist on the other side
-(against traffic, on the sidewalk or in the crosswalk), the cyclist is drawn
-there with a dotted line and the pop-up says so; where they do not meet at
+Where the movements as reported meet only with the cyclist on the other side,
+the cyclist is drawn there with a dotted line. The pop-up says how such a crash is
+drawn and why, that the report does not give the cyclist's side and that a direction
+may be wrong, and never what the cyclist probably did; where they do not meet at
 all, no meeting point is made up: each party is drawn beside the corner (the
 dot shows the injury, not where they met) and the pop-up says the report may
 have a direction or movement wrong. Turns leave along the real street on that

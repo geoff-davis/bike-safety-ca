@@ -140,10 +140,16 @@ def test_a_crash_carries_what_the_place_says_and_no_more(page: str) -> None:
 
 def test_nothing_on_the_page_speaks_of_what_is_not_recorded(page: str) -> None:
     shown = page[page.index("<header>") : page.index("<script>")]
-    for word in ("Other party", "Wrong side", "Cyclists <select", "school commute hours only"):
+    for word in (
+        "Other party",
+        "Wrong side",
+        "Side of road",
+        "Cyclists <select",
+        "school commute hours only",
+    ):
         assert word not in shown
     assert not re.search(r"/\*[?!/][a-z]", page)
-    assert 'id="howto"' not in page and "Wrong side, by street" not in page
+    assert 'id="howto"' not in page and "Side of road, by street" not in page
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")
@@ -161,6 +167,7 @@ def test_the_page_runs_at_every_zoom(page: str) -> None:
         "direction",
         "fault",
         "against traffic",
+        "oncoming traffic",
         "police:",
         "feet",
         "undefined",

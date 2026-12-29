@@ -357,7 +357,7 @@ def test_wrong_side_cited_with_the_cyclist_not_at_fault_leaves_the_cyclist_with_
     found = _run(rows, DRAWN)
     assert found["sides"] == [[1]] and found["side"] == ["unclear"]
     assert found["n"] == {"coded": 0, "inf": 0, "either": 0, "unclear": 1}
-    assert "Wrong side: cited, but not against the cyclist." in found["popup"][0]
+    assert "Side of road: wrong side cited, but not against the cyclist." in found["popup"][0]
     assert "wrong-side or sidewalk riding" not in found["popup"][0]
     # The same movements with another cause are suggested by the movements, drawn dotted.
     (other,) = _records([(UNSAFE_SPEED, [cyclist, DRIVER_TURNING])])
@@ -437,7 +437,7 @@ def test_crossing_into_the_opposing_lane_is_drawn_across_and_is_not_wrong_side_r
     assert found["n"] == {"coded": 0, "inf": 0, "either": 0, "unclear": 0}
     assert "Crossed into the opposing lane:" in found["popup"][0]
     assert "rong-side riding coded" not in found["popup"][0]
-    assert "Wrong side cited" not in found["popup"][0]
+    assert "ide of road:" not in found["popup"][0]
 
 
 def test_a_third_party_the_cyclist_already_meets_leaves_nothing_suggested() -> None:
@@ -453,7 +453,7 @@ def test_a_third_party_the_cyclist_already_meets_leaves_nothing_suggested() -> N
     assert found["sides"] == [[1]] and found["side"] == [""]
     assert found["n"] == {"coded": 0, "inf": 0, "either": 0, "unclear": 0}
     assert "wrong-side or sidewalk riding" not in found["popup"][0]
-    assert "against traffic" not in found["popup"][0]
+    assert "oncoming traffic" not in found["popup"][0]
 
 
 def test_three_cited_crashes_on_a_street_are_three_unclear_and_no_riding() -> None:
@@ -463,7 +463,7 @@ def test_three_cited_crashes_on_a_street_are_three_unclear_and_no_riding() -> No
     # The main table has no wrong-side columns: they are in the section under it (#99).
     assert "Serious or fatal 3 Oak Avenue 0 0" in found["panel"]
     assert (
-        "Wrong side, by street Street Report says Directions suggest Cited, not the cyclist"
+        "Side of road, by street Street Report: wrong side Facing traffic Cited, not the cyclist"
         " Oak Avenue 0 0 3"
     ) in found["panel"]
     assert "3 3 Wrong side cited, but not against the cyclist." in found["panel"]  # in view, all
@@ -4050,7 +4050,7 @@ def test_the_diagram_key_is_compact_with_the_glyphs_behind_a_button() -> None:
     for text in (
         "<b>Who was moving</b>",
         "Worst injury, at the arrowhead",
-        "A dot on the tail: at fault. Dotted cyclist: drawn against traffic.",
+        "A dot on the tail: at fault. Dotted cyclist: drawn riding toward oncoming traffic.",
         'id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button>',
         '<div class="howto" id="howtobox" hidden>',
         ".legend.near .kb{max-width:330px;",
@@ -5205,19 +5205,23 @@ def test_a_pop_up_names_a_crash_s_wrong_side_category_as_the_filter_does() -> No
     found = _run(rows, DRAWN)
     page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
     filter_says = {
-        "coded": "the report says the cyclist",
-        "suggested": "the directions suggest the cyclist",
-        "unclear": "cited, but not against the cyclist",
+        "coded": "wrong side, from the police report",
+        "suggested": "facing traffic, from the directions only",
+        "unclear": "wrong side cited, but not against the cyclist",
     }
     for value, words in [("coded", filter_says["coded"]), ("inf", filter_says["suggested"])]:
         assert f'<option value="{value}">{words}</option>' in page
     assert f'<option value="unclear">{filter_says["unclear"]}</option>' in page
     for side, text in zip(found["side"], found["popup"], strict=True):
-        named = [k for k, words in filter_says.items() if f"Wrong side: {words}." in text]
-        assert named == ([side] if side else []), text
-    # A movement pattern says which; paths that meet only against traffic say that.
-    assert "the movements point to it:" in found["popup"][3]
-    assert "meet only with the cyclist on the wrong side" in found["popup"][4]
+        named = [k for k, words in filter_says.items() if f"Side of road: {words}." in text]
+        assert named == ([side] if side in ("coded", "unclear") else []), text
+    # A side worked out from the directions says only how the crash is drawn, and why.
+    unsaid = "The report does not say which side of the road the cyclist was on, and a direction on it may be wrong."
+    popup = [text.replace(" ,", ",") for text in found["popup"]]  # a comma after bold type
+    drawn = "Drawn riding toward oncoming traffic, from the directions in the police report:"
+    assert f"{drawn} car turning right met an oncoming cyclist. {unsaid}" in popup[3]
+    dotted = drawn.replace(" traffic,", " traffic (dotted),")
+    assert f"{dotted} the paths meet only that way. {unsaid}" in popup[4]
     # The streets table splits them the same way: 2 coded, 2 suggested, 1 cited.
     assert "Cited, not the cyclist Oak Avenue 2 2 1" in found["panel"]
 
@@ -6697,3 +6701,46 @@ def test_the_open_corner_past_the_fiftieth_has_its_number_too() -> None:
         "T_.map.closePopup();setTimeout(()=>{out.push(has(50),has(55));console.log(JSON.stringify(out));},5);",
     )
     assert found == [1, True, False, True, True, False]
+
+
+# What a page may not say of a side worked out from the directions: a likelihood, or a judgment.
+JUDGED = re.compile(
+    r"probabl|likely|suggest|appears|wrong[ -]side|wrong way|against traffic|fault", re.I
+)
+
+
+def test_a_side_worked_out_from_the_directions_is_never_called_likely_or_wrong() -> None:
+    # Nobody at fault, so that the word can come only from this line: a turn that puts the
+    # cyclist there, paths that meet only there, the same with someone on foot, and a turn
+    # whose paths do not meet as reported, which is not drawn there.
+    driver = ("1", "N", "S", "D", "A")
+    rows = _records(
+        [
+            (UNSAFE_SPEED, [CYCLIST_NORTH[:1] + ("N",) + CYCLIST_NORTH[2:], driver]),
+            (
+                UNSAFE_SPEED,
+                [CYCLIST_NORTH[:1] + ("N",) + CYCLIST_NORTH[2:], ("1", "N", "S", "B", "A")],
+            ),
+        ]
+    )
+    assert [movement.wrong_side(r) for r in rows] == ["suggested"] * 2
+    walker = json.loads(json.dumps(rows[1]))
+    walker["p"][1]["k"] = "pedestrian"
+    found = _run([*rows, walker, {**rows[0], "fit": "nomeet"}], DRAWN)
+    turn, dotted, walked, apart = found["popup"]
+    for text in found["popup"]:
+        assert not JUDGED.search(text), text
+        assert "The report does not say which side of the road the cyclist" in text
+    for text in (turn, dotted, walked):
+        assert text.count("Drawn riding toward oncoming traffic") == 1, text
+    assert "the cyclist or the pedestrian was on" in walked
+    # Paths that do not meet are not drawn that way, so the pop-up does not say they are.
+    assert "Drawn riding" not in apart and "Facing traffic, from the directions only:" in apart
+
+
+def test_no_word_on_the_page_calls_a_worked_out_side_likely() -> None:
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    for text in ("probably riding", "directions suggest", "suggested by the movements."):
+        assert text not in page, text
+    # The key and its box say how the dotted cyclist is drawn.
+    assert page.count("otted cyclist: drawn riding toward oncoming traffic") == 2

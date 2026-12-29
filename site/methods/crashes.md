@@ -5,7 +5,7 @@
 1. Take police reports of injury crashes from two public sources, and remove reports that look like the same crash filed twice.
 2. Put each crash on the map, at the point the record gives or at one worked out from the street names on the report.
 3. Count a crash at an intersection if it lies close to one, or if the report names two streets that meet there. Otherwise it is a crash between intersections.
-4. Read each party's direction and movement, and sort the crash by what the other party was doing and by whether the cyclist may have been riding on the wrong side.
+4. Read each party's direction and movement, and sort the crash by what the other party was doing and by which side of the road the cyclist is drawn on.
 5. Draw every bike crash on an interactive map with filters, and total the same records for the city page.
 
 **The walking map** is made the same way from the crashes that hurt someone in which a pedestrian was involved, except that it has no collision diagrams, because reports do not say which side of an intersection the person was crossing. Zoomed in, an intersection with more than one crash is a circle with its count, and beside it are the kinds of crash that happened there more than once (three at most), each with its count. A crash between a cyclist and a person walking is on both maps. Its lists are explained in [how the walking intersections are found](walking-intersections.md).
@@ -57,7 +57,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 | **School commute hours only** | Weekdays outside the summer break, with the crash between 7:00 and 8:59 am or 2:00 and 4:59 pm. This is a rough flag, because the summer break is set per city (by default 8 June to 14 August) and other school holidays are not known. |
 | **Cause** | The main cause the officer recorded, as a category of traffic violation, such as unsafe speed or not yielding to a pedestrian. The menu has the causes on this map, the most common first. |
 | **Other party** | What the other vehicle or person was doing just before the crash: turning, going straight, stopped or parked, or no other party (a cyclist alone on the report). |
-| **Wrong side** | The report says the cyclist; the directions suggest the cyclist; either of those; or cited, but not against the cyclist. See the next section. |
+| **Side of road** | Wrong side, from the police report; facing traffic, from the directions only; either of those; or wrong side cited, but not against the cyclist. See the next section. |
 | **After dark only** | Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn do not count. |
 | **Show** | The view buttons, at the left of the controls, when the city has a ranking. **Recorded crashes** shows each crash, with the filters. **Risky intersections** shows the intersections where the crash model expects the most bike crashes, busy ones first. **Stand-out**, where a city has any, is short for More crashes than similar intersections: it shows the intersections with more bike crashes on record than a similar intersection would usually have, busy or not. Both model views are explained on [the model's own page](risky-intersections.md), and the filters do not apply to them. |
 | **Print** | Prints what is on screen on a landscape page, with the filters, the key, a scale bar, the data credits and the side panel's tables. |
@@ -71,7 +71,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 - **Cause coded**: the primary collision factor, the officer's judgment of the main cause, as a category of California Vehicle Code violation.
 - **Pattern**: what the parties were doing just before the crash, such as a car turning left and a cyclist going straight. The side panel lists **repeated patterns**, those in more than one crash in view. Click one to pick out its crashes.
 
-## Movement and wrong-side categories
+## Movement and side of road
 
 **Movement.** Each party's arrow shows its recorded movement: going straight, turning left or right, turning with the side not recorded, stopped or parked, backing, or movement not stated. The direction is the officer's north, south, east or west, along the street the person was on, which [often has to be worked out](#which-street-each-person-was-on). A pattern is relative ("same direction", "opposite direction", "from the cyclist's left or right"), so the same conflict from any approach counts once.
 
@@ -121,13 +121,13 @@ They passed the marks set for this test. They miss the marks of the first test: 
 
 ### Wrong-side riding
 
-**Wrong-side riding** is riding against the flow of traffic. A crash falls into one of three categories at most, named as in the **Wrong side** filter, the pop-ups and the streets table:
+Most cyclists are drawn riding with traffic. A crash where the report or its directions say otherwise falls into one of three categories at most, named as in the **Side of road** filter, the pop-ups and the streets table:
 
-- **The report says the cyclist** (coded): the report has the cyclist "traveling wrong way", or the cause is wrong side of road and the cyclist is the party at fault.
-- **Cited, but not against the cyclist**: the cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.
-- **The directions suggest the cyclist** (suggested): the report does not say so, but the movements point to it. For a crash between one cyclist and one motor vehicle, with both directions recorded, four patterns count: a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right; a car turning right meeting an oncoming cyclist; a car turning left meeting a cyclist going the same way. Also, where the reported movements meet only if the cyclist was on the other side, the cyclist is drawn there with a dotted line. The cyclist was probably riding against traffic, on the sidewalk or in the crosswalk, and the report does not say which. A pedestrian who was not in the road does not count toward this: they are drawn beside the cyclist whichever way they were walking, because walking toward a cyclist from beside the street says nothing about the cyclist's side.
+- **Wrong side, from the police report**: the report has the cyclist "traveling wrong way", or the cause is wrong side of road and the cyclist is the party at fault.
+- **Wrong side cited, but not against the cyclist**: the cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.
+- **Facing traffic, from the directions only**: the report does not say which side of the road the cyclist was on, but its directions and movements put them facing oncoming traffic. For a crash between one cyclist and one motor vehicle, with both directions recorded, four patterns count: a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right; a car turning right meeting an oncoming cyclist; a car turning left meeting a cyclist going the same way. Also, where the reported movements meet only if the cyclist was on the other side, the cyclist is drawn there with a dotted line. This says how the crash is drawn, not what the cyclist did: a direction on the report may be wrong, and a cyclist on the sidewalk or in the crosswalk would be drawn the same way. A person walking may face traffic or go with it, so where the other person was on foot, the report settles neither one's side. A pedestrian who was not in the road does not count toward this: they are drawn beside the cyclist whichever way they were walking, because walking toward a cyclist from beside the street says nothing about the cyclist's side.
 
-"Coded" is what the officer wrote. "Suggested" is an inference from the directions and could be wrong. A party that "crossed into the opposing lane" is drawn across the center line and is not counted as wrong-side riding. Where the movements do not meet at all, no meeting point is made up. At an intersection the crash is counted in the dashed box of crashes not drawn; away from one, each party is drawn in its reported direction. The pop-up says a direction or movement on the report may be wrong.
+The first two are what the officer wrote. The third is worked out from the directions. A party that "crossed into the opposing lane" is drawn across the center line and is not counted as wrong-side riding. Where the movements do not meet at all, no meeting point is made up. At an intersection the crash is counted in the dashed box of crashes not drawn; away from one, each party is drawn in its reported direction. The pop-up says a direction or movement on the report may be wrong.
 
 ## How the counts on the city page are made
 
@@ -152,11 +152,11 @@ The city page's counts come from the same crash tables as the map. The summary t
 
 **Placement.** The point is within about 115 feet (35 m) of the intersection, so the crash counts there.
 
-**Movement and wrong side.** The headings are opposite, so the pattern is the cyclist going straight and a car turning right from the opposite direction. Wrong side is neither coded nor cited: the cyclist is not "traveling wrong way" and the cause is not wrong side of road. But one cyclist and one motor vehicle, both directions recorded, with a car turning right meeting an oncoming cyclist, puts it under **the directions suggest the cyclist**.
+**Movement and side of road.** The headings are opposite, so the pattern is the cyclist going straight and a car turning right from the opposite direction. The report does not say wrong side: the cyclist is not "traveling wrong way" and the cause is not wrong side of road. But one cyclist and one motor vehicle, both directions recorded, with a car turning right meeting an oncoming cyclist, puts it under **facing traffic, from the directions only**.
 
-**Filters it passes.** Cyclists: all ages and 18 or under, not adult. Area: the city. School commute hours: yes, a weekday outside the summer break between 2:00 and 4:59 pm. Other party: turning. Wrong side: "the directions suggest the cyclist" and "either of those", not "the report says the cyclist" or "cited, but not against the cyclist". After dark: no.
+**Filters it passes.** Cyclists: all ages and 18 or under, not adult. Area: the city. School commute hours: yes, a weekday outside the summer break between 2:00 and 4:59 pm. Other party: turning. Side of road: "facing traffic, from the directions only" and "either of those", not "wrong side, from the police report" or "wrong side cited, but not against the cyclist". After dark: no.
 
-**On the map.** Zoomed out, it adds one to the Elm and Oak circle, whose color is the worst injury among all its crashes. In the middle range it is a dot in the visible-injury color, outlined because the cyclist is 18 or under. Zoomed in, the collision diagram shows a red cyclist arrow and a blue car arrow turning right, with a dot on the car's tail for fault, meeting at an injury dot. The cyclist is drawn on the far side of the road, and the pop-up says "Wrong side: the directions suggest the cyclist. The report does not say so, but the movements point to it: car turning right met an oncoming cyclist.", with "(school commute hours)" beside the date. There is no after-dark ring.
+**On the map.** Zoomed out, it adds one to the Elm and Oak circle, whose color is the worst injury among all its crashes. In the middle range it is a dot in the visible-injury color, outlined because the cyclist is 18 or under. Zoomed in, the collision diagram shows a red cyclist arrow and a blue car arrow turning right, with a dot on the car's tail for fault, meeting at an injury dot. The cyclist is drawn on the far side of the road, and the pop-up says "Drawn riding toward oncoming traffic, from the directions in the police report: car turning right met an oncoming cyclist. The report does not say which side of the road the cyclist was on, and a direction on it may be wrong.", with "(school commute hours)" beside the date. There is no after-dark ring.
 
 ## More detail
 
