@@ -248,7 +248,7 @@ def main() -> None:
         # The page's first screen, cut under the third row of its list; then its block of the
         # two lists alone.
         lists = 'at(".toplists")'
-        shot(city, "city-page", (PAGE, 1060), script=part("0", f"{lists}+1"))
+        shot(city, "city-page", (PAGE, 1209), script=part("0", f"{lists}+1"))
         shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
         shot(crash_map, "crash-map", (WIDE, 800), script=CLEAR)
         # The corner sits below the middle, so that its pop-up is all in the picture.

@@ -237,8 +237,8 @@ def test_changed_corners_still_watched_are_listed_with_their_notes(tmp_path: Pat
     rows[1]["serious_years"] = [2024]
     rows += [_change(MANY[7][0], "cleared"), _change(MANY[8][0], "noted")]
     page, _ = _town(tmp_path, [*CORNERS, *MANY], changes=rows)
-    section = page[page.index('<h3 id="watching">Changed, still watching</h3>') :]
-    section = section[: section.index('id="routes"') if 'id="routes"' in section else None]
+    section = page[page.index('<h2 id="watching">Changed, still watching</h2>') :]
+    section = section[: section.index('<p class="to-sections">')]
     shown = section[: section.index("</ul>")]
     names = re.findall(r"<li>(?:<a [^>]*>)?([^<]*)", section)
     assert names == [c[1] for c in MANY[:7]]
@@ -288,7 +288,7 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         " crash map</a>.</p>" in page
     )
     assert (
-        '<h3 id="streets">Streets to study</h3><p>The 3 streets to look at'
+        '<h2 id="streets">Streets to study</h2><p>The 3 streets to look at'
         ' first for bike crashes:</p><ol class="streets"><li>Alder Street</li>'
         "<li>Birch Street</li><li>Cedar Street</li></ol>"
         '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
@@ -333,7 +333,7 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
     # One part fell back on recorded crashes: ranked, with no model credited and no reason.
     page, _ = _town(tmp_path, CORNERS, streets=streets, methods=("past crashes", "model"))
     assert "The 3 streets to look at first for bike crashes:</p>" in page
-    assert "street model" not in page and "too few" not in page.split("Streets to study")[1]
+    assert "street model" not in page and "too few" not in page.split("Streets to study</h2>")[1]
     # Both parts did: the streets with the most recorded crashes.
     page, _ = _town(tmp_path / "past", CORNERS, streets=streets, methods=("past crashes",) * 2)
     assert "The 3 streets with the most recorded bike crashes:</p>" in page
@@ -396,7 +396,7 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
     page = (out / "exampleton" / "index.html").read_text()
     assert 'id="model"' not in page
     assert (
-        '<h2 id="map-views">On the crash map</h2><h3 id="streets">Streets to study</h3>'
+        '<h2 id="streets">Streets to study</h2>'
         "<p>The street to look at first for bike crashes:</p>"
         '<ol class="streets"><li>Elm Street</li></ol>' in page
     )
@@ -405,8 +405,8 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
 
 def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: Path) -> None:
     # The stand-out corners are a section of their own, listed among the page's sections,
-    # opening on their finding; under them the streets to study, the corners where one
-    # kind of crash is common, then the changed corners still watched, each headed.
+    # opening on their finding; under the crash map the streets to study and the corners
+    # where one kind of crash is common, then the routes, then the changed corners.
     kinds = [{"c": 1, "n": "Birch Street / First Street"}]
     study = [{"n": 1, "name": "Alder Street"}]
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
@@ -420,13 +420,12 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     )
     nav = page[page.index('id="sections"') : page.index("</nav>", page.index('id="sections"'))]
     links = re.findall(r'href="#([^"]+)"', nav)
-    assert links[:3] == ["unusual", "model", "crashes"]
-    assert "More crashes than similar intersections</a>" in nav
+    assert links == ["crashes", "streets", "routes", "watching", "hospital", "meeting"]
     model = page.index('<h2 id="model"')
     section = page.index('<h2 id="unusual"')
     # The two lists come first on the page (Geoff, 2026-12-22): the stand-out one, then the
-    # risky one, then the menu of the page's other sections.
-    assert section < model < page.index('id="sections"') < page.index('<h2 id="crashes"')
+    # risky one, under a row of links to the page's other sections (Geoff, 2026-12-28).
+    assert page.index('id="sections"') < section < model < page.index('<h2 id="crashes"')
     order = [
         page.index(said, section)
         for said in (
@@ -436,10 +435,11 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
             "<p>In a test on the later",
             '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<p class="caveat">',
-            '<h3 id="streets">Streets to study</h3>',
-            '<h3 id="kinds">Intersections where one kind of crash is unusually common</h3>',
-            '<h3 id="watching">Changed, still watching</h3>',
-            '<p class="to-sections">',
+            '<h2 id="streets">Streets to study</h2>',
+            '<h2 id="kinds">Intersections where one kind of crash is unusually common</h2>',
+            '<h2 id="routes"',
+            '<h2 id="watching">Changed, still watching</h2>',
+            '<h2 id="hospital"',
         )
     ]
     assert order == sorted(order)
@@ -463,9 +463,7 @@ def test_without_a_stand_out_test_the_streets_stay_with_the_risky_corners(
         blank=("background_bike_crashes", "chance_above_background"),
     )
     assert 'href="#unusual"' not in page
-    model = page[page.index('<h2 id="model"') :]
-    model = model[: model.index('<p class="to-sections">')]
-    assert '<h3 id="streets">Streets to study</h3>' in model
+    assert page.index('<h2 id="crashes"') < page.index('<h2 id="streets">Streets to study</h2>')
     assert 'id="kinds"' not in page
 
 
@@ -473,7 +471,7 @@ def test_the_switch_shows_one_list_and_both_are_there_without_it(tmp_path: Path)
     # Both lists are in the page and shown; the switch, hidden until its script runs, is
     # two buttons, the stand-out list pressed (Geoff, 2026-12-22).
     page, _ = _town(tmp_path / "both", CORNERS)
-    top = page[page.index('<div class="toplists"') : page.index('id="sections"')]
+    top = page[page.index('<div class="toplists"') : page.index('<h2 id="crashes"')]
     assert top.startswith('<div class="toplists" data-switch>')
     assert 'aria-label="Which intersections to show" hidden>' in top
     assert (

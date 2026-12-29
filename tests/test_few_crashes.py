@@ -523,7 +523,7 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     fold = fold[: fold.index("</details>")]
     assert 'href="corner/alder-street-first-street/index.html">Page for' in fold
     assert "Birch" not in page[page.index('<h2 id="unusual"') : page.index('<h2 id="model"')]
-    watching = page[page.index('<h3 id="watching">Changed, still watching</h3>') :]
+    watching = page[page.index('<h2 id="watching">Changed, still watching</h2>') :]
     watching = watching[: watching.index("</ul>")]
     assert (
         '<li><a href="corner/birch-street-first-street/index.html">Birch Street / First'
@@ -615,7 +615,7 @@ def test_a_kept_weak_page_keeps_its_change_note(tmp_path: Path) -> None:
     assert "ranked list" not in watched
     assert f"{FEW_SAID}." in watched
     # The city page's section says the same, the date once.
-    section = page[page.index('<h3 id="watching">') :]
+    section = page[page.index('<h2 id="watching">') :]
     assert "Changed: New lane, January 2020.</span>" in section[: section.index("</ul>")]
 
 

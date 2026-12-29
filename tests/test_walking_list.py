@@ -1,5 +1,6 @@
 """A city page's walking list and totals, read from its walking map (made-up data)."""
 
+import dataclasses
 import json
 import re
 import shutil
@@ -142,7 +143,7 @@ const el=(id,list)=>({id,hidden:false,dataset:{list},at:{},setAttribute(k,v){thi
   addEventListener(){},scrollIntoView(){this.seen=true}});
 const L={unusual:el("list-unusual"),model:el("list-model"),walking:el("list-walking")};
 const B=[el("","model"),el("","walking")],T={"":null};
-for(const k in L){T["list-"+k]=L[k];T[k]={...el(k),closest:()=>L[k]};}
+for(const k in L){L[k].closest=s=>s===".toplist"?L[k]:null;T["list-"+k]=L[k];T[k]={...el(k),closest:s=>s===".toplist"?L[k]:null};}
 const bar={hidden:true,querySelectorAll:()=>B};
 globalThis.document={querySelector:()=>({querySelector:()=>bar}),addEventListener(){},
   getElementById:id=>T[id]};
@@ -160,6 +161,27 @@ globalThis.addEventListener=()=>{};globalThis.location={hash:HASH};
 
     assert hidden("#unusual") == [False, False, True]
     assert hidden("#walking") == [False, True, False]
+
+
+@needs_node
+def test_a_link_into_a_closed_fold_opens_it() -> None:
+    """The warning at the top of a city page links to the years it means, in a fold."""
+    script = (
+        """
+const fold={open:false},at={closest:s=>s==="details:not([open])"&&!fold.open?fold:null,
+  scrollIntoView(){this.seen=true}};
+globalThis.document={querySelector:()=>null,addEventListener(){},
+  getElementById:id=>id==="reporting"?at:null};
+globalThis.addEventListener=()=>{};globalThis.location={hash:HASH};
+"""
+        + (Path(site.__file__).parent / "city.js").read_text()
+        + ";console.log(JSON.stringify([fold.open,!!at.seen]))"
+    )
+    for address, opened in (("#reporting", True), ("#routes", False), ("", False)):
+        text = f"const HASH={json.dumps(address)};" + script
+        out = subprocess.run([str(NODE), "-"], input=text, capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        assert json.loads(out.stdout) == [opened, opened]
 
 
 def test_a_corner_says_why_and_counts_only_the_list_s_years() -> None:
@@ -252,6 +274,21 @@ def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_pat
     assert " and 5 pedestrian crashes recorded by police" in crashes["t"]
     assert crashes["h2"] == f"exampleton/{site.WALKING_MAP}"
     assert listed["h2"] == "exampleton/index.html#walking"
+    # The dots count both, and the note under the map says which crashes are in both.
+    rows = [{"lat": 37.1, "lon": -122.1, "la": 1}]
+    (folder / "exampleton-crash-map.html").write_text(
+        f"<html><body><script>const DATA={json.dumps(rows)};</script></body></html>"
+    )
+    home = site.home_page(alone)
+    data = re.search(r'id="bay-dots">(.*?)</script>', home, re.S)
+    assert data is not None
+    [dot] = json.loads(data[1])
+    assert dot["w"] == 5 and dot["t"] == dot["n"] + 5
+    assert f"sized by its bike and pedestrian crashes together ({site.IN_BOTH}). Pick" in home
+    kept = walking.read_text()
+    walking.unlink()
+    assert "sized by its bike crashes. Pick one" in site.home_page(alone)
+    walking.write_text(kept)
     # The one on two crashes is not among those with stronger evidence.
     assert " for biking and 1 for walking with stronger evidence" in listed["t"]
 
@@ -274,6 +311,33 @@ def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_pat
     listed = tasks(site.home_page(alone))[1]
     assert listed["t"].startswith("1 intersection for walking with stronger evidence")
     assert listed["h"] == "exampleton/index.html#walking" and "h2" not in listed
+
+
+def test_the_home_page_gives_a_walking_example_beside_the_biking_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(site, "reporting_caution", lambda city: None)
+    monkeypatch.setattr(corner_pages, "by_place", lambda *_: {})
+
+    def said(corner: dict[str, Any], **changes: Any) -> str:
+        held = walking_corners.read(_map([corner], [_crash(1)] * 5))
+        assert held is not None and held.corners
+        top = dataclasses.replace(held.corners[0], **changes)
+        return site._walking_finding(
+            SITE, [CITY], {CITY.id: dataclasses.replace(held, corners=(top,))}
+        )
+
+    corner = _corner(1, 5)
+    one = said(corner, beyond_chance=True, few=False, changed=False)
+    assert one.startswith('<p class="example"><b>Walking, for example:</b> police recorded 5 pedes')
+    assert "Similar intersections average about" in one and "crash-map-walking.html?" in one
+    # Never one that could be chance, has too few crashes, or whose street has changed.
+    assert not said(corner, beyond_chance=False, few=False, changed=False)
+    assert not said(corner, beyond_chance=True, few=True, changed=False)
+    assert not said(corner, beyond_chance=True, few=False, changed=True)
+    assert site._walking_finding(SITE, [CITY], {}) == ""
+    monkeypatch.setattr(site, "reporting_caution", lambda city: "Some are missing.")
+    assert not said(corner, beyond_chance=True, few=False, changed=False)
 
 
 def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> None:
@@ -301,8 +365,15 @@ def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> Non
     assert site.IN_BOTH in page
     assert page.index('id="list-model"') < page.index('id="list-walking"')
     assert "Biking: risky intersections" in page
-    assert 'href="#walking"' in page and "walking" in _Page(page).ids
+    assert "walking" in _Page(page).ids
     assert (built / site.WALKING_MAP).is_file()
+    # A button for each map, named as on the home page, in the crash map's section alone.
+    assert (
+        '<p class="buttons map-buttons"><a class="button" href="crash-map.html">Open the'
+        f' biking map</a><a class="button" href="{site.WALKING_MAP}">Open the walking map</a></p>'
+    ) in page
+    assert "a cyclist or a person walking that police recorded" in page
+    assert "Open the crash map</a>" not in page and "lead-actions" not in page
     # The walking estimate counts shops and bus stops, so they are credited where it is used.
     credits = (tmp_path / "site" / "credits" / "index.html").read_text()
     assert site.OSM_WALKING in page and "Streets, shops and bus stops ©" in credits
