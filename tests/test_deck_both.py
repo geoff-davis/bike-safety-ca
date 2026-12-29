@@ -351,7 +351,8 @@ def sketchable(n: int, line: bool = False) -> deck.Corner:
 
 def held_at(n: int, drawn: list[list[str]], worst: str = "3344") -> dict[Any, Any]:
     every = [[RIGHT, sv] for sv in worst] + [[LEFT, "1"]] * 3
-    return {(37 + n / 10, -122.1): {"grouped": True, "drawn": drawn, "all": every}}
+    lines = {"onward": True, "straight": False}
+    return {(37 + n / 10, -122.1): {"grouped": True, "drawn": drawn, "all": every} | lines}
 
 
 FITS = [[RIGHT] * 4]
@@ -418,7 +419,7 @@ def test_the_sketch_says_the_worst_injuries_its_marks_and_the_city_line(
     # The fatal crashes are of another kind than the one shared, so are not said of it.
     seen = picked(monkeypatch, [sketchable(1, True)], held_at(1, FITS, "1224"))
     found.alike, found.sketch = seen.alike, seen.sketch
-    assert seen.sketch == deck.Sketch(1, 2, True, True)
+    assert seen.sketch == deck.Sketch(1, 2, True, True, True, False)
     both = "".join(deck.slides(s, s.cities[0], found, SHOTS))
     found.foot = None
     alone = "".join(deck.slides(s, s.cities[0], found, SHOTS))
@@ -426,12 +427,17 @@ def test_the_sketch_says_the_worst_injuries_its_marks_and_the_city_line(
         assert "a car or truck was turning right: 1 was fatal and 2 were serious</p>" in text
         assert deck.ON_LINE in text
         assert "Numbered circle: similar crashes drawn once" in text
-        assert "Dashed box: crashes not drawn" in text and "a turn can look straight" in text
+        assert "Dashed box: crashes not drawn. Dashed line: the rest of a turn." in text
+        assert "look straight" not in text
     seen = picked(monkeypatch, [sketchable(1)], held_at(1, FITS))
     found.alike, found.sketch = seen.alike, deck.Sketch(0, 0, False, False)
     text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
     assert "turning right</p>" in text and deck.ON_LINE not in text
-    assert "Numbered circle" not in text and "Dashed box" not in text
+    assert "Numbered circle" not in text and "Dashed" not in text
+    # Said only where a turn on the picture has nothing else to show it.
+    found.sketch = deck.Sketch(0, 0, False, False, straight=True)
+    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    assert "Arrows end at the crash, so a turn can look straight." in text
 
 
 @pytest.mark.parametrize("line", [True, False])

@@ -99,6 +99,8 @@ class Sketch:
     serious: int
     many: bool  # a drawing stands for two or more crashes, with their number in a circle
     left_out: bool  # some of the corner's crashes are in a count and not drawn
+    onward: bool = False  # a dashed line carries a turn on past the crash
+    straight: bool = False  # a turn's arrow looks straight, and has no such line
 
 
 @dataclass(frozen=True)
@@ -423,6 +425,8 @@ def pick_sketch(found: Facts, crash_map: Path, taken: set[tuple[str, str]] | Non
         shared.count("2"),
         any(len(d) > 1 for d in drawn["drawn"]),
         drawn["grouped"] and sum(map(len, drawn["drawn"])) < len(drawn["all"]),
+        drawn["onward"],
+        drawn["straight"],
     )
 
 
@@ -679,8 +683,9 @@ def key(found: Facts) -> str:
         said += " Numbered circle: similar crashes drawn once, colored by the worst injury."
     if s.left_out:
         said += " Dashed box: crashes not drawn."
-    # The map draws each path as far as the crash, which a right turn meets as it begins.
-    if "turn" in a.pattern[2]:
+    if s.onward:
+        said += " Dashed line: the rest of a turn."
+    if s.straight:
         said += " Arrows end at the crash, so a turn can look straight."
     return said
 
