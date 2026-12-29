@@ -467,6 +467,28 @@ keeps the place; and 154 report, briefing, slides and deck addresses returning 4
 Known flaw: on 20 corner pages a space is missing before "On a state highway" or "On a
 county expressway".
 
+Published on 2026-12-29 at 04:24 UTC, from main `5936f16`: deployment `600c9133`;
+the one before it, `a7a0a46b`, is the rollback. The 22 cities' maps, biking and
+walking, were redrawn on 2026-12-28 (folders `_2026-12-28c`): crash diagrams draw what
+repeats at an intersection, streets are matched to the police report more often, a turn
+carries on past the crash as a thin dashed line, and a pedestrian who was not in the
+road stands at the street's edge (PRs 574 to 577, 581 and 585). The tour decks cover
+walking and biking, with a corner sketch that explains its dashed line (573, 579, 582
+and 587). City-line corners name the city across the line (583, 584), and the space
+missing before "On a state highway" is back (571). 1,098 pages, 749 of them corners;
+`site/published-corners.txt` is unchanged by this publish. Built from the merged main
+and checked before the upload: no report, briefing or findings files
+(`site/publishable.py`); `noindex` in `_headers`; all 1,097 addresses of the live
+sitemap present; and no broken link among 20,667 between pages. Uploaded once, with the
+`wrangler` command of `make publish`. Checked live: 1,519 files load, send `noindex`
+and match the build, apart from Cloudflare's email hiding and white space; the front
+page, the general deck and those of Oakland, Palo Alto, Los Altos and San Francisco,
+two corner pages, the guide and the route map guide at 390 and 1280 px, with no picture
+missing and nothing past the edge; San Francisco's biking and walking maps, Los Altos's
+biking map and Oakland's walking map at both widths; and 154 report, briefing, slides
+and findings addresses returning 404. Known gaps: 3 corner pages and 26 places on city
+pages say "On the city boundary" with no name, as no other city is within 30 m.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
