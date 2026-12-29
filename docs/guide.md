@@ -1504,8 +1504,8 @@ CNAME from another DNS host. The flag is for creating the project only.
 Then, from the checkout that holds `output/`:
 
 ```bash
-make preview PROJECT=<name>   # rebuild, check, upload to preview.<name>.pages.dev
-make publish PROJECT=<name>   # rebuild, check, upload to <name>.pages.dev
+make preview PROJECT=<name>   # rebuild, check, copy, upload to preview.<name>.pages.dev
+make publish PROJECT=<name>   # rebuild, check, copy, upload to <name>.pages.dev
 ```
 
 Both rebuild first, so a site that fails its checks is never uploaded. They
@@ -1515,9 +1515,24 @@ is a preview. Cloudflare sends `noindex` with every preview address whatever
 the build says.
 
 A new project's addresses refuse connections for a minute or two after the
-first upload, until their certificate is issued. Cloudflare redirects
-`page.html` to `page` and `folder/index.html` to `folder/`; the site's
-links, which name the files, follow those redirects.
+first upload, until their certificate is issued.
+
+What is uploaded is a copy of the build, `output/site_upload/`, that
+`python -m bike_safety_ca.site.upload output/site output/site_upload` makes. To
+upload by hand, make it first and upload it, not the build: the build works
+too, but slower. Two things differ in it:
+
+- Cloudflare redirects `page.html` to `page` and `folder/index.html` to
+  `folder/`. The build's links name the files, so that it opens from any web
+  server; the copy's links name the addresses Cloudflare serves, so a reader
+  does not wait for a redirect at each one.
+- Cloudflare has browsers ask on every page whether each file has changed. In
+  the copy, the style sheet, scripts, font and logo are also there under names
+  made from their contents (`style.1a2b3c4d5e6f.css`), the pages use those
+  names, and `_headers` lets browsers keep them for a year. A changed file gets
+  a new name, so nobody is left with an old one.
+
+To check the live site against what was uploaded, compare it with the copy.
 
 The hospital reports keep the page they print as `<name>.html` beside the
 PDF; the site shows it. A report printed before that has only its Markdown,
