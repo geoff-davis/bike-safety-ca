@@ -472,7 +472,8 @@ const OTHERSIDE={D:"E",E:"D"},flipped=b=>b===null?null:(360-b)%360;
 function plan(r,k=scale(),side){
   const own=new Map(),q={...r,si:null,w:legs(r).map(([b,h])=>[flipped(b),h]),p:r.p.map(p=>{const m={...p,b:flipped(p.b),m:OTHERSIDE[p.m]||p.m};own.set(m,p);return m;})};
   const a=planRight(q,k,side);if(!a||a.nomeet)return a;
-  return {...a,x:-a.x,paths:new Map([...a.paths].map(([p,pts])=>[own.get(p),pts.map(([x,y])=>[-x,y])]))};
+  const back=m=>new Map([...m].map(([p,pts])=>[own.get(p),pts&&pts.map(([x,y])=>[-x,y])]));
+  return {...a,x:-a.x,paths:back(a.paths)/*?directions*/,after:back(a.after)/*/directions*/};
 }
 /*/left*/function /*?left*/planRight/*/left*//*!left*/plan/*/left*/(r,k=scale(),side){ // the crash point, from the intersection centre, and each party's path up to it
   // Without `side`, plan sorts how the movements fit (see below), in metres.  With it (from fit: true for the
@@ -522,6 +523,8 @@ function plan(r,k=scale(),side){
   const [{B,near,at},inferred]=chosen;
   const paths=new Map();
   const bp=at?cut(B,at.i,at.u):[B[0],near]; // no other party with a direction: stop on the approach
+  /*?directions*/const after=new Map(); // drawing only: the rest of a turn cut off at the crash point (see onto)
+  if(turns(bike))after.set(bike,at?onto(B,at.i,at.u):[near,...B.slice(B.findIndex(([x,y])=>(x-near[0])*Math.sin(t)-(y-near[1])*Math.cos(t)>EDGE))]);/*/directions*/
   const end=bp[bp.length-1];
   paths.set(bike,bp);
   for(const [p,A] of routes){ // every other party up to its point nearest the crash
@@ -529,7 +532,7 @@ function plan(r,k=scale(),side){
     for(let j=0;j<A.length-1;j++){const dx=A[j+1][0]-A[j][0],dy=A[j+1][1]-A[j][1],l2=dx*dx+dy*dy;
       const v=l2?Math.max(0,Math.min(1,((end[0]-A[j][0])*dx+(end[1]-A[j][1])*dy)/l2)):0,d=Math.hypot(A[j][0]+v*dx-end[0],A[j][1]+v*dy-end[1]);
       if(!best||d<best.d-1e-6)best={j,v,d};}
-    paths.set(p,cut(A,best.j,best.v));}
+    paths.set(p,cut(A,best.j,best.v));/*?directions*/if(turns(p))after.set(p,onto(A,best.j,best.v));/*/directions*/}
   // Drawing the cyclist GAP further out would put them outside, or over, a car parked at the kerb. It goes outside them, as they
   // pass it: moved straight out from the cyclist's line until its end, and what is drawn of it beside their own path, clear it.
   if(drawn!==null&&bp.length>1){const s=Math.sign(drawn),[ux,uy]=bp[bp.length-2],cx=Math.cos(t),cy=Math.sin(t),on=(end[0]-ux)*cy-(end[1]-uy)*cx; // on: how far the cyclist's last stretch runs along their heading
@@ -539,10 +542,37 @@ function plan(r,k=scale(),side){
       const by=GAP+BESIDE-Math.min(...seen.filter(([x,y],i)=>i===seen.length-1||(x-end[0])*cy-(y-end[1])*cx<=0).map(out));
       if(by>0)paths.set(p,A.map(([x,y])=>[x+by*s*cx,y+by*s*cy]));}}
   const back=rearer(r,bike,others,sameWay);
-  if(back)paths.set(back,short(paths.get(back),BEHIND));
-  return {x:end[0],y:end[1],paths,k,inferred};
+  if(back){const A=short(paths.get(back),BEHIND);paths.set(back,A);/*?directions*/if(after.get(back))after.get(back).unshift(A[A.length-1]);/*/directions*/} // the turn goes on from where the arrow now ends
+  return {x:end[0],y:end[1],paths,/*?directions*/after,/*/directions*/k,inferred};
 }
-function arrow(p,pts,x0,y0,dotted=false,f=1,blame=!!p.f){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped); f times as wide for a drawing of several crashes (see heavy); blame: a dot on its tail, for at fault
+/*?directions*/// An arrow ends at the crash, so one cut off early in a turn reads as going straight. The turn goes on past the crash as a thin dashed line.
+// STUB: pixels drawn of the street the turn leads into; FREE: pixels of the line clear of a count over the crash point; SEEN: degrees of
+// turn in the arrow from which it shows the turn by itself; THIN: the line's greatest width, so under a wide arrow it is no backing party's.
+const STUB=16,FREE=24,SEEN=45,THIN=3;
+function onto(A,i,u){ // a route from fraction u of segment i on; null once the turn is made
+  return i>=A.length-2?null:[[A[i][0]+u*(A[i+1][0]-A[i][0]),A[i][1]+u*(A[i+1][1]-A[i][1])],...A.slice(i+1)];
+}
+function onward(all,seen,under=0,x0=0,y0=0){ // the points of a turn's line. all: the rest of its route; seen: its arrow's points; under: the radius of a count, over the crash point x0,y0, which another party's line can start beside
+  if(!all||seen.length<2)return [];
+  const way=j=>Math.atan2(seen[j+1][1]-seen[j][1],seen[j+1][0]-seen[j][0]);
+  let bent=0;for(let j=1;j<seen.length-1;j++)bent+=((way(j)-way(j-1))*180/Math.PI+540)%360-180;
+  if(Math.abs(bent)>=SEEN)return [];
+  const out=[all[0]];let past=0,free=0; // past: pixels drawn after the turn; free: pixels clear of the count
+  for(let i=0;i<all.length-1;i++){const [a,b]=[all[i],all[i+1]],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d);
+    for(let j=1;j<=n;j++){const q=[a[0]+j/n*(b[0]-a[0]),a[1]+j/n*(b[1]-a[1])];
+      if(i===all.length-2)past+=d/n;
+      if(Math.hypot(q[0]-x0,q[1]-y0)>under)free+=d/n;
+      const done=past>=STUB&&free>=(under&&FREE);
+      if(done||j===n)out.push(q);
+      if(done)return out;}}
+  return out;
+}
+function onwardLine(p,pts,x0,y0,f=1){ // the line as an SVG path in the party's color; f as for its arrow
+  if(pts.length<2)return "";
+  const w=Math.min(THIN,Math.round((p.k==="bicycle"?4.5:3.9)*f*5.5)/10),d="M"+pts.map(([x,y])=>(x-x0).toFixed(1)+","+(y-y0).toFixed(1)).join(" L");
+  return `<path class="onward" d="${d}" stroke="#fff" stroke-width="${+(w+3.4).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${css(COL[p.k]||"--other")}" stroke-width="${w}" stroke-linejoin="round" fill="none" stroke-dasharray="5 4"/>`;
+}
+/*/directions*/function arrow(p,pts,x0,y0,dotted=false,f=1,blame=!!p.f){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped); f times as wide for a drawing of several crashes (see heavy); blame: a dot on its tail, for at fault
   // Wide lines with a 2.5px white casing on each side, so a diagram reads on top of a road and a street name.
   const c=css(COL[p.k]||"--other"),w=Math.round((p.k==="bicycle"?4.5:3.9)*f*10)/10,q=pts.map(([x,y])=>[x-x0,y-y0]);
   if(q.length<2)return ""; // a path with no length (the crash point is where the party's path begins) has no way to point: nothing is drawn for it. An arrowhead was asked of it, and the error stopped the whole map's drawing, leaving it empty.
@@ -560,6 +590,7 @@ const dotOf=r=>{const ring=dark(r)?`<circle r="6.6" fill="none" stroke="${css("-
 function diagram(r){ // one crash away from an intersection (for those at one, see cornerGroups): each party's path up to the crash point, and its dot there
   let g="",half=48;
   if(r.plan){const keep=TRAIL;
+    /*?directions*/for(const [p,pts] of r.plan.paths)g+=onwardLine(p,onward(r.plan.after.get(p),trail(pts,keep)),r.plan.x,r.plan.y);/*/directions*/
     for(const [p,pts] of r.plan.paths)g+=arrow(p,trail(pts,keep),r.plan.x,r.plan.y,r.plan.inferred&&p.k==="bicycle");
     half=Math.ceil(keep+16);}
   else{const same={};for(const p of r.p){p.o=4;if(p.b===null)continue;(same[p.b]=same[p.b]||[]).push(p);}
@@ -707,7 +738,7 @@ function cornerMarks(si,gs,pane){
 /*?directions*/  // Every arrow is under every dot, the commonest drawing's over the others'; a folded drawing shown on request is thin and faint.
   // An arrow stops at the edge of a count. A party's dot on the tail says at fault only where every crash of the drawing has it so.
   const keep=arrowLen(),arrows=gs.filter(g=>g.t==="d"||g.t==="f").sort((a,b)=>(a.t==="f"?0:a.n)-(b.t==="f"?0:b.n)).map(g=>{const q=g.rs[0].plan,back=g.t==="d"&&g.n>1?badge(g.n)-3.5:0;
-    return `<g transform="translate(${g.x},${g.y})" opacity="${g.t==="f"?.35:dim(g)}">${[...q.paths].map(([p,pts])=>arrow(p,trail(short(pts,back),keep),q.x,q.y,q.inferred&&p.k==="bicycle",g.t==="f"?.6:heavy(g.n),g.t==="d"&&(g.n>1?g.rs.every(r=>r.p.some(x=>x.k===p.k&&x.b===p.b&&x.m===p.m&&x.f)):!!p.f))).join("")}</g>`;}).join("");
+    return `<g transform="translate(${g.x},${g.y})" opacity="${g.t==="f"?.35:dim(g)}">${[...q.paths].map(([p,pts])=>onwardLine(p,onward(q.after.get(p),trail(short(pts,back),keep),back&&badge(g.n),q.x,q.y),q.x,q.y,g.t==="f"?.6:heavy(g.n))).join("")}${[...q.paths].map(([p,pts])=>arrow(p,trail(short(pts,back),keep),q.x,q.y,q.inferred&&p.k==="bicycle",g.t==="f"?.6:heavy(g.n),g.t==="d"&&(g.n>1?g.rs.every(r=>r.p.some(x=>x.k===p.k&&x.b===p.b&&x.m===p.m&&x.f)):!!p.f))).join("")}</g>`;}).join("");
   // The arrows' picture is a block: left in a line of text, a picture this small sits on the line's baseline, some 12 pixels below the dots.
   if(arrows)out.push({t:"a",m:L_.marker(ll,{...o,interactive:false,keyboard:false,zIndexOffset:-5000,icon:L_.divIcon({className:"cr",iconSize:[0,0],iconAnchor:[0,0],html:`<svg width="1" height="1" style="display:block">${arrows}</svg>`})})});
   for(const g of gs)if(g.t==="f"){const r=g.rs[0],m=L_.marker(ll,{...o,icon:pin(g.x,g.y,10,9,`<circle r="3" fill="${sevc(r.sv)}" stroke="#fff" stroke-width="1" opacity=".7"/>`),title:named(r)});
@@ -2232,7 +2263,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=l
   if(lv===2){
 /*?directions*/    d.innerHTML=MISSED+"<b>Who was moving</b>"+`<div class="row">${party.join("")}</div>`+
     /*?worst*/tip("<b>Worst injury, at the arrowhead</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).sort(([a],[b])=>(a==="0")-(b==="0")).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
-    `<div class="mut">Arrows show each movement before the crash. /*?fault*/A dot on the tail: at fault. /*/fault*/Dotted cyclist: drawn against traffic. A ring round the /*?worst*/injury /*/worst*/dot: after dark. A number on a dot: that many crashes alike, drawn as one. A dashed box: crashes not drawn. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
+    `<div class="mut">Arrows show each movement before the crash. A thin dashed line past the crash: the rest of a turn. /*?fault*/A dot on the tail: at fault. /*/fault*/Dotted cyclist: drawn against traffic. A ring round the /*?worst*/injury /*/worst*/dot: after dark. A number on a dot: that many crashes alike, drawn as one. A dashed box: crashes not drawn. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
     `<div class="howto" id="howtobox" hidden>`+
     `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
   tip("<b>Movement before the crash</b>",TIPS.movement)+
@@ -2242,6 +2273,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=l
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4"/><rect x="5" y="-5" width="3" height="10" fill="${c}"/>`)}movement not stated</div>`+
   `<div>${a(`<path d="M-9,0 L2,0" stroke="${c}" stroke-width="2.4"/><rect x="2" y="-6" width="5" height="12" rx="1" fill="${c}"/>`)}stopped or parked</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}backing</div>`+
+  `<div>${a(`<path d="M-1,4 C8,4 9,0 9,-9" stroke="${c}" stroke-width="2.2" fill="none" stroke-dasharray="4 3"/><path d="M-13,4 L-6,4" stroke="${c}" stroke-width="3.4"/><path d="M-7,-1 L1,4 L-7,9 Z" fill="${c}"/>`)}thin dashed line past the crash: the rest of a turn, as reported. Drawn where the crash came too early in the turn for the arrow to show it</div>`+
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
 /*?fault*/  `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
 /*/fault*/  `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+

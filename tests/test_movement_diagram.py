@@ -6,6 +6,7 @@ functions out of it and run them with node.  They skip where node is missing.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import json
 import math
@@ -50,7 +51,10 @@ def _script(place: Place = CALIFORNIA) -> str:
     parts.append(re.search(r"^const KERB=.*$", page, re.M).group(0))  # type: ignore[union-attr]
     parts.append(re.search(r"^const SOLO=.*$", page, re.M).group(0))  # type: ignore[union-attr]
     parts.append(re.search(r"^const ROAD=.*$", page, re.M).group(0))  # type: ignore[union-attr]
-    for name in (*FUNCTIONS, "planRight") if place.drives_on_left else FUNCTIONS:
+    names = [*FUNCTIONS, *(["planRight"] if place.drives_on_left else [])]
+    if "directions" in place.records:
+        names += ["onto", "onward"]
+    for name in names:
         start = page.index(f"\nfunction {name}(") + 1
         end = page.index("\nfunction ", start)
         parts.append(page[start:end])
@@ -454,6 +458,111 @@ PARITY = [
     ([bike("B", 0), walker("A", 0, True)], {}),
     ([bike("B", 90), walker("B", 0, True), walker("B", 270, True)], {}),
 ]
+
+
+def _onward(
+    parties: list[dict],
+    k: float = 4,
+    count: int = 1,
+    script: str = "",
+    **record: object,
+) -> dict:
+    """The dashed line past the crash for each party, in pixels, and where the crash is.
+    ``count``: how many crashes alike the drawing stands for."""
+    crash = {"p": parties, "wc": False, "ws": "", **record}
+    probe = (
+        f"const r={json.dumps(crash)},q=plan(r,{k},false),n={count},R=n>1?6+2.4*Math.sqrt(n):0;"
+        "console.log(JSON.stringify({x:q.x,y:q.y,R,p:r.p.map(p=>{"
+        "const A=q.paths.get(p),seen=trail(short(A,R&&R-3.5),TRAIL);"
+        "return {tip:A[A.length-1],line:onward(q.after.get(p),seen,R,q.x,q.y)};})}));"
+    )
+    out = subprocess.run(
+        [NODE or "node", "-e", (script or _script()) + "\n" + probe],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(out.stdout)
+
+
+def _heading(line: list[list[float]]) -> float:
+    """The compass direction a line ends in."""
+    (ax, ay), (bx, by) = line[-2:]
+    return math.degrees(math.atan2(bx - ax, ay - by)) % 360
+
+
+# A cyclist from the left meets a car that has barely begun its right turn.
+EARLY = [bike("B", 90), car("D", 0)]
+
+
+def test_a_right_turn_cut_early_goes_on_past_the_crash():
+    drawn = _onward(EARLY)
+    line = drawn["p"][1]["line"]
+    assert line[0] == pytest.approx(drawn["p"][1]["tip"])
+    assert _heading(line) == pytest.approx(90, abs=1)  # on the street turned into
+    assert math.dist(line[-2], line[-1]) >= 15  # and some of that street
+    assert drawn["p"][0]["line"] == []  # the cyclist goes straight
+
+
+def test_a_turn_the_arrow_shows_has_no_line():
+    # An oncoming cyclist is met near the end of a left turn.
+    drawn = _onward([bike("B", 180), car("E", 0)])
+    assert drawn["p"][1]["line"] == []
+
+
+def test_a_cyclist_alone_in_a_turn_has_the_line():
+    drawn = _onward([bike("E", 0)])
+    line = drawn["p"][0]["line"]
+    assert line[0] == pytest.approx(drawn["p"][0]["tip"])
+    assert _heading(line) == pytest.approx(270, abs=1)
+
+
+@pytest.mark.parametrize("k", [1.05, 2, 4, 8])
+@pytest.mark.parametrize("count", [2, 11, 40])
+@pytest.mark.parametrize(
+    ("parties", "who"),
+    [
+        ([bike("D", 0)], 0),
+        ([bike("E", 0)], 0),
+        ([bike("F", 0)], 0),
+        # The count is over the cyclist's end, and the car's line starts beside it.
+        ([bike("D", 0), car("D", 0)], 1),
+    ],
+)
+def test_the_line_comes_clear_of_a_count(parties, who, count, k):
+    drawn = _onward(parties, k, count)
+    line, crash = drawn["p"][who]["line"], (drawn["x"], drawn["y"])
+    assert line
+    points = [
+        (a[0] + i / 100 * (b[0] - a[0]), a[1] + i / 100 * (b[1] - a[1]), math.dist(a, b) / 100)
+        for a, b in itertools.pairwise(line)
+        for i in range(100)
+    ]
+    clear = sum(step for x, y, step in points if math.dist((x, y), crash) > drawn["R"])
+    assert clear >= 23  # FREE, less a pixel's rounding
+
+
+def test_the_line_starts_where_a_rear_enders_arrow_ends():
+    # The cyclist ran into the car ahead in the approach to a right turn.
+    drawn = _onward([bike("D", 0) | {"f": True}, car("B", 0)], coll="rear end")
+    assert drawn["p"][0]["line"][0] == pytest.approx(drawn["p"][0]["tip"])
+
+
+def test_a_map_that_keeps_left_mirrors_the_line():
+    left = _script(dataclasses.replace(CALIFORNIA, drives_on_left=True))
+    right = _onward(EARLY)["p"][1]["line"]
+    mirrored = _onward([bike("B", 270), car("E", 0)], script=left)["p"][1]["line"]
+    assert [[-x, y] for x, y in mirrored] == [pytest.approx(q) for q in right]
+
+
+def test_a_map_without_directions_has_no_line():
+    page = (files("bike_safety_ca.report") / "movement_map.html").read_text()
+    plain = movement.for_place(
+        page, dataclasses.replace(CALIFORNIA, records=RECORDS - {"directions"})
+    )
+    assert "onward" in movement.for_place(page, CALIFORNIA)
+    for word in ("onward", "onto(", "after.", "rest of a turn"):
+        assert word not in plain
 
 
 @pytest.mark.parametrize(("parties", "record"), PARITY)
