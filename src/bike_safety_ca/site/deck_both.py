@@ -222,7 +222,7 @@ def slides(
                 mode,
                 not close.one,
                 "" if close.one else deck._open(to(side[1]), "Open this page"),
-                close.on_line and mode == "Biking",
+                close.on_line if mode == "Biking" else close.walk_line,
             )
             for side, mode in ((close.walk, "Walking"), (close.bike, "Biking"))
             if side
@@ -250,6 +250,7 @@ def slides(
                 f'<p class="big">{w_shared.has} of {w_shared.known}</p><p class="what">'
                 f"{e(w_shared.label[0].lower() + w_shared.label[1:])}"
                 f"{'' if w_shared.known == w_shared.crashes else ', of the crashes where that is on record'}</p>"
+                f"{deck.on_line(w_shared.corner.boundary)}"
                 '<div class="bars share">'
                 + "".join(
                     f'<div class="bar"><span class="track"><span class="{kind}" style="width:{share:.0%}">'
@@ -355,12 +356,13 @@ def slides(
     ]
     cards: list[tuple[int, str, str, str, str]] = []  # by question, as the site's deck picks them
     if walk:
-        c = walk[0]
+        c = deck._inside_first(walk)[0]
         cards.append(
             (
                 1,
                 "Which corners first?",
-                f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(usual_of(c.usual)))} is usual",
+                f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(usual_of(c.usual)))} is usual"
+                + deck.line_said(c.boundary),
                 "walking",
                 thumb(deck.WALK_STAND_OUT, f"Stand-out corners for walking in {city.name}"),
             )
