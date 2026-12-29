@@ -431,11 +431,17 @@ def pick_sketch(found: Facts, crash_map: Path, taken: set[tuple[str, str]] | Non
     shared = [sv for kind, sv in drawn["all"] if movement.conflict(kind) == corner.pattern[2]]
     taken.add(spots[corner])
     found.alike = corner
-    found.sketch = Sketch(
-        shared.count("1"),
-        shared.count("2"),
+    found.sketch = marks(drawn, shared.count("1"), shared.count("2"))
+
+
+def marks(drawn: Mapping[str, Any], fatal: int = 0, serious: int = 0) -> Sketch:
+    """What a picture of a corner's crashes shows, from the map's own drawings of them
+    (``corner_drawings.kinds``), with the injuries the slide says beside it."""
+    return Sketch(
+        fatal,
+        serious,
         any(len(d) > 1 for d in drawn["drawn"]),
-        drawn["grouped"] and sum(map(len, drawn["drawn"])) < len(drawn["all"]),
+        drawn["box"],
         drawn["onward"],
         drawn["straight"],
     )
@@ -696,8 +702,11 @@ def worst(found: Facts) -> str:
 def key(found: Facts) -> str:
     """The marks in the picture of a corner's crashes, those it has."""
     s, a = found.sketch, found.alike
-    if s is None or a is None or a.pattern is None:
-        return ""
+    return "" if s is None or a is None or a.pattern is None else key_to(s)
+
+
+def key_to(s: Sketch) -> str:
+    """The marks a picture of a corner's crashes has, each explained in a few words."""
     said = ""
     if s.many:
         said += " Numbered circle: similar crashes drawn once, colored by the worst injury."

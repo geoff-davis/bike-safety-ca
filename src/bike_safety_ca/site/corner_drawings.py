@@ -72,7 +72,8 @@ const seen=size?trail(cut(pts,back),size):cut(pts,back);
 const rest=q.after?onward(q.after.get(p),seen,back&&badge(g.n),q.x,q.y):[];
 if(rest.length>1&&clear(rest,[...q.paths].filter(o=>o[0]!==p).map(o=>o[1]),q,back&&badge(g.n))>=8)more=true;
 else if(bend(cut(seen,9*(g.n>1?heavy(g.n):1)**.7))<30)straight=true;}}
-out.push([lat,lon,{grouped,onward:more,straight,all:rows.map(r=>[r.pk||"",r.sv||""]),drawn:held.map(g=>g.rs.map(r=>r.pk||""))}]);
+const marked=t=>grouped&&(GROUPS.get(s.i)||[]).some(g=>g.t===t);
+out.push([lat,lon,{grouped,box:marked("m"),counted:marked("c"),onward:more,straight,all:rows.map(r=>[r.pk||"",r.sv||""]),drawn:held.map(g=>g.rs.map(r=>r.pk||""))}]);
 }catch(e){failed.push([lat,lon,String(e)])}}
 const said=encodeURIComponent(JSON.stringify({out,failed}));
 document.documentElement.innerHTML='<body><pre id="drawn">'+said+'</pre></body>';});</script>
@@ -91,7 +92,9 @@ def drawn(page: Path, spots: list[Spot], years: tuple[int, int]) -> dict[Spot, d
 def kinds(page: Path, spots: list[Spot], zoom: int) -> dict[Spot, dict[str, Any]]:
     """Which crashes the map on ``page`` draws at each of ``spots`` at ``zoom``, with every
     year shown: ``drawn``, the crashes' patterns, one list for each drawing; ``grouped``,
-    whether the map draws crashes alike as one; ``onward``, whether a dashed line carries on a
+    whether the map draws crashes alike as one; ``box``, whether a dashed box counts those it
+    leaves out; ``counted``, whether it draws none and shows one circle with their count, as
+    at a crowded corner; ``onward``, whether a dashed line carries on a
     turn; ``straight``, whether one looks straight with no such line; and ``all``, each of the
     corner's crashes, drawn or not, as its pattern and its worst injury's code ("1" fatal, "2"
     serious). Empty as ``drawn`` is."""

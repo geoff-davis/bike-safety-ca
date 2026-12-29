@@ -11,11 +11,12 @@ import re
 from collections.abc import Mapping, Sequence
 from html import escape as e
 from html import unescape
+from pathlib import Path
 from typing import Any
 
 from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build, deck
+from bike_safety_ca.site import build, corner_drawings, deck
 from bike_safety_ca.site import city_report as cr
 
 FOLDER = "slides"  # under the report's folder: <city>/report/slides/index.html
@@ -253,7 +254,32 @@ def _linked_numbers(label: str, places: set[str]) -> str:
     )
 
 
-def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str]) -> str:
+def keys(page: Path, entries: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """What each place's diagrams mean, by entry id, in the tour decks' words
+    (``deck.key_to``): only the marks the crash map on ``page`` draws there. None without
+    a map to ask."""
+    if not entries or not page.exists():
+        return {}
+    spots = {
+        x["id"]: (float(x["corners"][0]["lat"]), float(x["corners"][0]["lon"])) for x in entries
+    }
+    held = corner_drawings.kinds(page, list(dict.fromkeys(spots.values())), deck.DIAGRAM_ZOOM)
+    return {
+        at: "Numbered circle: the crashes here, not drawn one by one."
+        if held[spot]["counted"]
+        else "From the directions police recorded, where they did. The drawings are sketches,"
+        f" not reconstructions.{deck.key_to(deck.marks(held[spot]))}"
+        for at, spot in spots.items()
+        if spot in held
+    }
+
+
+def _place(
+    facts: cr.Facts,
+    entry: Mapping[str, Any],
+    diagrams: Mapping[str, str],
+    meant: Mapping[str, str] | None = None,
+) -> str:
     # What stands out and the school routes, as the briefing gives them; the plan's line
     # with each item's page (``_plan_line``), in place of its short one.
     lines = cr._brief_facts(cr.Facts({**facts.held, "plan_lines": None}), entry)
@@ -288,9 +314,11 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
         if src
         else ""
     )
-    if figure and len(corners) > 1:
+    notes = [f"{shown}."] if len(corners) > 1 else []
+    notes += [key] if (key := (meant or {}).get(entry["id"])) else []
+    if figure and notes:
         figure = figure.replace(
-            "</figure>", f'<figcaption class="note">{e(shown)}.</figcaption></figure>', 1
+            "</figure>", f'<figcaption class="note">{e(" ".join(notes))}</figcaption></figure>', 1
         )
     return _slide(words + figure, f"Place {entry['place']}: {entry['name']}", "place")
 
@@ -534,18 +562,20 @@ def page(
     draft: bool = False,
     links: Any = None,
     caution: str | None = None,
+    said: Mapping[str, str] | None = None,
 ) -> str:
     """The report's findings as a deck, three folders below the site's root. ``pictures``:
     the report's, by entry id and ``city_report.BAND_MAP``, beside the report's page;
     ``diagrams``: the collision diagrams by entry id, beside this page; ``briefing``: the
-    briefing's file name in the report's folder; ``draft``: the reports are drafts."""
+    briefing's file name in the report's folder; ``draft``: the reports are drafts;
+    ``said``: what each place's diagrams mean (``keys``)."""
     facts = cr.Facts(held)
     city = str(held["city"]["name"])
     slides = [
         _cover(facts, site.built, pictures, draft),
         _compared(facts),
         *_places(facts, pictures),
-        *(_place(facts, x, diagrams) for x in shown(held)),
+        *(_place(facts, x, diagrams, said) for x in shown(held)),
         _patterns(facts),
         _plan(facts),
         _end(facts, briefing, credits, links, caution),

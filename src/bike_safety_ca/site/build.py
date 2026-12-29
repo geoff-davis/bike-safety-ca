@@ -6409,6 +6409,10 @@ def city_report_page(
         draft=draft is not None,
         links=SOURCE_LINKS,
         caution=reporting_caution(city),
+        said=findings_deck.keys(
+            out / city.id / "crash-map.html",
+            [x for x in findings_deck.shown(held) if x["id"] in diagrams],
+        ),
     )
     slides_page = f"{findings_deck.FOLDER}/index.html"
     who = (

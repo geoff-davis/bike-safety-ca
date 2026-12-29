@@ -321,15 +321,46 @@ def test_map_sites_must_be_at_the_corners(tmp_path: Path) -> None:
         F.facts(city)
 
 
-def test_wrong_side_coded_or_suggested() -> None:
+def test_wrong_side_only_as_the_report_says_it() -> None:
     coded = {p for _, p in F.traits(_crash(1, 2020, wc=True)) if "against" in p}
     suggested = {p for _, p in F.traits(_crash(1, 2020, ws="against")) if "against" in p}
     fitted = {p for _, p in F.traits(_crash(1, 2020, fit="against")) if "against" in p}
     unclear = {p for _, p in F.traits(_crash(1, 2020, wu=True, ws="x")) if "against" in p}
     assert coded == {"cyclist riding against traffic (in the police report)"}
-    assert suggested == fitted
-    assert next(iter(suggested)).startswith("cyclist possibly riding against traffic")
-    assert unclear == set()
+    # Inferred from the movements, not stated by the police: a report leaves it out.
+    assert suggested == fitted == unclear == set()
+
+
+def test_findings_deck_key_says_only_the_marks_drawn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bike_safety_ca.site import findings_deck
+
+    plain = {"drawn": [["a"]], "all": [["a", "3"]], "box": False, "counted": False}
+    held = {
+        (1.0, 2.0): plain | {"onward": True, "straight": False},
+        (3.0, 4.0): plain
+        | {"drawn": [["a", "a"]], "box": True, "all": [["a", "3"]] * 3}
+        | {"onward": False, "straight": True},
+        # No room for the drawings, or none to draw: the map shows a circle with their count, and no box.
+        (7.0, 8.0): plain
+        | {"drawn": [], "counted": True, "all": [["a", "3"]] * 15}
+        | {"onward": False, "straight": False},
+    }
+    monkeypatch.setattr(findings_deck.corner_drawings, "kinds", lambda *_: held)
+    entries = [
+        {"id": f"p.{n}", "corners": [{"lat": lat, "lon": lat + 1}]}
+        for n, lat in enumerate((1.0, 3.0, 5.0, 7.0))
+    ]
+    page = tmp_path / "map.html"
+    assert findings_deck.keys(page, entries) == {}  # no map to ask
+    page.write_text("a map")
+    said = findings_deck.keys(page, entries)
+    assert set(said) == {"p.0", "p.1", "p.3"}  # the map gave no drawings at the third
+    assert said["p.0"].endswith("not reconstructions. Dashed line: the rest of a turn.")
+    assert "Numbered circle" in said["p.1"] and "Dashed box" in said["p.1"]
+    assert "Dashed line" not in said["p.1"] and "can look straight" in said["p.1"]
+    assert said["p.3"].startswith("Numbered circle") and "ashed" not in said["p.3"]
 
 
 def test_patterns_count_corners_not_names(tmp_path: Path) -> None:

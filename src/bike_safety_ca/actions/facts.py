@@ -289,19 +289,12 @@ def traits(crash: dict[str, Any]) -> list[tuple[str, str]]:
         found.append(("hour", band))
     if crash.get("child"):
         found.append(("party", "child cyclist"))
-    # As the crash map counts it (``movement.wrong_side``): coded in the report, or only
-    # suggested by the recorded movements; a wrong side cited with the party unclear is
-    # neither.
+    # As the crash map counts it (``movement.wrong_side``), but only where the report says
+    # it: a wrong side the recorded movements merely suggest is a guess about what the
+    # cyclist did, and a report states none.
     side = movement.wrong_side({"ws": "", "wc": False, "wu": False, **crash})
     if side == "coded":
         found.append(("party", "cyclist riding against traffic (in the police report)"))
-    elif side == "suggested":
-        found.append(
-            (
-                "party",
-                "cyclist possibly riding against traffic (suggested by the recorded movements)",
-            )
-        )
     if crash.get("sv") in SEVERE:
         found.append(("severity", "serious or fatal injury"))
     return found
