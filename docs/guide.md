@@ -1404,6 +1404,17 @@ A page also has these parts, each only where there is something to say
   takes the place of "Someone ran a light or stop sign". A page off the biking lists has
   it too. What is said of one corner's violation, with its source, is in
   `site/violation_notes.json`.
+- **Whether it has a traffic signal**, said only where that changes what is worth looking
+  at. `python -m bike_safety_ca.site.signals` writes the street map's answers to
+  `site/signals.json`, which is under OpenStreetMap's license (ODbL), and those of the
+  cities' own lists we may use to `site/signal_lists.json`, with each list's terms. Keep
+  the two apart: they are put together only as a page is written. "No traffic signal" needs
+  both to say so and the list to be marked `complete`, which none is yet. Where they
+  differ, or a corner is under `leave_out`, the page says nothing and its suggestions stay
+  general. The police field
+  for a working traffic control is not used. Walking pages also say that the driver was
+  going straight, only where that is at least 1.25 times its share at the city's other
+  intersections, as it is about half of the crashes everywhere.
 - **The estimate**: the crashes on record beside what the model expects at a similar
   intersection.
 - **How the crashes happened**: for biking, the crash map's own collision diagrams,

@@ -476,7 +476,10 @@ def more(site: build.Site, city: build.City, about: Known, corners: list[dict[st
                 others, total = corner_parts.elsewhere(whole, here, key)
                 if known_ >= corner_clues.LEAST and total:
                     usual[spot][key] = others / total
-                    tests[(*spot, key)] = (has, known_, others, total)
+                    # Going straight has its own rule (``_straight``), and as a further test
+                    # here it would raise the bar for every other pattern.
+                    if key != "straight":
+                        tests[(*spot, key)] = (has, known_, others, total)
         for m, spot_, key in corner_parts.well_above(tests):
             above.setdefault((m, spot_), set()).add(key)
     places = [{"id": c["slug"], **{k: c[k] for k in ("name", "lat", "lon")}} for c in corners]
@@ -513,7 +516,13 @@ def _violation(
 
 
 def _said_more(
-    site: build.Site, city: build.City, about: Known, corner: dict[str, Any], mode: str, found: Any
+    site: build.Site,
+    city: build.City,
+    about: Known,
+    corner: dict[str, Any],
+    mode: str,
+    found: Any,
+    signal: str = "",
 ) -> tuple[str, str, str]:
     """A side's further parts: what its crashes share, the estimate, how they happened."""
     held_ = about.more
@@ -527,7 +536,8 @@ def _said_more(
         city.name,
         held_.usual.get((mode, spot), {}),
         held_.above.get((mode, spot), set()),
-        *(_violation(city, corner, held_) if mode == "bike" else ()),
+        *(_violation(city, corner, held_) if mode == "bike" else (None, "")),
+        signal,
     )
     years = _years(about, mode, city)
     beside = corner_parts.compared(
@@ -706,12 +716,33 @@ def bike_words(
     control = why_here.controls(getattr(city, "id", "")).get(corner["name"], "")
     before = _bike_ranks(site, city, corner) + f'<p class="big">{e(said[0])}</p>'
     look = [] if corner.get("few") else why_here.look(shared, control)
-    common, beside, how = _said_more(site, city, about, corner, "bike", shared)
+    keys = [] if corner.get("few") else [p.key for p in corner_clues.strongest(shared)]
+    signal = corner_clues.signal_said(keys, control, walking=False)
+    common, beside, how = _said_more(site, city, about, corner, "bike", shared, signal)
     # The comparison has its own account of the estimate.
     told = {str(corner.get("why"))} if beside else set()
     before += "".join(f"<p>{e(line)}</p>" for line in said[1:] if line not in told)
     before += common + _clues("" if common else why_here.why(shared), look)
     return Words(before, beside, how)
+
+
+STRAIGHT_OVER = 1.25
+
+
+def _straight(about: Known, corner: dict[str, Any], city: build.City) -> list[corner_clues.Shared]:
+    """That the driver was going straight in the corner's pedestrian crashes: as common there
+    as any pattern the page shows, and ``STRAIGHT_OVER`` times its share at the city's other
+    intersections, as it is about half of the crashes everywhere."""
+    usual = about.more.usual.get(("walk", _spot(corner)), {}) if about.more is not None else {}
+    if "straight" not in usual:
+        return []
+    rows = _counted(about, corner, "walk", city)
+    has, known_ = corner_parts.tally(rows, True).get("straight", (0, 0))
+    if not corner_clues.enough(has, known_):
+        return []
+    if has / known_ < STRAIGHT_OVER * usual["straight"] - 1e-9:  # exactly that is enough
+        return []
+    return [corner_clues.Shared("straight", has, known_, len(rows))]
 
 
 def walk_words(
@@ -723,7 +754,14 @@ def walk_words(
 ) -> Words:
     """The walking words of a corner on the walking list (``listed``, its entry there)."""
     control = why_here.controls(getattr(city, "id", "")).get(listed.name, "")
-    common, beside, how = _said_more(site, city, about, corner, "walk", listed.shared)
+    straight = [] if listed.few else _straight(about, corner, city)
+    shown = [*listed.shared, *straight]
+    keys = [] if listed.few else [p.key for p in corner_clues.strongest(listed.shared)]
+    keys += [p.key for p in straight]
+    signal = corner_clues.signal_said(keys, control, walking=True)
+    common, beside, how = _said_more(site, city, about, corner, "walk", shown, signal)
+    look = walking_corners.look(listed, control)
+    look += [way for p in straight if (way := corner_clues.walking_look(p.key, control))]
     before = (
         '<ul class="corner-facts"><li><strong>More pedestrian crashes than similar'
         f" intersections #{listed.number}</strong> in {e(city.name)}"
@@ -732,7 +770,7 @@ def walk_words(
         + common
         + _clues(
             "" if common else why_here.why(listed.shared, say=walking_corners.SAY),
-            walking_corners.look(listed, control),
+            look,
         )
     )
     return Words(before, beside, how)
@@ -811,6 +849,15 @@ def _lead(city: build.City, corner: dict[str, Any], walk: walking_corners.Corner
     return f"In {city.name}, this intersection is {several}."
 
 
+def _licensed(credit: str) -> str:
+    """A credit, escaped, with links to who made the street map and to its license."""
+    linked = (
+        '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        ' (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>)'
+    )
+    return e(credit).replace("OpenStreetMap contributors (ODbL)", linked)
+
+
 def page(
     site: build.Site, city: build.City, corner: dict[str, Any], about: Known | None = None
 ) -> str:
@@ -847,6 +894,8 @@ def page(
         if about.foot is not None or (held_ is not None and held_.streets)
         else ""
     )
+    if any(said in s for said in corner_clues.SIGNAL_SAID.values() for s in sides):
+        osm += f" {why_here.signal_credit(city.id)}"
     plan = routes = near = ""
     if held_ is not None:
         plan = corner_parts.planned(held_.plan, corner["slug"], events)
@@ -886,7 +935,7 @@ def page(
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
-        f'<p class="sub">{e(build.CRASH_CREDIT)}{osm}</p>'
+        f'<p class="sub">{e(build.CRASH_CREDIT)}{_licensed(osm)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
     about_ = "walking and biking crashes" if _said(corner) else "pedestrian crashes"
