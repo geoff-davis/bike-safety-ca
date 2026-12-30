@@ -21,6 +21,7 @@ COMMON = 0.40  # of the crashes a pattern is measured on: said even where it is 
 LINES = 3  # for each way of getting about
 HEADING = "What could help in {}"
 LEAD = "The crash patterns here that changes to streets could address."
+LEAD_RESIDENTS = "Changes you can ask the city about. Each answers a pattern in the crashes here."
 FOLD = "How we compare cities"
 
 _D, _C = violations.DRIVER, violations.CYCLIST
@@ -41,11 +42,12 @@ class Way(NamedTuple):
 # Nothing says how a signal is timed now, so a change to one is something to look at.
 BIKING = (
     Way("Separate cyclists from right-turning drivers", ("right",), corner_clues.CROSSINGS),
-    Way("Slow and separate drivers turning across bike lanes", ("left", "turn", _by("08"))),
+    Way("Slow and separate drivers turning across bike lanes", ("left", "turn", _by("08")),
+        corner_clues.TURNS),
     Way("Slow drivers on the busiest streets, and separate bike lanes from traffic there",
         ("straight", _by("03")), corner_clues.LANES),
     Way("Light the intersections and streets people bike on", ("dark",), corner_clues.LIGHT),
-    Way("Keep bike lanes clear of car doors", ((codes.DOOR, _D),)),
+    Way("Keep bike lanes clear of car doors", ((codes.DOOR, _D),), corner_clues.DOORS),
     Way("Build safe bike lanes and crossings on streets without them", (_by("05", _C),)),
     Way("Make it easier for cyclists and drivers to see each other at intersections",
         (_by("09"), _by("09", _C))),
@@ -63,7 +65,7 @@ WALKING = (
     Way("Look at giving people crossing a head start, and at slowing turning drivers",
         ("left", "right", "turn", _by("08")), corner_clues.TOOLBOX),
     Way("Slow drivers on the busiest streets, and make crosswalks safer there",
-        ("straight", _by("03"))),
+        ("straight", _by("03")), corner_clues.LANES),
     Way("Light the crosswalks", ("dark",), corner_clues.LIGHT),
     Way("Get drivers to stop at crosswalks, such as with raised crosswalks or flashing beacons",
         (_by("10"),)),
@@ -165,6 +167,10 @@ def choose(cities: Cities, id: str, walking: bool) -> list[Line]:
     return found[:LINES]
 
 
+# An intersection's name and where it is.
+Place = tuple[str, tuple[float, float] | None]
+
+
 class Corner(NamedTuple):
     """An intersection where one kind of crash is unusually common: how many of its
     bike crashes with ``of`` on record are of the kind, and what to look at there."""
@@ -177,6 +183,7 @@ class Corner(NamedTuple):
     of: str
     look: str
     source: Source | None
+    at: tuple[float, float] | None = None  # where it is: two can have one name
 
     def evidence(self) -> str:
         share = f"all {self.known}" if self.has == self.known else f"{self.has} of the {self.known}"
@@ -230,14 +237,18 @@ def _source(source: Source | None) -> str:
     return f' (<a href="{e(source.url)}">{e(source.short)}</a>)' if source else ""
 
 
-def _fold(count: int, said: Iterable[tuple[bool, Line]]) -> str:
+def _typical(count: int, where: str = "this site") -> str:
+    return f"A typical city is the middle one of the other {count} cities on {where}."
+
+
+def _fold(typical: str, said: Iterable[tuple[bool, Line]], kind: str = "how-compared") -> str:
     """How the lines are measured, chosen and put in order."""
     lines = list(said)
     if not lines:
         return ""
     keys = {line.found.key for _, line in lines}
     notes = [
-        f"A typical city is the middle one of the other {count} cities on this site.",
+        typical,
         "Lines are for patterns clearly more common here than in a typical city, and for darkness"
         f" or a driver’s movement in {percent(COMMON)} or more of the crashes, even where that is"
         " typical.",
@@ -264,24 +275,25 @@ def _fold(count: int, said: Iterable[tuple[bool, Line]]) -> str:
         else "",
     ]  # fmt: skip
     return (
-        f'<details class="how-compared"><summary>{FOLD}</summary>'
+        f'<details class="{kind}"><summary>{FOLD}</summary>'
         f"<p>{' '.join(n for n in notes if n)}</p></details>"
     )
 
 
-def section(
-    cities: Cities,
-    id: str,
-    name: str,
-    corners: Sequence[Corner] = (),
-    walking_first: bool = False,
-) -> str:
-    """The section of the city's page, biking first or, with ``walking_first``, walking;
-    nothing where there is nothing to say. The two
-    sections it replaced were linked to, at ``#patterns`` and ``#kinds``."""
-    held = [
+def _ways(cities: Cities, id: str, walking_first: bool = False) -> list[tuple[bool, list[Line]]]:
+    """The lines for biking and then walking, or the other way with ``walking_first``."""
+    return [
         (walking, choose(cities, id, walking)) for walking in (walking_first, not walking_first)
     ]
+
+
+def _parts(
+    held: Iterable[tuple[bool, list[Line]]],
+    corners: Sequence[Corner],
+    places: Mapping[Place, str] | None = None,
+) -> str:
+    """The lines for biking and for walking, then the intersections; ``places``: the numbers
+    of those a report lists."""
     parts = [
         f"<h3>{'Walking' if walking else 'Biking'}</h3><ul>"
         + "".join(
@@ -292,23 +304,91 @@ def section(
         for walking, lines in held
         if lines
     ]
+
+    def named(c: Corner) -> str:
+        place = (places or {}).get((c.name, c.at))
+        return f'<a href="{e(c.href)}">{e(c.name)}</a>' + (f" (place {e(place)})" if place else "")
+
     if corners:
         parts.append(
             f"<h3>{'One intersection' if len(corners) == 1 else f'{len(corners)} intersections'}"
             f" with a pattern of {'its' if len(corners) == 1 else 'their'} own</h3><ul>"
             + "".join(
-                f'<li><strong><a href="{e(c.href)}">{e(c.name)}</a>.</strong> {e(c.evidence())}'
+                f"<li><strong>{named(c)}.</strong> {e(c.evidence())}"
                 f" Worth looking at: {e(c.look)}{_source(c.source)}.</li>"
                 for c in corners
             )
             + "</ul>"
         )
-    if not parts:
+    return "".join(parts)
+
+
+def section(
+    cities: Cities,
+    id: str,
+    name: str,
+    corners: Sequence[Corner] = (),
+    walking_first: bool = False,
+) -> str:
+    """The section of the city's page, biking first or, with ``walking_first``, walking; nothing where there is nothing to say. The two
+    sections it replaced were linked to, at ``#patterns`` and ``#kinds``."""
+    held = _ways(cities, id, walking_first)
+    if not (parts := _parts(held, corners)):
         return ""
     return (
         '<section class="what-helps"><span id="patterns"></span><span id="kinds"></span>'
-        f'<h2 id="what-could-help">{e(HEADING.format(name))}</h2><p>{LEAD}</p>'
-        + "".join(parts)
-        + _fold(len(cities) - 1, [(w, line) for w, lines in held for line in lines])
+        f'<h2 id="what-could-help">{e(HEADING.format(name))}</h2><p>{LEAD}</p>{parts}'
+        + _fold(_typical(len(cities) - 1), [(w, line) for w, lines in held for line in lines])
         + "</section>"
     )
+
+
+def report(
+    cities: Cities,
+    id: str,
+    name: str,
+    corners: Sequence[Corner] = (),
+    places: Mapping[Place, str] | None = None,
+    residents: bool = False,
+    table: bool = False,
+) -> str:
+    """The same section for the city's full report, or for its ``residents``' report.
+    ``table``: the report has the comparison with other cities at its end
+    (``patterns.report``), so the section points there. Biking is first, as
+    these are the city's reports on biking."""
+    held = _ways(cities, id)
+    if not (parts := _parts(held, corners, places)):
+        return ""
+    lines = [(w, line) for w, found in held for line in found]
+    every = (
+        f'<p class="sub">More figures, beside a typical city’s, are in <a href="#{patterns.TABLE}">'
+        f"How {e(name)}’s crashes compare</a>, at the end of this report.</p>"
+        if lines and table
+        else ""
+    )
+    said = (
+        f'<section class="what-helps"><h2 id="what-could-help">{e(HEADING.format(name))}</h2>'
+        f"<p>{LEAD_RESIDENTS if residents else LEAD}</p>{parts}{every}"
+        # Open on paper, as the report's other folds are.
+        + _fold(_typical(len(cities) - 1, "bikesafetyca.org"), lines, "how")
+        + "</section>"
+    )
+    return said.replace("’", "'")  # the reports' apostrophes are straight
+
+
+def briefing(cities: Cities, id: str, name: str) -> str:
+    """The first line for each of biking and walking, for the two-page briefing."""
+    firsts = [(walking, lines[0]) for walking, lines in _ways(cities, id) if lines]
+    if not firsts:
+        return ""
+    compared = any(x.stands_out for _, x in firsts)  # else no line speaks of a typical city
+    typical = _typical(len(cities) - 1, "bikesafetyca.org") + " " if compared else ""
+    return (
+        f'<section class="what-helps"><h2>{e(HEADING.format(name))}</h2><ul>'
+        + "".join(
+            f"<li><strong>{'Walking' if walking else 'Biking'}: {e(x.action[0].lower())}"
+            f"{e(x.action[1:])}.</strong> {e(x.evidence(walking))}</li>"
+            for walking, x in firsts
+        )
+        + f'</ul><p class="sub">{typical}The full report has more.</p></section>'
+    ).replace("’", "'")

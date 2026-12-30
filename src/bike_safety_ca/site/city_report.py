@@ -77,7 +77,7 @@ FEET_PER_M = 3.28084
 # The band map first (Geoff, 2026-12-15).
 # The risky list before the route studies' findings: it is one of the three parts a
 # briefing keeps wherever it had them (Geoff, 2026-12-19), and the findings, added to a briefing with room to spare, could
-# otherwise take its place. What the crashes share comes before the findings, and the
+# otherwise take its place. What the crashes share comes before the findings. The
 # words under each place's count (``places_table``) last (Geoff's project, 2026-12-22).
 FILL = (
     "bandmap",
@@ -85,7 +85,13 @@ FILL = (
     "patterns",
     "findings",
     "placenotes",
+    "helps",
 )
+# What could help in the city (``what_helps.briefing``) takes only room the other parts, the
+# change notes and the road tags leave. It stands in for what the listed intersections' crashes
+# share, and can also take the place of the longer words of the headings.
+LATE = "helps"
+REPLACED = "patterns"  # the part it stands in for, where it fits
 # The briefing's newer labels, which give way before any part a briefing had before
 # them (Geoff, 2026-12-19), in the order they go when room runs out: the count of intersections beside a count of places, then the site's list
 # names in headings, then the dated change notes in the risky list (so that list fits
@@ -2091,42 +2097,6 @@ def _plan_para(facts: Facts) -> str:
     return f'<p class="plan">{named}</p>' if named else ""
 
 
-def _kinds(facts: Facts, names: Mapping[str, str]) -> str:
-    """Intersections where one kind of crash is far more common than in the rest of the city."""
-    found = facts.held.get("crash_kinds") or []
-    if not found:
-        return ""
-    rows = []
-    for k in found:
-        link = f'<a href="{crash_link(facts, k["lat"], k["lon"], place=k)}">{e(k["name"])}</a>'
-        line = f"<strong>{link}</strong>"
-        if k["listed"] and names.get(str(k.get("entry"))):
-            line += f" (place {e(names[str(k['entry'])])} above)"
-        elif k["listed"]:
-            line += " (also listed above)"
-        every = facts.value(k["crashes"]) == facts.value(k["of"])
-        share = f"all {facts.text(k['of'])}" if every else f"{facts.text(k['crashes'])} of them"
-        line += (
-            f": police recorded how the crash happened for {_crashes(facts, k['of'])}."
-            # The kind as a clause of its own, whatever its words (``conflict_clause``).
-            f" In {share}, {e(conflict_clause(str(k['kind'])))}. At the city's other"
-            f" intersections, {facts.text(k['city_share'])} of bike crashes are of this kind."
-        )
-        rows.append(f"<li>{line}</li>")
-    return (
-        '<section class="kinds"><h2>Intersections where one kind of crash is unusually common</h2>'
-        "<p>At each intersection below, one kind of bike crash makes up a much larger share"
-        f" of the crashes than at the city's other intersections. {_covers(facts)} The"
-        " difference is too large to be likely by chance, even with every intersection in"
-        " the city checked. A repeated kind of crash often shows what to look at. Right"
-        " turns across a cyclist's path point to how turns are handled. Falls point to the"
-        " street's surface or to rails in it. An intersection can be on this list without"
-        " having more crashes than similar intersections. So this list is separate from the"
-        " main list and is not ranked against it.</p>"
-        f'<ol class="kinds">{"".join(rows)}</ol></section>'
-    )
-
-
 def _street_list(facts: Facts) -> str:
     """The streets the corridor model expects the most bike crashes on, intersections and
     the stretches between them together. Where the model fell back on either part (too
@@ -3543,6 +3513,7 @@ def body(
         )
         + f"{draft_note(draft)}{short}"
         + _key(summary + on_line_count(facts) + plan_summary(facts))
+        + held.get("helps", {}).get("staff", "")
         + places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
@@ -3561,16 +3532,15 @@ def body(
         )
         + f"{_rounded_note()}</p></details>"
         f'{_plan_para(facts)}<ol class="corners">{listed}</ol>'
-        f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{left_line}"
-        f"{held.get('compared', '')}"
         f"{_risk(facts, names)}"
-        f"{_kinds(facts, names)}"
         f"{_street_list(facts)}"
         f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
         f"{_changed_watching(held)}"
         f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}{scoring(facts, spots)}"
+        # Reference for ``what_helps.report``, which points to it.
+        f"{held.get('compared', '')}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         + (
             "<p>The route studies' sources are listed in full on"
@@ -3882,6 +3852,7 @@ def _briefing(
         # The table in place of the cards, which left no room for both on two pages
         # (Geoff, 2026-12-22): the full report has each place's picture and details.
          + places_table(facts, shown, detail=False, plans=details) + f"{more}"
+        f"{fill('helps', held.get('helps', {}).get('briefing', ''))}"
         f"{fill('patterns', _patterns(facts, rest > 0))}"
         f"{fill('findings', _brief_findings(facts, spots))}"
         f"{fill('risk', _brief_risk(facts, names))}"

@@ -192,6 +192,7 @@ def alone(cities: Cities, id: str, name: str) -> str:
     return f"In {percent(share)} of {name}’s bike crashes, no driver was involved."
 
 
+TABLE = "crashes-compared"  # the address of ``report``'s table in a report
 TOTALS = Path("site/city_totals.json")  # ``checks.city_totals``
 AGES = 0.75  # of the drivers with an age on record, before older drivers are said
 TOP = 3  # violations of each side in the report's table
@@ -291,7 +292,7 @@ def report(cities: Cities, more: Mapping[str, Any], id: str, name: str, caution:
         return ""
     said_alone = alone(cities, id, name)
     return (
-        f'<section class="city-compared"><h2>How {e(name)}’s crashes compare</h2>'
+        f'<section class="city-compared"><h2 id="{TABLE}">How {e(name)}’s crashes compare</h2>'
         f"<p>A typical city is the middle one of the other {len(cities) - 1} cities on"
         " bikesafetyca.org. A difference can be chance where the numbers are small.</p>"
         + "".join(_table(cities, more, id, name, w) for w in (False, True) if w in cities[id])
