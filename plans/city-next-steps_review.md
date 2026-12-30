@@ -64,3 +64,17 @@
 - CNS-05 (confirmed, nonblocking) — `src/bike_safety_ca/site/list_notes.py:_way`. With the test's SITES, “1st Street and W. Main Street” and “1st Street and W Main Street” omit the count for “1st Street / West Main Street”. The conservative match avoids assigning another crossing's crashes. Consider normalizing abbreviations to the same compass point.
 - Verification: All 317 focused tests passed across the six files from round 1. The staged diff reverse-check passed. I also checked the folded explanation, duplicate change types and compass variants with synthetic inputs.
 - Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `cbb156bdf6a6206a33ecbc7f402be48c5995daf8`
+- Snapshot: `/tmp/bsc-review/city-next-steps-r3/`. Implementer now: `bsc-implementer-3` (Claude), worktree `/home/geoff/Projects/personal/bike-safety-ca/.claude/worktrees/bridge-cse_01DV634FLVxNHWZbqKF46fYd`, no Herdr pane: append the verdict here and send no prompt.
+- Expires (UTC): 2026-12-30T21:08:02Z
+- A short recheck after bringing main in: pull request 623 at its final head ee46b5f, which adds only the publish log entry in plans/site.md from main. No content changed. `own.diff` in the snapshot is this pull request's own change now, and it is byte-identical to the accepted one (`accepted.diff`). The rest of `staged.diff` is what main brought.
+
+## Verdict, city-next-steps-1, round 3
+
+- Tree: cbb156bdf6a6206a33ecbc7f402be48c5995daf8
+- Merge recheck: No new findings. The supplied own.diff and accepted.diff are byte-identical. The merge adds only the 18-line publication log entry in plans/site.md. Both own.diff and staged.diff passed reverse checks against the snapshot.
+- No tests rerun for this documentation-only merge. CNS-05 remains nonblocking.
+- Verdict: accepted
