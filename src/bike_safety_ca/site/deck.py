@@ -139,7 +139,6 @@ class Facts:
     child_label: str = ""
     risky: int = 0  # intersections the crash map ranks
     ranked_years: tuple[int, int] | None = None
-    stand_out: int | None = None  # how many stand out (None: the ranking cannot say)
     corners: list[Corner] = field(default_factory=list)
     close: Corner | None = None  # the one shown up close
     alike: Corner | None = None  # the one whose crashes are shown to have something in common
@@ -380,6 +379,13 @@ def _inside_first[C: (Corner, walking_corners.Corner)](corners: Sequence[C]) -> 
     """The city's own corners, then those on its line: a deck shows one of those only where
     no other will do, and says so (``ON_LINE``)."""
     return sorted(corners, key=lambda c: c.boundary)
+
+
+def first_shown[C: (Corner, walking_corners.Corner)](corners: Sequence[C]) -> C | None:
+    """The one the closing card names: of those the stand-out slide shows (``SHOWN``), the
+    first inside the city, or else the first, on the city line. A card naming one further
+    down would answer "which first?" with an intersection the deck never lists."""
+    return next(iter(_inside_first(corners[:SHOWN])), None)
 
 
 def _alike(corner: Corner) -> bool:
@@ -624,8 +630,6 @@ def facts(site: build.Site, city: build.City, map_text: str) -> Facts:
         found.cyclist, found.child, found.child_label = look.cyclist, look.child, look.child_label
     found.risky = ranked_count(map_text)
     found.ranked_years = build.ranked_years(city)
-    odd = build.unusual(city)
-    found.stand_out = None if odd is None else len(odd)
     found.corners = held_corners(map_text)
     # Up close: the first that is not on the city line, so its crashes are the city's own.
     order = _inside_first(found.corners)
@@ -996,7 +1000,7 @@ def bike_slides(
         )
     years = found.ranked_years
     over = f", {years[0]}–{years[1]}" if years else ""
-    if found.stand_out and found.corners:
+    if found.corners:  # what the map marks, whether or not the ranking can say how many
         out.append(
             _slide(
                 '<div class="words"><h2>Stand-out intersections: more bike crashes than similar ones</h2>'
@@ -1096,6 +1100,7 @@ def bike_slides(
         )
     cards = []
     # A card goes by its data; its picture only where it was taken (DQ-01).
+    c = first_shown(found.corners)
     if c is not None:
         cards.append(
             _card(
@@ -1530,9 +1535,10 @@ EXAMPLES_BOTH = (
     ("Routes", ("palo-alto", "berkeley", "cupertino")),
     ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
 )
+STAND_OUTS = "Stand-out intersections"  # the label of the slide of their bars
 # The cities whose answers the last slide gives, first those whose maps read best.
 ANSWERS = (
-    (1, ("san-francisco", "oakland", "berkeley")),
+    (1, ()),  # the city of the stand-out slide, whose bars it is read against
     (2, ("san-francisco", "oakland", "berkeley")),
     (3, ("palo-alto", "berkeley", "cupertino")),
 )
@@ -1733,18 +1739,21 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     # The corner cards from the city shown up close, the last from the routes' city.
     by_label = {label: d for label, d, _ in picked}
     cards = []
+    listed = [by_label[STAND_OUTS]] if STAND_OUTS in by_label else []
     # Each card from the first of its example cities that has it (DQ-02).
     if feet:
         walking = [d for d in shown if d.found.foot is not None]
         sources = []
         for n, liked in ANSWERS:
             best = [x for i in liked for x in walking if x.city.id == i]
+            best = listed if n == 1 else best
             sources.append((n, best + [x for x in walking if x not in best]))
     else:
         sources = [
             (n, [by_label[EXAMPLES[i][0]] for i in labels if EXAMPLES[i][0] in by_label])
             for n, labels in ((1, (3,)), (2, (3,)), (3, (4, 0)))
         ]
+        sources[0] = (1, listed + sources[0][1])
     for n, having in sources:
         for source in having:
             last = slides(

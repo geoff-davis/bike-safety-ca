@@ -649,6 +649,7 @@ def test_a_closing_card_naming_a_corner_on_the_line_says_so(
 ) -> None:
     s, found = city_facts(monkeypatch, tmp_path, ())
     found.close = found.alike = sketchable(1, line)
+    found.corners = [found.close]
     found.up_close = deck.UpClose(None, side_of(found.close))
     if not walks:
         found.foot = None
@@ -659,6 +660,74 @@ def test_a_closing_card_naming_a_corner_on_the_line_says_so(
     site_deck = deck.site_slides(s, [deck.CityDeck(s.cities[0], found, frozenset({deck.CORNER}))])
     reused = [m[0] for m in deck.CARD.finditer("".join(site_deck)) if "Street 1 / Main" in m[0]]
     assert reused and all((deck.ON_LINE in card) is line for card in reused)
+
+
+def first_answer(slides: list[str]) -> str:
+    """The intersection the last slide says to look at first, which has to be one of those
+    whose bars the same deck shows."""
+    card = next(m[0] for m in deck.CARD.finditer(slides[-1]) if m[1] == "1")
+    said = re.search(r'<p class="say">(.*?): \d+ ', card)
+    assert said is not None
+    assert f'<p class="where">{said[1]}</p>' in slide(slides, "Stand-out intersections")
+    return said[1]
+
+
+@pytest.mark.parametrize("leads", ["walking", "biking", "biking alone"])
+@pytest.mark.parametrize(
+    ("line", "answer"),
+    [
+        # The only one inside the city is past those shown, so the first shown is named.
+        ((True, True, True, False), 1),
+        ((True, True, False, False), 3),
+        ((False, True, True, True), 1),
+        ((True,), 1),
+    ],
+)
+def test_the_intersection_to_look_at_first_is_on_the_stand_out_slide(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    leads: str,
+    line: tuple[bool, ...],
+    answer: int,
+) -> None:
+    corners = tuple(
+        dataclasses.replace(foot(n, f"Walk {n} / Main", n / 100), across=() if on else None)
+        for n, on in enumerate(line, 1)
+    )
+    s, found = city_facts(monkeypatch, tmp_path, corners, leads=leads == "walking")
+    found.corners = [sketchable(n, on) for n, on in enumerate(line, 1)]
+    if leads == "biking alone":
+        found.foot = None
+    name = f"{'Walk' if leads == 'walking' else 'Street'} {answer} / Main"
+    slides = deck.slides(s, s.cities[0], found, SHOTS)
+    assert first_answer(slides) == name
+    assert (deck.ON_LINE in slides[-1].split('data-q="2"')[0]) is line[answer - 1]
+
+
+def test_the_answer_s_bars_are_shown_where_the_ranking_is_missing(tmp_path: Path) -> None:
+    """DF-01: the map alone gives the bars, so a deck never names one it does not show."""
+    s = _site(tmp_path)
+    found = deck.facts(s, s.cities[0], MAP)
+    assert found.corners and site.unusual(s.cities[0]) is None and found.foot is None
+    slides = deck.slides(s, s.cities[0], found, [])
+    assert first_answer(slides) in {c.name for c in found.corners[: deck.SHOWN]}
+    whole = deck.site_slides(s, [deck.CityDeck(s.cities[0], found, frozenset({deck.CORNER}))])
+    assert first_answer(whole) == first_answer(slides)
+
+
+def test_the_site_s_deck_answers_with_an_intersection_it_lists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Its answer comes from the city whose bars it shows, whichever cities it knows."""
+    s, found = city_facts(monkeypatch, tmp_path, (foot(1, "Berkeley 1 / Main", 0.01),))
+    _, other = city_facts(monkeypatch, tmp_path, (foot(1, "Frisco 1 / Main", 0.02),))
+    city = s.cities[0]
+    decks = [
+        deck.CityDeck(dataclasses.replace(city, id=id), facts, frozenset(SHOTS))
+        for id, facts in (("san-francisco", other), ("oakland", other), ("berkeley", found))
+    ]
+    s = dataclasses.replace(s, cities=tuple(d.city for d in decks))
+    assert first_answer(deck.site_slides(s, decks)) == "Berkeley 1 / Main"
 
 
 def test_walking_corners_on_the_line_come_last_and_say_so(
