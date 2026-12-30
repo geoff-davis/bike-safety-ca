@@ -689,6 +689,6 @@ def test_a_page_with_no_intersection_listed_does_not_ask_about_the_lists(tmp_pat
     )
     page = site.city_page(held, city, False)
     assert "too few pedestrian crashes" in page and '<h2 id="meeting">' in page
-    assert 'id="asks"' not in page and "places to look first" not in page
+    assert 'id="asks"' not in page and "Places to look first" not in page
     ranked = next(c for c in held.cities if c.id == "exampleton")
     assert 'id="asks"' in site.city_page(held, ranked, False)

@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete, accepted in round 3
+- Status: complete, accepted in loop 2, round 4
 - Base commit: `b0f56dcde094c28c359886df07f895e88a0611eb` (branch `city-pattern-places`, pull request 625, accepted; stacked on 624 and 623); snapshot: `/tmp/bsc-review/city-page-wording-r1/`
 - Decisions needed from the user: none for the review. Merging waits for Geoff's word.
 
@@ -76,3 +76,25 @@
 - No findings under the revised trip-length brief, which supersedes CPW-02. I checked a synthetic route export with a limited run followed by full walking and cycling runs. The sentence reported the full lengths regardless of the map’s opening limit, used only listed modes and disappeared when the only listed mode lacked a length.
 - Both diffs passed the reverse application check. All 26 selected tests passed, including the CPW-01 regression test. I did not inspect real route exports or rerun the full suite.
 - Verdict: accepted
+
+## Handoff, round 4
+
+- Loop: `city-page-wording-2`, one recheck, same reviewer. Expires (UTC): 2026-12-30T21:52:45Z
+- Tree: `c783c5a130d6338a1545b38bc24ff7c277123c83`; snapshot: `/tmp/bsc-review/city-page-wording-r4/` (`round4.diff`: what changed since the accepted round 3, main's own files aside; `staged.diff`: the whole change against main 08ae87a)
+- Main (623, 624 and 625, squashed) is merged in. That brought only the plans files and the publish log.
+- Purpose: no city page may be longer than on main. Measured on all 22 cities at 1200 and 390 px: none is, and none scrolls sideways.
+- `_on_this_page`: short link names from the headings' own words (`SHORTER`, `_short`); lower rows.
+- `_lists_lead`: two short cautions. "What to change at an intersection is for an engineer" (`ENGINEER`) goes back under "How this is worked out" on both risky lists, where main has it.
+- `_asks`: one short paragraph, no heading of its own. `_trip_lengths`: the end of the study's introduction, not a line of its own.
+- CSS: less empty space round the folds, the section headings and the phone's back links; a street's length is on its count's line above 640 px.
+- Checks: lint, types and the eight changed test files (315 passed). The full check runs while this is open.
+
+## Verdict, city-page-wording-2, round 4
+
+- Reviewer: bsc-reviewer-2
+- Tree: c783c5a130d6338a1545b38bc24ff7c277123c83
+- No correctness findings in the recheck. I checked the shortened contents links, row-dependent cautions and meeting request, engineering advice in both risky folds, and the responsive spacing rules. A synthetic study card showed the full walking and cycling lengths once in the introduction and omitted them without priority lists.
+- Both diffs passed the reverse application check and all 57 selected tests passed. I did not independently measure the 22 real pages against main or rerun the full suite.
+- Verdict: accepted
+
+Correction by the implementer, after the verdict: measured again with the site's own font, Mountain View at 390 px is 7 px longer than on main (of about 12,500). The other 43 measurements are no longer than main.

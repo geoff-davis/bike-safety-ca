@@ -1939,6 +1939,9 @@ def _top_list(
     )
 
 
+ENGINEER = "What to change at an intersection is for an engineer who has looked at it."
+
+
 def _how_listed(site: Site, definition: str, tested: str, method: str, words: str = "") -> str:
     """How a list is worked out, for its fold: what it is, how it did in a test, and the
     method page with the rest. ``words``: what the terms in its rows mean."""
@@ -2510,7 +2513,7 @@ def _risky(
                 else ranking.RISKY_BLEND_DEF
             )
             + (f" {ABOVE_COUNT}" if any(ranking.ABOVE_COUNT in c["w"] for c in held[:TOP]) else ""),
-            ranking.TESTED,
+            f"{ranking.TESTED} {ENGINEER}",
             "risky-intersections",
             ranking.ROADS_GLOSS,
         ),
@@ -2587,7 +2590,7 @@ def _walking_risky(
             " intersections, not a per-trip risk or a forecast. It can be higher than the"
             " recorded count, because it also uses the car crashes, the roads and the places"
             " nearby.",
-            WALKING_TESTED,
+            f"{WALKING_TESTED} {ENGINEER}",
             "walking-intersections",
         ),
         _next_steps(city, [(c.number, c.name, c.lat, c.lon, c.change) for c in listed]),
@@ -2633,9 +2636,8 @@ def _lists_lead(site: Site, lists: str) -> str:
         return ""
     unsuggested = rows > lists.count('<span class="look">')
     return (
-        '<p class="what lists-lead">These lists are places to look first, not findings that an'
-        f" intersection is unsafe.{' ' + _unsuggested(site) if unsuggested else ''} What to"
-        " change at an intersection is for an engineer who has looked at it.</p>"
+        '<p class="what lists-lead">Places to look first, not findings that an intersection is'
+        f" unsafe.{' ' + _unsuggested(site) if unsuggested else ''}</p>"
     )
 
 
@@ -2848,14 +2850,12 @@ def _tell(site: Site, city: City) -> str:
 
 def _asks(site: Site) -> str:
     """Three things a resident can ask the city for, for the places at the top of its lists."""
-    reports = "Collision reports"
+    reports = "collision reports"
     if street_data(site) is not None:
         reports = f'<a href="../{STREET_DATA_PAGE}#{ASK_FOR_REPORTS}">{reports}</a>'
     return (
-        '<h3 id="asks">Three things to ask for</h3><ol class="asks">'
-        f"<li>{reports} for the places at the top of this page’s lists.</li>"
-        "<li>A visit to those places by city staff.</li>"
-        "<li>A place for them in the city’s next safety plan or grant list.</li></ol>"
+        f'<p id="asks"><strong>Ask the city for</strong> the {reports} for the top places on these'
+        " lists, a staff visit, and a place in its next safety plan or grant list.</p>"
     )
 
 
@@ -3595,7 +3595,7 @@ def _trip_lengths(study: dict[str, Any]) -> str:
         longest = _sentence(
             [f"{words[m]} trips of up to {cap:g} minutes" for m, cap in caps.items()]
         )
-    return f'<p class="sub trips">These lists count {longest}.</p>'
+    return f", counting {longest}"
 
 
 def _study(
@@ -3624,11 +3624,10 @@ def _study(
         f'<section class="study"><div class="top">{preview}<div class="about">'
         f"<h3>{e(study['study'])}{label}</h3>"
         f"<p>Likely walking and cycling routes {_study_to(study)}, and the streets and"
-        " crossings to look at first.</p>"
+        f" crossings to look at first{_trip_lengths(study) if lists else ''}.</p>"
         + _route_links(study, slug)
         + "</div></div>"
         + (STUDENTS_NOTE if noted and 'class="sub people"' in lists else "")
-        + (_trip_lengths(study) if lists else "")
         + (f'<div class="lists">{lists}</div>' if lists else "")
         + "</section>"
     )
@@ -4088,9 +4087,26 @@ GROUPS = (
 )
 
 
+# A long heading's name in the contents line, in the heading's own words.
+SHORTER = (
+    (" than similar intersections", ""),
+    (": risky intersections", ": risky"),
+    (": streets to study", ": streets"),
+    ("Walking and cycling routes", "Routes"),
+    ("Changed, still watching", "Changed"),
+    ("Bike injuries treated in hospital", "Hospital"),
+)
+
+
+def _short(heading: str) -> str:
+    for long, short in SHORTER:
+        heading = heading.replace(long, short)
+    return heading
+
+
 def _on_this_page(body: str, city: str) -> str:
-    """The city page's contents line: links to its sections in three groups, each named as its
-    heading is and in the page's order. A group whose one section has the group's own name
+    """The city page's contents line: links to its sections in three groups, each named in its
+    heading's words (``_short``) and in the page's order. A group whose one section has the group's own name
     is that link alone."""
     headings = {
         id_: (at.start(), re.sub(r"<[^>]+>", "", at[2]).strip().removesuffix(f" in {e(city)}"))
@@ -4102,7 +4118,7 @@ def _on_this_page(body: str, city: str) -> str:
         here = sorted((*headings[x], x) for x in sections if x in headings)
         if not here:
             continue
-        links = " ".join(f'<a href="#{id_}">{name}</a>' for _, name, id_ in here)
+        links = " ".join(f'<a href="#{id_}">{_short(name)}</a>' for _, name, id_ in here)
         alone = [name for _, name, _ in here] == [group]
         rows.append(f"<div>{'' if alone else f'<span>{group}:</span> '}{links}</div>")
     return f'<nav class="on-page" id="sections" aria-label="On this page">{"".join(rows)}</nav>'

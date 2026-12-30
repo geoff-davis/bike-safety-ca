@@ -5375,15 +5375,13 @@ def test_a_study_says_how_long_the_trips_its_lists_count_are(
         return site._trip_lengths({"priority": places, "_folder": Path()})
 
     # The length alone: never what the route map opens on.
-    assert said(20.0, 20.0) == (
-        '<p class="sub trips">These lists count trips of up to 20 minutes.</p>'
-    )
-    assert "count trips of up to 15 minutes." in said(15.0, 15.0)
-    both = "count walking trips of up to 20 minutes and cycling trips of up to 15 minutes."
+    assert said(20.0, 20.0) == ", counting trips of up to 20 minutes"
+    assert "counting trips of up to 15 minutes" in said(15.0, 15.0)
+    both = "counting walking trips of up to 20 minutes and cycling trips of up to 15 minutes"
     assert both in said(20.0, 15.0)
     # Only the ways of travel that are listed, and only the lengths on record.
-    assert "count trips of up to 15 minutes." in said(20.0, 15.0, "bike")
-    assert "count walking trips of up to 20 minutes." in said(20.0, None)
+    assert "counting trips of up to 15 minutes" in said(20.0, 15.0, "bike")
+    assert "counting walking trips of up to 20 minutes" in said(20.0, None)
     assert said(None, None) == ""
 
 
@@ -5400,3 +5398,10 @@ def test_the_contents_line_has_three_groups_named_as_the_headings_are() -> None:
         ' <a href="#model">Risky intersections</a>',
         '<span>Background:</span> <a href="#meeting">Take it to a meeting</a>',
     ]
+    long = {
+        "Walking: more crashes than similar intersections": "Walking: more crashes",
+        "Biking: risky intersections": "Biking: risky",
+        "Risky intersections": "Risky intersections",  # one way of travel: nothing to shorten
+        "Walking and cycling routes": "Routes",
+    }
+    assert [site._short(x) for x in long] == list(long.values())

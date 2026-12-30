@@ -207,7 +207,8 @@ p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6
 nav.on-page { margin: .5rem 0 .75rem; font-size: 15px; }
 nav.on-page div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; }
 nav.on-page span { color: var(--muted); }
-nav.on-page a { display: inline-flex; align-items: center; min-height: 34px; }
+nav.on-page a { display: inline-flex; align-items: center; min-height: 30px; }
+@media (min-width: 641px) { nav.on-page a { min-height: 29px; } nav.on-page ~ h2 { margin-top: 2.1rem; } }
 /* The city page's briefing button, under its lists (#313), and its crash map's buttons. */
 p.lead-actions, p.map-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
 p.lead-actions { margin: 1.25rem 0 0; }
@@ -285,7 +286,7 @@ section.study div.top > a.map img { border: 0; border-radius: 0; }
 section.study div.about { flex: 1 1 20rem; padding: 1.25rem 1.5rem; }
 section.study h3 { margin-top: 0; }
 section.study ul.places { columns: 2 12rem; padding-left: 1.2rem; }
-section.study p.counts, section.study p.trips { margin: 0; padding: .25rem 1.5rem 1rem; }
+section.study p.counts { margin: 0; padding: .25rem 1.5rem 1rem; }
 section.study div.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: 0 2rem; padding: .5rem 1.5rem 1rem; border-top: 1px solid var(--line); }
 section.study div.lists ol { padding-left: 1.4rem; }
@@ -521,8 +522,9 @@ p.to-sections { display: none; }
   table.both tbody tr:not(.county) > :nth-child(6)::before { content: "Intersections: "; }
 
   /* City page: each corner a short stack; buttons the width of the column. */
-  p.to-sections { display: block; font-size: 14px; margin: 1rem 0 0; text-align: right; }
+  p.to-sections { display: block; font-size: 14px; margin: .5rem 0 0; text-align: right; }
   p.to-sections a { display: inline-flex; align-items: center; min-height: 44px; }
+  p.to-sections + h2 { margin-top: 1.2rem; }
   p.lead-actions a.button { flex: 1 1 100%; justify-content: center; }
   table.corners, table.corners tbody { display: block; min-width: 0; }
   table.corners thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -895,6 +897,7 @@ p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00;
 .toplist > h2 { margin: 1rem 0 .2rem; }
 .toplist > p.what { margin: 0 0 .8rem; font-size: 15px; max-width: 52em; }
 .toplist[hidden] { display: none; }
+p.lists-lead { font-size: 15px; line-height: 1.5; max-width: 52em; margin: 0 0 .6rem; }
 .seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; }
 .seg[hidden] { display: none; }
 .seg button { min-height: 44px; padding: 0 1.1rem; border: 0; background: #fff; color: var(--accent);
@@ -1011,6 +1014,7 @@ div.examples p.example { margin: 0; }
 td.why .look, td.why .tags { display: block; }
 /* A street's length and its most common movement, on a line under its count. */
 ol.streets li .sub { display: block; }
+@media (min-width: 641px) { ol.streets li .sub { display: inline; } ol.streets li .sub::before { content: " · "; } }
 /* The notes on an intersection, one line under its reasons. */
 .toplist table.corners td .tags { margin-top: .15rem; }
 .toplist table.corners td .tags > * { display: inline; margin: 0; }
@@ -1026,7 +1030,9 @@ ol.streets li .sub { display: block; }
 dl.clues { margin: 0; }
 dl.clues dt { font-weight: 700; }
 dl.clues dd { margin: 0 0 .6rem; }
-details.more-pages summary { padding: .7rem 0; }
+details.more-pages summary { padding: .6rem 0; }
+.toplist details.fold, .toplist details.more-pages { margin: 0; }
+.toplist > p.sub { margin: .3rem 0; }
 details.more-pages ul { columns: 18rem; column-gap: 2.5rem; padding-left: 1.2rem; }
 details.more-pages li { margin: .4rem 0; break-inside: avoid; }
 .corner-side h3 { margin: 1.2rem 0 .3rem; font-size: 1.05rem; }
