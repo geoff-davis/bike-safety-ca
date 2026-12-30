@@ -260,7 +260,7 @@ def test_a_deck_place_carries_its_change_note(tmp_path: Path) -> None:
     assert note and note in findings_deck._place(city_report.Facts(held), entry, {})
 
 
-def test_the_risky_figure_also_gives_the_sites_per_ten_years() -> None:
+def test_a_risky_corner_has_one_figure_and_the_list_says_why_the_sites_differ() -> None:
     held = {
         "numbers": {
             "risk.1.typical": {"value": 9.6, "text": "about 9.6"},
@@ -271,13 +271,11 @@ def test_the_risky_figure_also_gives_the_sites_per_ten_years() -> None:
     r = {"typical_crashes": "risk.1.typical", "expected": "risk.1.expected"}
     per = f"per {ranking.PER} years"
     said = city_report._risk_estimate(facts, {**r, "per": per})
-    assert "about 9.6 over these years (about 4.8 per 10 years, as the site's" in said
-    brief = city_report._risk_estimate(facts, {**r, "per": per}, brief=True)
-    assert brief == " The model's estimate for this intersection is about 9.6."
+    assert said == " The model's estimate for this intersection is about 9.6."
+    assert "gives them per 10 years instead." in city_report._per_said(facts, [{**r, "per": per}])
     # Over ten years the two are one figure, said once.
     same = {**held["numbers"], "risk.1.expected": {"value": 9.6, "text": "about 9.6"}}
-    once = city_report._risk_estimate(city_report.Facts({"numbers": same}), {**r, "per": per})
-    assert once == " The model's estimate for this intersection is about 9.6."
+    assert city_report._per_said(city_report.Facts({"numbers": same}), [{**r, "per": per}]) == ""
 
 
 def test_places_that_group_intersections_say_how_many() -> None:
@@ -306,9 +304,8 @@ def test_the_briefing_says_once_why_the_sites_risky_figures_differ(tmp_path: Pat
     page = city_report.briefing(held, "December 2026")
     assert page.count("gives them per 10 years instead") == 1
     assert "as the site's risky list gives it" not in page
-    assert "(about 1.0 per 10 years, as the site's risky list gives it)" in city_report.body(
-        held, "December 2026"
-    )
+    full = city_report.body(held, "December 2026")
+    assert full.count("gives them per 10 years instead") == 1
 
 
 def test_a_partial_december_is_part_of_a_year_on_the_chart(tmp_path: Path) -> None:

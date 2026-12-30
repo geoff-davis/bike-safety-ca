@@ -279,7 +279,7 @@ def test_patterns_need_enough_corners(tmp_path: Path) -> None:
     labels = {p["label"] for p in found["patterns"]}
     # Every crash is a morning broadside: at all five listed corners. The label says
     # "side-impact" beside the police word, which few readers know.
-    assert {"side-impact (broadside) crash", "6 to 9 am"} <= labels
+    assert "side-impact (broadside) crash" in labels and "6 to 9 am" not in labels
     # Child cyclists only at one corner, the fatal crash at one: not patterns.
     assert "child cyclist" not in labels
     # The severe crashes are at two corners of five: below three.
@@ -1504,7 +1504,13 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     }
 
     def card_of(page: str) -> str:
-        card = page[page.rindex(f">{html.escape(one['name'])}<", 0, page.index("</ol>")) :]
+        card = page[
+            page.rindex(
+                f">{html.escape(one['name'])}<",
+                0,
+                page.index("</ol>", page.index('<ol class="corners">')),
+            ) :
+        ]
         return card[: card.index("</div></li>")]
 
     page = city_report.body(held, "December 2026")
@@ -1873,7 +1879,8 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     # "Modeled, not counted" once in the limits, and "modeled" at the head of the table's
     # students (Geoff, 2026-12-22), not at each place (Geoff, 2026-12-19).
     assert page.count("modeled, not counted") == 1
-    assert "on school routes (modeled)</th>" in page
+    # The students are on each place's card, right after a table that left them out.
+    assert "Students a day" not in page
     limits = page[page.index("<h2>How the list was made, and its limits</h2>") :]
     assert "modeled, not counted" in limits
     # Place 4: Ash / Birch, listed since 2026-12-20 (it was place to watch 1).
@@ -3569,6 +3576,15 @@ def test_what_could_help_opens_the_reports_and_the_table_ends_the_full_one(tmp_p
     assert "[S]" not in own and "[T]" not in own
     # What the crashes share is said there in both, and in the briefing alone otherwise.
     assert held["patterns"] and "have in common" not in staff + own
+    # A third or more of the crashes with a child is said among the findings (Geoff's
+    # project, 2026-12-29), with the places it is for; a smaller share is not.
+    figures = [x["figures"] for x in held["entries"]]
+    for there in (True, False):
+        for f in figures:
+            crashes = held["numbers"][f["bike_crashes"]]["value"]
+            held["numbers"][f["child_crashes"]] = {"value": crashes if there else 0, "text": ""}
+        for page in (city_report.body(held, "x"), advocate_report.body(held, "x", {})):
+            assert ("A child was cycling in " in page) is there
     # In the briefing only while it still prints on two pages.
     brief = city_report.briefing(held, "December 2026")
     assert "[B]" in brief and "helps" in city_report.filled(brief)
@@ -4358,7 +4374,13 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
     watch = place["routes"]
 
     def card(page: str) -> str:
-        found = page[page.rindex(f">{html.escape(place['name'])}<", 0, page.index("</ol>")) :]
+        found = page[
+            page.rindex(
+                f">{html.escape(place['name'])}<",
+                0,
+                page.index("</ol>", page.index('<ol class="corners">')),
+            ) :
+        ]
         return found[: found.index("</div></li>")]
 
     for k, v in {"few": 29, "many": 492}.items():
@@ -4512,7 +4534,8 @@ def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
     assert group["kind"] == "corridor" and group["name"] == "Main Street"
     assert [bool(c.get("few")) for c in group["corners"]] == [False, False, True]
     page = city_report.body(found, "x")
-    assert "A <West>" not in page and "At A &lt;West&gt; and Oak Street, " in page
+    assert "A <West>" not in page and "&lt;West&gt;" in page
+    assert "hard to explain by chance" not in page[: page.index("<h2>Risky")].lower()
     assert "At Pine Street: only 2 crashes: too few to be sure." in page
     steps = {s["step"]: s["for"] for s in found["next_steps"]}
     assert group["id"] in steps["corridor_study"]
