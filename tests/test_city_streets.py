@@ -76,7 +76,7 @@ def test_a_street_with_no_clear_kind_or_ends_does_not_say_them() -> None:
         (3, 3, 4, "a driver turning left or right"),
         (4, 2, 4, "a driver turning left or right"),
         (4, 3, 3, "a driver turning left"),
-        (1, 2, 6, "a driver going straight"),
+        (1, 2, 6, ""),
         (3, 2, 5, ""),
         (1, 1, 0, ""),
     ],
@@ -103,7 +103,7 @@ def test_the_most_common_way_is_named_only_where_it_is(
         (6, 0, 0, 4, "a driver turning left"),
         (4, 2, 0, 4, "a driver turning left or right"),
         (0, 0, 4, 5, ""),
-        (0, 0, 5, 4, "a driver going straight"),
+        (0, 0, 5, 4, ""),
     ],
 )
 def test_other_movements_can_be_the_most_common(

@@ -91,7 +91,8 @@ def _kind(crashes: Sequence[Mapping[str, Any]], walking: bool) -> tuple[str, int
     (``patterns.count``), so every way is a share of the same crashes. A turn one way is
     named only where it is more common than the other way and than going straight; else
     turning either way, where that is more common than going straight. Nothing is named that
-    is not above every other known movement taken together."""
+    is not above every other known movement taken together. Going straight is not
+    named: it is what most drivers do, and points to nothing to look at."""
     held = patterns.count(crashes, walking)
     total = held.of["moving"]
     left, right, straight, turn = (held.has[k] for k in ("left", "right", "straight", "turn"))
@@ -103,8 +104,6 @@ def _kind(crashes: Sequence[Mapping[str, Any]], walking: bool) -> tuple[str, int
         one = "left" if left > right else "right"
         clear = left != right and held.has[one] > most
         found = one if clear and corner_clues.enough(held.has[one], total) else "turn"
-    elif straight > max(turn, total - turn - straight):
-        found = "straight"
     if not found or not corner_clues.enough(held.has[found], total):
         return "", 0, 0
     return f"a driver {patterns.MOVES[found]}", held.has[found], total

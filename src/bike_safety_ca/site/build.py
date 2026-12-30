@@ -62,6 +62,7 @@ from bike_safety_ca.site import (
     change_tips,
     city_streets,
     list_notes,
+    pattern_places,
     patterns,
     route_links,
     route_popups,
@@ -2336,9 +2337,14 @@ MAP_CHANGED = re.compile(r"\bconst\s+CHANGED\s*=\s*")
 
 def _map_changes(city: City) -> dict[tuple[float, float], str]:
     """The dated notes on street changes the city's crash map has, by where they are."""
+    return _changes_on(_map_list(city, MAP_CHANGED))
+
+
+def _changes_on(marks: Iterable[Mapping[str, Any]]) -> dict[tuple[float, float], str]:
+    """A map's own ``CHANGED`` marks as their notes by where they are."""
     return {
         _spot(c["lat"], c["lon"]): str(c.get("t") or "")
-        for c in _map_list(city, MAP_CHANGED)
+        for c in marks
         if on_earth(c.get("lat")) and on_earth(c.get("lon"))
     }
 
@@ -2873,6 +2879,78 @@ def _sites(city: City) -> dict[int, city_streets.Site]:
         )
         if on_earth(lat) and on_earth(lon)
     }
+
+
+def _street_dates(site: Site, city: City) -> Callable[[str], str]:
+    """For a street's name, when it was last changed by the city's lists of street changes
+    (``changes_on``), in words; "" for no change on record."""
+    from bike_safety_ca.actions import changes_on
+
+    lists = change_files.of(city.name, site.repo / change_files.STREETS) if site.repo else []
+    made = changes_on.pieces(x for x in change_files.items(lists) if x.get("city") == city.id)
+
+    def said(street: str) -> str:
+        months = [str(c["month"]) for c in changes_on.on(street, made)]
+        dated = max((m for m in months if re.fullmatch(r"\d{4}-\d{2}", m)), default="")
+        if not dated:
+            return ""
+        year, month = map(int, dated.split("-"))
+        return f"part of it changed by {date(year, month, 1):%B %Y}"
+
+    return said
+
+
+def _where(site: Site, city: City) -> what_helps.Where:
+    """For a pattern under "What could help", the streets or intersections with the most of
+    its crashes (``pattern_places``), by the city's maps, in the years the pattern is
+    counted in. A street's link opens the map's streets view without a filter: none of the
+    map's filters counts just what a pattern does (how badly people were hurt has none, and
+    "turning" is left turns, right turns and U-turns)."""
+    from bike_safety_ca.site import corner_pages
+
+    sites, years = _sites(city), ranked_years(city)
+    dated = _street_dates(site, city)
+    pages = corner_pages.by_place(city, site, on_foot(city))
+    held: dict[bool, tuple[list[Any], list[pattern_places.Place], list[pattern_places.Place]]] = {}
+    for walking, name in ((False, "crash-map.html"), (True, WALKING_MAP)):
+        page = found(city, name)
+        text = page.read_text() if page is not None else ""
+        crashes = walking_corners.held(text, "DATA") or []
+        # Each map's own notes: a change can matter for one way of getting about alone.
+        changed = _changes_on(walking_corners.held(text, "CHANGED") or [])
+        study = [
+            s for s in walking_corners.held(text, "STUDY") or [] if isinstance(s.get("c"), list)
+        ]
+        names = [str(s["name"]) for s in study]
+        streets = [
+            pattern_places.Place(
+                n, frozenset(s["c"]), f"{name}?view=streets&find={quote(n)}", dated(n)
+            )
+            for n, s in zip(names, study, strict=True)
+        ]
+        at: dict[int, set[int]] = {}
+        for i, crash in enumerate(crashes):
+            if crash.get("si") in sites:
+                at.setdefault(crash["si"], set()).add(i)
+        corners = [
+            pattern_places.Place(
+                (spot := sites[si]).streets,
+                frozenset(here),
+                corner_pages.href_at(pages, spot.streets, spot.lat, spot.lon)
+                or f"{name}?corner={spot.lat:.6f},{spot.lon:.6f}",
+                changed.get(_spot(spot.lat, spot.lon), ""),
+            )
+            for si, here in at.items()
+        ]
+        held[walking] = crashes, streets, corners
+
+    def said(key: patterns.Key, walking: bool) -> str:
+        crashes, streets, corners = held[walking]
+        return pattern_places.said(
+            streets, corners, pattern_places.matching(crashes, years, key, walking)
+        )
+
+    return said
 
 
 def _streets_section(anchor: str, heading: str, intro: str, items: Sequence[str], see: str) -> str:
@@ -3792,7 +3870,12 @@ def city_page(
         lists = ""
     # What to do about the crashes, then the lists of where they are.
     help = what_helps.section(
-        city_patterns(site), city.id, city.name, kind_corners(site, city), walking_first
+        city_patterns(site),
+        city.id,
+        city.name,
+        kind_corners(site, city),
+        walking_first,
+        _where(site, city),
     )
     parts.insert(lists_at, (help and help + BACK) + lists)
 
