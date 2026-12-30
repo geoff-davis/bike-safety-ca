@@ -283,11 +283,6 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         streets=streets,
     )
     assert (
-        "<p>At 2 intersections one kind of crash is unusually common, compared with the"
-        ' city\'s other intersections. <a href="crash-map.html?marks=kinds">See them on the'
-        " crash map</a>.</p>" in page
-    )
-    assert (
         '<h2 id="streets">Streets to study</h2><p>The 3 streets to look at'
         ' first for bike crashes:</p><ol class="streets"><li>Alder Street</li>'
         "<li>Birch Street</li><li>Cedar Street</li></ol>"
@@ -295,19 +290,9 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         " map</a>.</p>" in page
     )
     assert "<li>Dogwood Street</li>" not in page
-    # The crash map with a stand-out view opens the kinds on it.
-    page, _ = _town(
-        tmp_path / "unusual",
-        CORNERS,
-        script=f'const UNUSUAL={{"y":"x","c":[{{"c":1}}]}};const KINDS={json.dumps(kinds[:1])};',
-    )
-    assert (
-        "At one intersection one kind of crash is unusually common" in page
-        and 'href="crash-map.html?view=unusual&amp;marks=kinds">See it on the crash map' in page
-    )
-    # Neither without them.
+    # None without them.
     page, _ = _town(tmp_path / "none", CORNERS)
-    assert "kind of crash is unusually common" not in page and "Streets to study" not in page
+    assert "Streets to study" not in page
 
 
 def test_the_folds_print_open_without_their_summary() -> None:
@@ -345,7 +330,8 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
 
 def test_the_other_views_stand_without_a_stand_out_test(tmp_path: Path) -> None:
     # A ranking with no background to judge stand-outs by: no stand-out section, but the
-    # crash map's kinds and streets to study are still pointed to.
+    # crash map's streets to study are still pointed to. Its kinds' marks with no place or
+    # kind of crash (an older map's) are left out.
     kinds = [{"c": 1, "n": "Birch Street / First Street"}]
     study = [{"n": 1, "name": "Alder Street"}]
     page, _ = _town(
@@ -356,7 +342,7 @@ def test_the_other_views_stand_without_a_stand_out_test(tmp_path: Path) -> None:
         blank=("background_bike_crashes", "chance_above_background"),
     )
     assert 'id="unusual"' not in page
-    assert 'href="crash-map.html?marks=kinds">See it on the crash map</a>' in page
+    assert 'id="what-could-help"' not in page
     assert 'href="crash-map.html?view=streets">See the streets to study' in page
 
 
@@ -405,9 +391,10 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
 
 def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: Path) -> None:
     # The stand-out corners are a section of their own, listed among the page's sections,
-    # opening on their finding; under the crash map the streets to study and the corners
-    # where one kind of crash is common, then the routes, then the changed corners.
-    kinds = [{"c": 1, "n": "Birch Street / First Street"}]
+    # opening on their finding; under the crash map what could help, the streets to study,
+    # then the routes, then the changed corners.
+    kinds = [{"c": 1, "n": "Birch Street / First", "k": "car or truck left turn", "lat": 37.1, "lon": -122.1}]  # fmt: skip
+    rows = [{"lat": 37.1, "lon": -122.1, "y": 2020, "la": 1, "pk": "cyclist going straight; car or truck left turn"}] * 13  # fmt: skip
     study = [{"n": 1, "name": "Alder Street"}]
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
     page, _ = _town(
@@ -415,12 +402,20 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
         [*CORNERS, *MANY],
         changes=[_change(MANY[0][0])],
         script='const UNUSUAL={"y":"x","c":[{"c":1}]};'
-        f"const KINDS={json.dumps(kinds)};const STUDY={json.dumps(study)};",
+        f"const DATA={json.dumps(rows)};const KINDS={json.dumps(kinds)};const STUDY={json.dumps(study)};",
         streets=streets,
     )
     nav = page[page.index('id="sections"') : page.index("</nav>", page.index('id="sections"'))]
     links = re.findall(r'href="#([^"]+)"', nav)
-    assert links == ["crashes", "streets", "routes", "watching", "hospital", "meeting"]
+    assert links == [
+        "crashes",
+        "what-could-help",
+        "streets",
+        "routes",
+        "watching",
+        "hospital",
+        "meeting",
+    ]
     model = page.index('<h2 id="model"')
     section = page.index('<h2 id="unusual"')
     # The two lists come first on the page (Geoff, 2026-12-22): the stand-out one, then the
@@ -435,8 +430,8 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
             "<p>In a test on the later",
             '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<p class="caveat">',
+            '<h2 id="what-could-help">What could help in Exampleton</h2>',
             '<h2 id="streets">Streets to study</h2>',
-            '<h2 id="kinds">Intersections where one kind of crash is unusually common</h2>',
             '<h2 id="routes"',
             '<h2 id="watching">Changed, still watching</h2>',
             '<h2 id="hospital"',

@@ -305,6 +305,8 @@ section.callout > div > :last-child { margin-bottom: 0; }
 section.callout p.buttons { display: flex; flex-direction: column; gap: .6rem; margin: 0; }
 ul.prints { columns: 2 22rem; column-gap: 2.5rem; }
 ul.prints li { break-inside: avoid; margin: 0 0 .4rem; }
+.what-helps li { margin: .5rem 0; }
+.what-helps span[id] { scroll-margin-top: 4rem; }
 details { margin: .4rem 0; }
 details > summary { cursor: pointer; font-weight: 600; }
 /* A city page's "Show more" folds under its lists (build.py: _fold), and its changed
