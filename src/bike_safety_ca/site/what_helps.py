@@ -91,6 +91,9 @@ class Line(NamedTuple):
         key, share = self.found.key, percent(self.found.share)
         crashes = f"{patterns.WHO[walking]} crashes"
         after = ""
+        # Said in words, so a line further down still shows what most of the worst crashes were.
+        most = key in patterns.SERIOUS and round(100 * self.found.share) > 50
+        of, much = ("most of", f" ({share})") if most else (f"{share} of", "")
         if isinstance(key, tuple):
             said = f"Police recorded {violations.WORDS[key]} in {share} of {crashes}"
             if key == _by("05", _C):
@@ -99,25 +102,28 @@ class Line(NamedTuple):
                     " crossing."
                 )
         elif key == "dark":
-            said = f"It was dark in {share} of the {crashes}{patterns.HURT}"
+            said = f"It was dark in {of} the {crashes}{patterns.HURT}{much}"
         else:
             worst = key in patterns.SERIOUS
             said = (
-                f"A driver was {patterns.MOVES[key]} in {share} of"
-                f" {'the ' if worst else ''}{crashes}{patterns.HURT if worst else ''}"
+                f"A driver was {patterns.MOVES[key]} in {of}"
+                f" {'the ' if worst else ''}{crashes}{patterns.HURT if worst else ''}{much}"
             )
         usual = self.found.typical
         if usual is None:
             return f"{said}.{after}"
         if percent(usual) == share:
             return f"{said}, the same as in a typical city here.{after}"
+        if usual > self.found.share:
+            return f"{said}. That is less than in a typical city here ({percent(usual)}).{after}"
         return f"{said}. In a typical city here it is {percent(usual)}.{after}"
 
 
 def choose(cities: Cities, id: str, walking: bool) -> list[Line]:
     """What could help with one city's biking or walking crashes, ``LINES`` at most: first
-    what answers the pattern in the most crashes that killed or seriously hurt someone, then
-    in the most crashes."""
+    what answers the patterns that set the city apart, then those that are only common. In
+    each, the pattern in the most crashes that killed or seriously hurt someone is first, then
+    the one in the most crashes."""
     here = cities.get(id, {}).get(walking)
     if here is None:
         return []
@@ -144,10 +150,8 @@ def choose(cities: Cities, id: str, walking: bool) -> list[Line]:
     if right and again:  # the one that sets the city apart, else right turns
         drop = right if again[0].stands_out and not right[0].stands_out else again
         found = [line for line in found if line not in drop]
-    found.sort(key=lambda x: (-x.serious, -here.all.has[x.found.key], x.action))
-    # What sets the city apart is never the line left out.
-    kept = sorted(found, key=lambda x: not x.stands_out)[:LINES]
-    return [line for line in found if line in kept]
+    found.sort(key=lambda x: (not x.stands_out, -x.serious, -here.all.has[x.found.key], x.action))
+    return found[:LINES]
 
 
 class Corner(NamedTuple):
@@ -226,8 +230,8 @@ def _fold(count: int, said: Iterable[tuple[bool, Line]]) -> str:
         "Lines are for patterns clearly more common here than in a typical city, and for darkness"
         f" or a driver’s movement in {percent(COMMON)} or more of the crashes, even where that is"
         " typical.",
-        "First is the pattern in the most crashes that killed or seriously hurt someone, then"
-        " the one in the most crashes.",
+        "Patterns more common here come first. Within each group, first is the pattern in the"
+        " most crashes that killed or seriously hurt someone, then the one in the most crashes.",
         "Shares for how a driver was moving are of crashes with one driver and one other person,"
         " where the police report says how the driver was moving."
         if keys & {*patterns.MOVES}

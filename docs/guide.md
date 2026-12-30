@@ -1474,9 +1474,10 @@ city itself, in the years its corners are ranked on, at intersections and betwee
   expected by luck.
 - **What is common**: darkness or a driver's movement in 40% or more of the crashes it is
   measured on, said even where that is typical. A violation is said only where it stands out.
-- **Order**: the pattern in the most crashes that killed or seriously hurt someone first, then
-  the one in the most crashes. Where there are more than three, one that stands out is kept
-  before one that is only common. Patterns with the same answer make one line, and one that no
+- **Order**: what stands out first, then what is only common. In each, the pattern in the most
+  crashes that killed or seriously hurt someone is first, then the one in the most crashes. A
+  line says so where drivers going straight, or the dark, are in most of those crashes, and
+  where a share is less than the typical one. Patterns with the same answer make one line, and one that no
   change to a street answers is not said.
 - **Intersections**: the crash map's one-kind marks (`report.kinds`), each counted as its own
   page counts: of the crashes with one other vehicle whose movement is on record. The map counts

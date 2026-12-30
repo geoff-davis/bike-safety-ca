@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: accepted in round 4
+- Status: accepted in round 5
 - Base commit: `7efaf55889a27159f4e8b5b091fb5afd11e89d8b`; snapshot: `/tmp/bsc-review/city-help-r<round>/`
 - Decisions needed from the user: none
 
@@ -101,4 +101,32 @@
 - CH-03 resolved. In the five-crash reproduction with all drivers approaching from the same cross street, the rendered line correctly says four went straight through. A turn or stop with missing direction counts toward the denominator, while a straight movement with unknown direction does not.
 - CH-01 and CH-02 remain resolved. No blocking findings remain.
 - Verification: All 244 focused tests passed across test_city_fold.py, test_patterns.py, test_what_helps.py and test_site.py. The reverse patch check and independent synthetic probes passed. I did not rebuild real city pages.
+- Verdict: accepted
+
+## Loop city-help-3: a new change, at most 3 rounds
+
+- Base commit: `78858809f5542d1a0e4c63a32fe1fe5081d1e30f`, the change accepted in round 4. Same reviewer.
+  Expires (UTC): 2026-12-30T05:50:27Z
+
+## Handoff, round 5
+
+- Tree: `7ebfc4f839970612d2e74c1c839081bfdcdda5e5`
+- Tier: Standard
+- Intended behavior: what sets a city apart now comes first, then what is only common. In each
+  group the order is as before (crashes that killed or seriously hurt someone, then all). This
+  replaces the settled decision on order in round 1. A share of drivers going straight, or of the
+  dark, that rounds to more than 50% of the worst crashes is worded "most of the ... (62%)". A share
+  that rounds to less than the typical one is worded "That is less than in a typical city here
+  (69%)".
+- Changed areas: `site/what_helps.py` (`choose`, `Line.evidence`, `_fold`), `docs/guide.md`,
+  `tests/test_what_helps.py` (two expected values follow the new order and words; one new test).
+- Settled decisions (do not re-report): the order; that only these two patterns say "most", since
+  only their shares are of the worst crashes.
+- Verification: `make check` passed (3515 passed, 1 skipped). The text was made again for all 22 cities.
+
+## Verdict, city-help-3, round 5
+
+- Tree: 7ebfc4f839970612d2e74c1c839081bfdcdda5e5
+- No blocking findings. Standout patterns come first, with serious and total crash counts breaking ties within each group. Only darkness and going straight use “most” when the displayed share exceeds 50%. Equal displayed shares still read as equal.
+- Verification: 55 focused tests passed across test_what_helps.py, test_patterns.py and test_city_fold.py. The reverse patch check and 36 synthetic cases covering rounding and missing comparisons passed. I did not rebuild city pages.
 - Verdict: accepted

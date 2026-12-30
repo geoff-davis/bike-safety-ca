@@ -46,10 +46,10 @@ def test_a_large_part_of_the_crashes_is_said_where_it_is_typical_too() -> None:
     assert _keys(same, same, walking=True) == []
 
 
-def test_what_sets_a_city_apart_is_never_the_line_left_out() -> None:
+def test_what_sets_a_city_apart_comes_before_what_is_only_common() -> None:
     usual = _city({DOOR: 3, WRONG: 5}, {"dark": 45, "straight": 50})
     here = _city({DOOR: 20, WRONG: 25}, {"dark": 45, "straight": 50, DOOR: 1, WRONG: 2})
-    assert _keys(here, usual) == ["straight", WRONG, DOOR]
+    assert _keys(here, usual) == [WRONG, DOOR, "straight"]
 
 
 def test_patterns_with_one_answer_make_one_line() -> None:
@@ -85,13 +85,34 @@ def test_the_action_comes_first_and_the_evidence_after() -> None:
         "<li><strong>Separate cyclists from right-turning drivers.</strong> A driver was turning"
         " right in 41% of bike crashes. In a typical city here it is 20%. (<a href=" in said
     )
-    assert "bike crashes that killed or seriously hurt someone, the same as in a typical" in said
+    assert (
+        "It was dark in most of the bike crashes that killed or seriously hurt someone (57%), the"
+        " same as in a typical city here."
+    ) in said
     assert "Police recorded the cyclist riding on the wrong side of the road in 30%" in said
     assert "Riding on the wrong side can point to streets without a safe bike lane" in said
     assert "the police officer’s judgment" in said and "other 6 cities" in said
     assert "Walking" not in said
     # The addresses of the two sections it replaced still lead to it.
     assert 'id="patterns"' in said and 'id="kinds"' in said
+
+
+def test_a_share_under_the_typical_one_is_said_to_be_less() -> None:
+    here = _city({"turn": 45}, {"straight": 62, "dark": 50})
+    usual = _city({"turn": 50}, {"straight": 69, "dark": 40})
+    said = {
+        x.found.key: x.evidence(True)
+        for x in what_helps.choose(_cities(here, usual, True), "here", True)
+    }
+    assert said == {
+        "straight": "A driver was going straight in most of the pedestrian crashes that killed or"
+        " seriously hurt someone (62%). That is less than in a typical city here (69%).",
+        # Half is not most.
+        "dark": "It was dark in 50% of the pedestrian crashes that killed or seriously hurt"
+        " someone. In a typical city here it is 40%.",
+        "turn": "A driver was turning left or right in 45% of pedestrian crashes. That is less"
+        " than in a typical city here (50%).",
+    }
 
 
 def test_no_section_with_nothing_to_say() -> None:
