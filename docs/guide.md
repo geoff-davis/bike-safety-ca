@@ -1456,7 +1456,13 @@ complaint.
 
 ### What could help in a city
 
-A city's page says which changes to streets its crash patterns point to, the action first and
+A city's page is in this order: what could help, the stand-out intersections for walking and
+for biking, the risky intersections, the crash map, streets, routes, changed corners, hospital
+figures and what to take to a meeting. Walking comes before biking, in the lists and in "What
+could help", where more of its crashes than of the bike ones killed or seriously hurt someone
+(`build.walking_leads`). An intersection on more than one list says so once.
+
+"What could help" says which changes to streets the crash patterns point to, the action first and
 the evidence after (`site/what_helps.py`, which chooses, orders and words the lines), at most
 three for biking and three for walking. Below them are the intersections the crash map marks
 for one kind of crash. The counts (`site/patterns.py`) come from the crash maps: crashes in the
