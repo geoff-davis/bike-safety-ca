@@ -1454,28 +1454,37 @@ phone Share opens the phone's own share sheet instead of the menu. A corner's
 own page has no such message: one about a single corner can read as a
 complaint.
 
-### Patterns across the city
+### What could help in a city
 
-A city's page says what sets its crashes apart from the other cities on the site
-(`site/patterns.py`), biking and walking separately, at most three lines each. The counts
-come from the crash maps: crashes in the city itself, in the years its corners are ranked
-on, at intersections and between them.
+A city's page says which changes to streets its crash patterns point to, the action first and
+the evidence after (`site/what_helps.py`, which chooses, orders and words the lines), at most
+three for biking and three for walking. Below them are the intersections the crash map marks
+for one kind of crash. The counts (`site/patterns.py`) come from the crash maps: crashes in the
+city itself, in the years its corners are ranked on, at intersections and between them.
 
-- **What is compared**: drivers turning left or right, of the crashes of one driver and
-  one person where the report says how the driver was moving; drivers going straight, and
-  crashes after dark, among those that killed or seriously hurt someone; and each violation
-  with who committed it, of the crashes with a driver.
+- **What is compared**: drivers turning, of the crashes of one driver and one person where the
+  report says how the driver was moving; drivers going straight, and crashes after dark, among
+  those that killed or seriously hurt someone; and each violation with who committed it, of the
+  crashes with a driver.
 - **A typical city** is the median of the other cities' shares, each on at least 20
   crashes and over at least 5 cities.
-- **What is said**: only a share on at least 10 crashes, at least 5 points and a quarter
+- **What stands out**: a share on at least 10 crashes, at least 5 points and a quarter
   above the typical one, with a chance under 1 in 1,000 (one-sided binomial test) of so
-  many at the typical share. Some 800 shares are looked at, so less than one line is
-  expected by luck. A lower share is never said.
+  many at the typical share. Some 850 shares are looked at, so less than one line is
+  expected by luck.
+- **What is common**: darkness or a driver's movement in 40% or more of the crashes it is
+  measured on, said even where that is typical. A violation is said only where it stands out.
+- **Order**: the pattern in the most crashes that killed or seriously hurt someone first, then
+  the one in the most crashes. Where there are more than three, one that stands out is kept
+  before one that is only common. Patterns with the same answer make one line, and one that no
+  change to a street answers is not said.
+- **Intersections**: the crash map's one-kind marks (`report.kinds`), each counted as its own
+  page counts: of the crashes with one other vehicle whose movement is on record. The map counts
+  only crashes whose kind it can name, falls among them, so its figures can differ.
 - **What is left out**: pedestrians' violations; a driver "not yielding to a pedestrian" in
-  a bike crash, which is how some departments code a cyclist in a crosswalk; an improper
-  turn where a left or right turn is already said; and anything about signals, which the
-  records do not hold. Bike crashes with no driver are given for each city by itself, with
-  no ranking.
+  a bike crash, which is how some departments code a cyclist in a crosswalk; and whether a city
+  has done any of this already, such as a head start at its signals, which the records do not
+  hold.
 
 A city's report has the full table, said or not: all crashes and the serious ones, with who
 police put at fault, hit-and-runs and the three commonest violations of each side. The

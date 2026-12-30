@@ -1,10 +1,10 @@
-"""What sets a city's crashes apart from the other cities on the site, for its page
-("Patterns across the city") and its report: how drivers were moving, how many of the worst
+"""What sets a city's crashes apart from the other cities on the site, for what could help
+there (``what_helps``) and its report's table: how drivers were moving, how many of the worst
 crashes were after dark, and the violations police recorded, for biking and for walking.
 
-A city is compared with a typical one: the median of the other cities' shares. A line is said
-only when the share is higher by luck too rarely, on enough crashes, and by enough to matter
-(``said``). Nothing here is about signals: the records do not say which corners have one.
+A city is compared with a typical one: the median of the other cities' shares. A pattern stands
+out only when the share is higher by luck too rarely, on enough crashes, and by enough to
+matter (``over``). Nothing here is about signals: the records do not say which corners have one.
 """
 
 import json
@@ -18,7 +18,7 @@ from typing import Any, NamedTuple
 
 from scipy.stats import binom
 
-from bike_safety_ca.report import codes, corner_clues, keys
+from bike_safety_ca.report import codes, keys
 from bike_safety_ca.site import violations
 
 # About 800 shares are looked at (some 20 for biking and 20 for walking in each of 22
@@ -28,16 +28,14 @@ LEAST = 10  # crashes with the pattern
 MORE, TIMES = 0.05, 1.25  # five points above the typical city, and a quarter as much again
 ROUND = 1e-9  # so a share exactly at a bound is not lost to rounding
 ENOUGH, CITIES = 20, 5  # crashes a share is taken of, and cities a typical one is taken over
-LINES = 3  # said for each way of getting about
 BAD = ("1", "2")  # killed, seriously hurt
 MOTOR = (codes.CAR, codes.MOTORCYCLE, codes.OTHER)
 NO_YIELD_WALKER = codes.CAUSES["10"]
 
 Key = str | violations.Group  # one of ``OF``, or a violation
 # What each share is taken of (``Counts.of``); a violation's is of the crashes with a driver.
-OF = {"left": "moving", "right": "moving", "straight": "moving", "dark": "light",
+OF = {"left": "moving", "right": "moving", "turn": "moving", "straight": "moving", "dark": "light",
       "driver at fault": "driver", "other at fault": "driver", "no driver": "involved"}  # fmt: skip
-LINED = ("left", "right", "straight", "dark")  # said on a city's page, with the violations
 SERIOUS = ("straight", "dark")  # of these, said of the crashes that killed or seriously hurt
 
 
@@ -72,7 +70,7 @@ class Found(NamedTuple):
     has: int
     total: int
     share: float
-    typical: float
+    typical: float | None  # with too few cities to have one
     chance: float
 
 
@@ -140,6 +138,7 @@ def count(crashes: Iterable[Mapping[str, Any]], walking: bool) -> Counts:
             found.of["moving"] += 1
             if way:
                 found.has[way] += 1
+                found.has["turn"] += way in ("left", "right")
     return found
 
 
@@ -149,120 +148,38 @@ def typical(others: Iterable[Counts], key: Key) -> float | None:
     return median(shares) if len(shares) >= CITIES else None
 
 
-def said(here: City, others: Sequence[City]) -> list[Found]:
-    """What is said of a city, the least likely by luck first, ``LINES`` at most."""
-    found = []
-    looked_at: list[Key] = [*LINED, *violations.WORDS]
-    for key in looked_at:
-        mine = here.of(key)
-        share, usual = mine.share(key), typical([c.of(key) for c in others], key)
-        if share is None or usual is None:
-            continue
-        has, total = mine.has[key], mine.total(key)
-        # One more crash than none, so a violation others never record is no certainty.
-        chance = float(binom.sf(has - 1, total, max(usual, 1 / (total + 1))))
-        gap = share - usual >= MORE - ROUND and share >= TIMES * usual - ROUND
-        if has >= LEAST and chance < CHANCE and gap:
-            found.append(Found(key, has, total, share, usual, chance))
-    found.sort(key=lambda f: (f.chance, str(f.key)))
-    turns = {f.key for f in found} & {"left", "right"}
-    if turns:  # an improper turn says the same again
-        found = [f for f in found if f.key != (codes.CAUSES["08"], violations.DRIVER)]
-    return found[:LINES]
+def find(here: City, others: Sequence[City], key: Key) -> Found | None:
+    """A pattern's share of a city's crashes beside the typical one; None on too few crashes."""
+    mine = here.of(key)
+    share, usual = mine.share(key), typical([c.of(key) for c in others], key)
+    if share is None:
+        return None
+    has, total = mine.has[key], mine.total(key)
+    # One more crash than none, so a violation others never record is no certainty.
+    chance = 1.0 if usual is None else float(binom.sf(has - 1, total, max(usual, 1 / (total + 1))))
+    return Found(key, has, total, share, usual, chance)
 
 
-# What follows "The driver was", of all the crashes or of the worst (``SERIOUS``).
-MOVES = {"left": "turning left", "right": "turning right", "straight": "going straight"}
+def over(found: Found) -> bool:
+    """Whether a pattern is clearly more common than in a typical city."""
+    if found.typical is None or found.has < LEAST or found.chance >= CHANCE:
+        return False
+    gap = found.share - found.typical
+    return gap >= MORE - ROUND and found.share >= TIMES * found.typical - ROUND
+
+
+# What follows "A driver was", of all the crashes or of the worst (``SERIOUS``).
+MOVES = {"left": "turning left", "right": "turning right", "turn": "turning left or right",
+         "straight": "going straight"}  # fmt: skip
 WHO = {False: "bike", True: "pedestrian"}
 HURT = " that killed or seriously hurt someone"  # the worst injury in the crash, whoever's
-_TURNS = "how drivers turn across cyclists’ path"
-# What is worth looking at, where a corner's own list (``corner_clues``) has no words for a
-# whole city. None names a signal: the records do not say which corners have one.
-LOOK: dict[tuple[bool, Key], str] = {
-    (False, "straight"): "drivers’ speeds, and separated bike lanes, on the busiest streets",
-    (True, "right"): "how drivers turn right across the crosswalk",
-    (True, "straight"): "drivers’ speeds, and safer crosswalks, on the busiest streets",
-    (False, (codes.DOOR, violations.DRIVER)): "bike lanes that keep cyclists clear of car doors",
-    (False, (codes.CAUSES["05"], violations.CYCLIST)): "streets without a safe bike lane or crossing,"
-    " which can lead cyclists to ride on the wrong side",
-    (False, (codes.CAUSES["08"], violations.DRIVER)): _TURNS,
-    (False, (codes.CAUSES["09"], violations.DRIVER)): "sight lines, and how fast drivers turn, at intersections",
-    (False, (codes.CAUSES["09"], violations.CYCLIST)): "how well cyclists and drivers can see each other where"
-    " bike routes cross busy streets",
-    (False, (codes.CAUSES["12"], violations.CYCLIST)): "how easy the lights and stop signs on bike routes are to see",
-    (True, (codes.CAUSES["10"], violations.DRIVER)): "crosswalks where drivers do not stop, for changes such as"
-    " raised crosswalks or flashing beacons",
-}  # fmt: skip
-
-_SIGNS = "how easy lights and stop signs are to see"
-_SPEED = "drivers’ speeds on the busiest streets"
-# The rest, in either kind of crash.
-VIOLATIONS: dict[violations.Group, str] = {
-    (codes.CAUSES["03"], violations.DRIVER): _SPEED,
-    (codes.CAUSES["03"], violations.CYCLIST): "steep streets and tight corners on bike routes",
-    (codes.CAUSES["05"], violations.DRIVER): "streets where drivers cross the center line",
-    (codes.CAUSES["05"], violations.CYCLIST): "streets without a safe bike lane or crossing",
-    (codes.CAUSES["07"], violations.DRIVER): "streets where drivers change lanes often",
-    (codes.CAUSES["07"], violations.CYCLIST): "streets where cyclists must move out of a bike lane",
-    (codes.CAUSES["08"], violations.DRIVER): "how drivers turn at intersections",
-    (codes.CAUSES["08"], violations.CYCLIST): "how cyclists turn across traffic, and safer ways to",
-    (codes.CAUSES["09"], violations.DRIVER): "sight lines, and how fast drivers turn, at intersections",
-    (codes.CAUSES["09"], violations.CYCLIST): "sight lines where bike routes cross busy streets",
-    (codes.CAUSES["10"], violations.DRIVER): "crosswalks where drivers do not stop",
-    (codes.CAUSES["10"], violations.CYCLIST): "where people walking and biking share space",
-    (codes.CAUSES["12"], violations.DRIVER): _SIGNS,
-    (codes.CAUSES["12"], violations.CYCLIST): _SIGNS,
-    (codes.CAUSES["21"], violations.DRIVER): "driveways and parking where drivers back up or pull out",
-    (codes.CAUSES["21"], violations.CYCLIST): "where cyclists join traffic, such as from driveways",
-    (codes.DOOR, violations.DRIVER): "how close parked cars are to people passing",
-}  # fmt: skip
 
 
 def percent(share: float) -> str:
     return f"{share:.0%}" if share >= 0.01 else "under 1%"
 
 
-def _look(key: Key, walking: bool) -> str:
-    if words := LOOK.get((walking, key)):
-        return f" Worth looking at: {words}."
-    if isinstance(key, tuple):
-        return f" Worth looking at: {VIOLATIONS[key]}."
-    known = corner_clues.walking_look if walking else corner_clues.look
-    found = known(key)
-    if found is None:
-        return ""
-    words, source = found
-    link = f' (<a href="{e(source.url)}">{e(source.short)}</a>)' if source else ""
-    return f" Worth looking at: {words}{link}."
-
-
-def sentence(found: Found, walking: bool) -> str:
-    """The line for a pattern, its share here and in a typical city."""
-    share, usual = percent(found.share), percent(found.typical)
-    crashes = f"{WHO[walking]} crashes"
-    if isinstance(found.key, tuple):
-        what = (
-            f"Police recorded {violations.WORDS[found.key]} in {share} of {crashes} with a driver"
-        )
-    elif found.key == "dark":
-        what = f"It was dark in {share} of the {crashes}{HURT}"
-    elif found.key in SERIOUS:
-        what = f"The driver was {MOVES[found.key]} in {share} of the {crashes} with a driver{HURT}"
-    else:
-        what = f"The driver was {MOVES[found.key]} in {share} of {crashes} with a driver"
-    return f"{what}. In a typical city here it is {usual}.{_look(found.key, walking)}"
-
-
 Cities = Mapping[str, Mapping[bool, City]]  # by the city's id, then walking or not
-
-
-def lines(cities: Cities, id: str, walking: bool) -> list[str]:
-    """What is said of one city's biking or walking crashes."""
-    here = cities.get(id, {}).get(walking)
-    if here is None:
-        return []
-    others = [held[walking] for other, held in cities.items() if other != id and walking in held]
-    return [sentence(found, walking) for found in said(here, others)]
 
 
 def alone(cities: Cities, id: str, name: str) -> str:
@@ -273,46 +190,6 @@ def alone(cities: Cities, id: str, name: str) -> str:
     if share is None:
         return ""
     return f"In {percent(share)} of {name}’s bike crashes, no driver was involved."
-
-
-def section(cities: Cities, id: str, name: str, caution: str = "") -> str:
-    """The section "Patterns across the city" of its page; nothing for a site of too few cities to
-    have a typical one. ``caution``: the city's missing reports, in words."""
-    if len(cities) <= CITIES or id not in cities:
-        return ""
-    held = {walking: lines(cities, id, walking) for walking in (False, True)}
-    parts = [
-        f"<h3>{'Walking' if walking else 'Biking'}</h3><ul>"
-        + "".join(f"<li>{line}</li>" for line in found)
-        + "</ul>"
-        for walking, found in held.items()
-        if found
-    ]
-    modes = [m for m, w in (("biking", False), ("walking", True)) if w in cities[id]]
-    none = [m for m, w in (("biking", False), ("walking", True)) if w in cities[id] and not held[w]]
-    if none:
-        parts.append(
-            f"<p>In {e(name)}’s {' and '.join(none)} crashes, no pattern we checked is clearly more"
-            " common than in the other cities here.</p>"
-        )
-    police = any("Police recorded" in line for found in held.values() for line in found)
-    notes = [
-        f"A typical city is the middle one of the other {len(cities) - 1} cities on this site.",
-        "Shares for how the driver was moving are of crashes with one driver and one other"
-        " person. They, and shares for the dark, leave out crashes where the police report does"
-        " not say."
-        if any("driver was" in line or "It was dark" in line for f in held.values() for line in f)
-        else "",
-        "Violations are the police officer’s judgment." if police else "",
-        e(caution),
-    ]  # fmt: skip
-    return (
-        '<section class="city-patterns"><h2 id="patterns">Patterns across the city</h2>'
-        f"<p>How {e(name)}’s {' and '.join(modes)} crashes compare with a typical city’s here.</p>"
-        + "".join(parts)
-        + (f"<p>{e(said_alone)}</p>" if (said_alone := alone(cities, id, name)) else "")
-        + f'<p class="sub">{" ".join(n for n in notes if n)}</p></section>'
-    )
 
 
 TOTALS = Path("site/city_totals.json")  # ``checks.city_totals``

@@ -89,57 +89,13 @@ def test_typical_is_the_median_of_enough_cities_with_enough_crashes() -> None:
 def test_a_line_needs_enough_crashes_no_luck_and_a_gap_that_matters(
     has: int, total: int, usual: int, is_said: bool
 ) -> None:
-    found = patterns.said(_city("left", has, total), [_city("left", usual)] * 6)
-    assert bool(found) is is_said
-
-
-def test_at_most_three_lines_and_no_turn_twice() -> None:
-    here, usual = _city("left", 60), _city("left", 20)
-    for key in (TURN, "dark", "straight", (codes.DOOR, violations.DRIVER)):
-        for mine, theirs in zip(here, usual, strict=True):
-            mine.has[key], theirs.has[key] = 50, 20
-    found = patterns.said(here, [usual] * 6)
-    assert len(found) == 3 and found[0].key == "left"
-    assert TURN not in [f.key for f in found]
+    found = patterns.find(_city("left", has, total), [_city("left", usual)] * 6, "left")
+    assert found is not None and patterns.over(found) is is_said
 
 
 def _site(**odd: City) -> dict[str, dict[bool, City]]:
     cities = {f"c{n}": {False: _city("left", 20), True: _city("left", 20)} for n in range(6)}
     return cities | {name: {False: city, True: _city("left", 20)} for name, city in odd.items()}
-
-
-def test_a_city_s_section_says_its_share_the_typical_one_and_what_to_look_at() -> None:
-    here = _city("left", 60)
-    here.all.has["no driver"] = 17
-    said = patterns.section(_site(here=here), "here", "Here", "Some reports are missing.")
-    assert "The driver was turning left in 60% of bike crashes with a driver. In a typical city here it is 20%." in said  # fmt: skip
-    assert "Worth looking at: how drivers turn left" in said
-    assert "In 17% of Here’s bike crashes, no driver was involved." in said
-    assert "the middle one of the other 6 cities" in said and "Some reports are missing." in said
-    assert "In Here’s walking crashes, no pattern we checked" in said
-    assert "officer" not in said  # no violation is said
-
-
-def test_a_violation_is_the_officer_s_judgment_and_wrong_side_riding_is_explained() -> None:
-    wrong = (codes.CAUSES["05"], violations.CYCLIST)
-    said = patterns.section(_site(here=_city(wrong, 30)), "here", "Here")
-    assert "the cyclist riding on the wrong side of the road in 30% of bike crashes with a driver" in said  # fmt: skip
-    assert "streets without a safe bike lane or crossing" in said
-    assert "Violations are the police officer’s judgment." in said
-
-
-def test_no_section_without_enough_cities() -> None:
-    few = dict(list(_site().items())[:5])
-    assert patterns.section(few, "c0", "Here") == ""
-
-
-def test_every_line_says_what_to_look_at_and_none_names_a_signal() -> None:
-    for on_foot in (False, True):
-        looked_at: list[patterns.Key] = [*patterns.LINED, *violations.WORDS]
-        for key in looked_at:
-            line = patterns.sentence(patterns.Found(key, 50, 100, 0.5, 0.2, 0.0), on_foot)
-            assert "Worth looking at: " in line
-            assert "traffic signal" not in line and "signal phase" not in line
 
 
 def _more(known: int = 90, has: int = 38) -> dict[str, Any]:
@@ -175,9 +131,3 @@ def test_the_report_lists_the_three_commonest_violations_of_each_side() -> None:
     said = patterns.report(_site(here=here), {}, "here", "Here")
     assert said.count("Violation: ") == 3
     assert violations.WORDS[keys_[0]] not in said and "Hit-and-run" not in said
-
-
-def test_a_serious_crash_is_one_that_hurt_someone_not_always_the_cyclist() -> None:
-    for key in patterns.SERIOUS:
-        line = patterns.sentence(patterns.Found(key, 50, 100, 0.5, 0.2, 0.0), False)
-        assert "seriously hurt someone" in line

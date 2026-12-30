@@ -64,6 +64,7 @@ from bike_safety_ca.site import (
     share,
     top_maps,
     walking_corners,
+    what_helps,
     why_here,
 )
 from bike_safety_ca.site.walking_corners import Corner
@@ -1344,10 +1345,34 @@ def _map_list(city: City, start: re.Pattern[str]) -> list[dict[str, Any]]:
     return [c for c in held if isinstance(c, dict)] if isinstance(held, list) else []
 
 
-def map_kinds(city: City) -> int:
-    """How many corners the city's crash map marks where one kind of crash is unusually
-    common (its "kinds" marks): the same test and list as the city's report."""
-    return len(_map_list(city, MAP_KINDS))
+def kind_corners(site: Site, city: City, up: str = "") -> list[what_helps.Corner]:
+    """The corners the city's crash map marks where one kind of crash is unusually common
+    (its "kinds" marks, from the report's own test), if that kind points to a change: each counted
+    as its own page counts and linking to that page, else to the crash map; ``up`` goes
+    before each address."""
+    marks = [m for m in _map_list(city, MAP_KINDS) if {"n", "k", "lat", "lon"} <= set(m)]
+    if not marks:
+        return []
+    from bike_safety_ca.site import corner_history, corner_pages
+
+    data = corner_pages.held(city, site)
+    pages = corner_pages.by_place(city, site, on_foot(city))
+    controls = why_here.controls(city.id)
+    out = []
+    for mark in marks:
+        spot = {"lat": mark["lat"], "lon": mark["lon"]}
+        rows = corner_pages._within(corner_history.crashes(data, spot), ranked_years(city))
+        page = corner_pages.href_at(pages, mark["n"], mark["lat"], mark["lon"])
+        out.append(
+            what_helps.corner(
+                mark["n"],
+                up + (page or f"crash-map.html?corner={mark['lat']},{mark['lon']}"),
+                mark["k"],
+                rows,
+                controls.get(mark["n"], ""),
+            )
+        )
+    return [c for c in out if c is not None]
 
 
 def study_streets_top(city: City, n: int = 3) -> list[str]:
@@ -2262,8 +2287,7 @@ def _years_words(n: int) -> str:
 
 def _other_views(city: City) -> str:
     """The crash map's other views of the city, each a section of its own
-    and only where the city has any: the first three streets to study, listed, then its
-    corners where one kind of crash is unusually common."""
+    and only where the city has any: the first three streets to study, listed."""
     out = ""
     from bike_safety_ca.report import study_streets
 
@@ -2300,16 +2324,6 @@ def _other_views(city: City) -> str:
                 if drawn
                 else ""
             )
-        )
-    kinds = map_kinds(city)
-    if kinds:
-        view = "view=unusual&amp;marks=kinds" if shows_unusual(city) else "marks=kinds"
-        out += (
-            '<h2 id="kinds">Intersections where one kind of crash is unusually common</h2>'
-            f"<p>At {'one intersection' if kinds == 1 else f'{kinds} intersections'} one kind"
-            " of crash is unusually common, compared with the city's other intersections."
-            f' <a href="crash-map.html?{view}">See {"it" if kinds == 1 else "them"} on the'
-            " crash map</a>.</p>"
         )
     return out
 
@@ -3050,14 +3064,14 @@ def city_page(
         + ("" if watched else _tell(site, city))
         + BACK
     )
+    # What to do about the crashes, straight after the lists of where they are.
+    if help := what_helps.section(
+        city_patterns(site), city.id, city.name, kind_corners(site, city)
+    ):
+        parts.append(help + BACK)
     # The crash map's other views stand on their own inputs, ranked corners or not.
     if views := _other_views(city):
         parts.append(views + BACK)
-    across = patterns.section(
-        city_patterns(site), city.id, city.name, reporting_caution(city) or ""
-    )
-    if across:
-        parts.append(across + BACK)
     if top:
         places = map_places(city)["risk"]
         pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
@@ -3280,7 +3294,7 @@ def city_page(
             for section, name in (
                 ("reports", "Reports"),
                 ("crashes", "Crash map"),
-                ("patterns", "Patterns"),
+                ("what-could-help", "What could help"),
                 ("streets", "Streets to study"),
                 ("routes", "Routes"),
                 ("watching", "Changed"),
