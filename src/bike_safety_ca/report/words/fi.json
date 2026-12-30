@@ -412,6 +412,7 @@
   "{1} km {2} of the map's middle": "{1} km kartan keskeltä {2}",
   "No intersection of these streets is among the map's. The streets themselves: ": "Kartalla ei ole näiden katujen risteystä. Kadut erikseen: ",
   "No street or intersection on this map matches \"{1}\".": "Mikään tämän kartan katu tai risteys ei vastaa hakua ”{1}”.",
+  "{1} of {2} crashes in {3}": "{3}: {1}/{2} onnettomuutta",
   "{1} of {2} shown: type more of the name for fewer.": "Näytetään {1}/{2}: kirjoita nimeä pidemmälle, niin tuloksia on vähemmän.",
   "{1} found.": "{1} löytyi.",
   "street": "katu",

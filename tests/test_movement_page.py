@@ -62,7 +62,8 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
   blur(){if(T_.focused===this)T_.focused=null;this.fire("blur");},select(){this.selected=true;},
   getBoundingClientRect(){return this.rect||{left:0,top:0,right:0,bottom:0,width:0,height:0};},
   get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};
-    if(/<option/.test(this._h))this.options=[...this._h.matchAll(/<option value="([^"]*)"/g)].map(m=>({value:m[1]}));},
+    if(/<option/.test(this._h))this.options=[...this._h.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)/g)].map(m=>({value:m[1],text:m[2]}));},
+  get selectedOptions(){return this._sel||(this.options||[]).filter(o=>o.value===this.value);},set selectedOptions(v){this._sel=v;},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f);},
   insertAdjacentHTML(where,h){this._h+=h;},
   fire(t,e){(this.listeners[t]||[]).slice().forEach(f=>f(e||{}));},
@@ -153,7 +154,7 @@ T_.see=(la,lo)=>T_.doc.click.forEach(f=>f({preventDefault(){},target:{closest:q=
 """
 # Each menu of the page offers the choices that the template gives it.
 BROWSER += "".join(
-    f"T_.ids.{menu}.options={json.dumps([{'value': v} for v in re.findall(r'<option value="([^"]*)"', body)])};"
+    f"T_.ids.{menu}.options={json.dumps([{'value': v, 'text': t} for v, t in re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)', body)])};"
     for menu, body in re.findall(
         r'<select id="(\w+)">(.*?)</select>',
         (Path(movement.__file__).parent / "movement_map.html").read_text(),
@@ -705,8 +706,15 @@ def test_the_risk_view_keeps_a_framing_given_in_the_address(hashed: bool) -> Non
 
 @pytest.mark.parametrize(
     ("width", "height", "is_open"),
-    [(1200, 900, True), (390, 900, False), (1200, 700, False)],
-    ids=["tall and wide", "narrow", "short"],
+    [
+        (1200, 900, True),
+        (390, 900, False),
+        (1200, 700, False),
+        (820, 1180, False),
+        (1000, 1300, False),
+        (1024, 1366, True),
+    ],
+    ids=["tall and wide", "narrow", "short", "upright tablet", "at the limit", "large tablet"],
 )
 def test_the_key_starts_closed_where_it_would_cover_the_map(
     width: int, height: int, is_open: bool
@@ -4597,6 +4605,45 @@ def test_a_map_with_a_margin_opens_on_the_city() -> None:
     assert '<select id="area"><option value="la">' in page
     assert 'if(MARGIN)$("area").value="all"' not in page
     assert "const MARGIN=300;" in page
+
+
+def test_the_years_panel_counts_the_city_s_crashes_in_every_view() -> None:
+    # The model views draw the crashes just beyond the line too, but their count said
+    # "of 3" where the Crashes view counts 2: both count the city's, and the count says so.
+    rows = [
+        _crash(34.05, -118.05, la=False),
+        _crash(34.07, -118.05),
+        _crash(34.08, -118.05, y=2019),
+    ]
+    found = _node(
+        _margin_page(rows),
+        "T_.ids.area.options=[{value:'la',text:'Springfield'},{value:'all',text:'the wider area'}];"
+        "T_.set('area','la');const out={crashes:T_.ids.fsum.textContent};"
+        "for(const v of ['risk','unusual']){T_.set('view',v);out[v]=T_.ids.fsum.textContent;}"
+        "T_.set('y0','2020');out.later=T_.ids.fsum.textContent;"
+        "T_.set('area','all');out.wider=T_.ids.fsum.textContent;console.log(JSON.stringify(out));",
+    )
+    assert found["crashes"] == "2 crashes match"
+    assert found["risk"] == found["unusual"] == "2 of 2 crashes in Springfield"
+    assert found["later"] == "1 of 2 crashes in Springfield"
+    assert found["wider"] == "2 of 3 crashes in the wider area"  # the wider area, when it is chosen
+
+
+def test_the_key_stands_on_credits_that_reach_its_corner() -> None:
+    # On an upright tablet the credits wrap across the map and covered the closed key.
+    # The corner is lifted by their height, and the open key is shorter by the scale bar;
+    # credits kept to the right, and a narrow page (whose styles do it), leave it be.
+    found = _node(
+        _page_script([AWAY]),
+        "const k=lg.getContainer(),foot={style:{},classList:{toggle(){}},children:[k,{offsetHeight:20}]},out=[];k.parentNode=foot;"
+        f"T_.ids.map.rect={_rect(0, 100, 460, 1000)};bg.getContainer().rect={_rect(300, 110, 450, 170)};"
+        "for(const [width,left] of [[820,0],[1600,500],[700,0]]){innerWidth=width;"
+        f"T_.credits.rect={_rect(0, 920, 460, 1000)};T_.credits.rect.left=left;T_.map.fire('resize');"
+        "out.push([foot.style.bottom,k.querySelector('.kb').style.maxHeight]);}"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found == [["80px", "656px"], ["", "686px"], ["", "686px"]]
+    assert "body.printing .leaflet-bottom.leaflet-left{bottom:0!important}" in TEMPLATE
 
 
 def test_a_map_with_a_margin_fades_crashes_beyond_the_line() -> None:
