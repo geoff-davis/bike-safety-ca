@@ -169,9 +169,9 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     assert section.index(here) < section.index('<table class="corners"')
     assert section.index("<summary>How this is worked out</summary>") < section.index(result)
     assert "Together, the" not in page
-    # The figure once, its range in the caveat below; the line above the list counts the six.
+    # The figure once, with its range; the line above the list counts the six.
     assert page.count("2.7 times") == 1
-    assert f"The test's figure is {ranking.UNUSUAL_RANGE}." in page
+    assert f"({ranking.UNUSUAL_RANGE})." in page
     assert (
         "The evidence is stronger at 6 of these 7 intersections. The other one has had only"
         " 2 bike crashes" in section
@@ -184,11 +184,12 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
         )
     ):
         page, _ = _town(tmp_path / str(n), corners)
-        assert f"not a finding that an intersection is unsafe. {more}" in page
+        assert f'<p class="what">{more}' in page
+        assert page.count("not findings that an intersection is unsafe.") == 1
     # A city with no stand-out corner has no sentence.
     quiet = [(c[0], c[1], c[2], c[3], 0.5) for c in CORNERS]
     page, _ = _town(tmp_path / "quiet", quiet)
-    assert "Places to look first, not a finding" not in page
+    assert "The one intersection on this list" not in page
     assert "on this list have" not in page and "The evidence is stronger" not in page
     assert "No intersection in the city has more crashes than similar" in page
 
@@ -359,9 +360,8 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     assert "Show rank 1</summary>" in page
     assert "has only 2 bike crashes, so none is in the table.</p>" in page
     assert (
-        " The one intersection on this list has had only 2 bike crashes, too few to be sure"
-        " it stands out. Where nothing is suggested, start with the police reports and a"
-        " visit.</p>" in page
+        "The one intersection on this list has had only 2 bike crashes, too few to be sure"
+        " it stands out.</p>" in page
     )
     assert "See these intersections on the map" in page
     assert "is not listed here" not in page
@@ -433,9 +433,8 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
             '<table class="corners"',
             '<details class="fold"><summary>Show rank',
             '<details class="fold how"><summary>How this is worked out</summary>',
-            "<p>In a test on the later",
             '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
-            '<p class="caveat">',
+            "<p>In a test on the later",
             '<h2 id="streets">Streets to study</h2>',
             '<h2 id="routes"',
             '<h2 id="watching">Changed, still watching</h2>',
@@ -447,9 +446,7 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     assert (
         page[section:]
         .split("</h2>", 1)[1]
-        .startswith(
-            '<p class="what">Places to look first, not a finding that an intersection is unsafe.'
-        )
+        .startswith('<p class="what">The evidence is stronger at')
     )
 
 

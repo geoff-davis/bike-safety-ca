@@ -282,6 +282,40 @@ def _fold(typical: str, said: Iterable[tuple[bool, Line]], kind: str = "how-comp
     )
 
 
+def _short_fold(typical: str, said: Iterable[tuple[bool, Line]]) -> str:
+    """``_fold`` for the city's page, as short bullets."""
+    lines = list(said)
+    if not lines:
+        return ""
+    keys = {line.found.key for _, line in lines}
+    notes = [
+        typical,
+        "We list a pattern that is clearly more common here than in a typical city. We also list"
+        f" darkness, or a driver’s movement, in {percent(COMMON)} or more of the crashes.",
+        "Patterns more common here come first, then those in the most serious and fatal crashes.",
+        "No figure for a typical city means the pattern is common here, but not clearly more"
+        " common than elsewhere."
+        if any(not line.stands_out for _, line in lines)
+        else "",
+        "A driver’s movement: of crashes with one driver and one other person, where the report"
+        " says how the driver was moving."
+        if keys & {*patterns.MOVES}
+        else "",
+        "Darkness: of crashes where the report says how light it was." if "dark" in keys else "",
+        "Violations: of crashes with a driver. A violation is the police officer’s judgment."
+        if any(isinstance(k, tuple) for k in keys)
+        else "",
+        "Some signals may already give people walking a head start. We do not know how each is"
+        " timed now."
+        if any("head start" in line.action for _, line in lines)
+        else "",
+    ]  # fmt: skip
+    return (
+        f'<details class="how-compared"><summary>{FOLD}</summary><ul>'
+        f"{''.join(f'<li>{n}</li>' for n in notes if n)}</ul></details>"
+    )
+
+
 def _ways(cities: Cities, id: str, walking_first: bool = False) -> list[tuple[bool, list[Line]]]:
     """The lines for biking and then walking, or the other way with ``walking_first``."""
     return [
@@ -344,7 +378,7 @@ def section(
     return (
         '<section class="what-helps"><span id="patterns"></span><span id="kinds"></span>'
         f'<h2 id="what-could-help">{e(HEADING.format(name))}</h2><p>{LEAD}</p>{parts}'
-        + _fold(_typical(len(cities) - 1), [(w, line) for w, lines in held for line in lines])
+        + _short_fold(_typical(len(cities) - 1), [(w, line) for w, lines in held for line in lines])
         + "</section>"
     )
 

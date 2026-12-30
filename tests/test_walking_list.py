@@ -53,6 +53,7 @@ def _map(
 class _Sample:
     id = "sample"
     name = "Sampletown"
+    routes = ()
 
 
 CITY: Any = _Sample()
@@ -61,6 +62,8 @@ CITY: Any = _Sample()
 class _Alone:
     cities = (CITY,)
     guide = None  # so no page to link the police reports to
+    methods = None
+    repo = None
 
 
 SITE: Any = _Alone()
@@ -236,7 +239,7 @@ def test_a_changed_street_is_said() -> None:
 
 def test_the_switch_offers_only_lists_that_are_there() -> None:
     def buttons(*args: Any) -> list[str]:
-        return re.findall(r'data-list="(\w+)"', site._top_lists(*args))
+        return re.findall(r'data-list="(\w+)"', site._top_lists(SITE, *args))
 
     assert buttons("S", "R", False) == ["unusual", "model"]
     assert buttons("S", "R", False, "W") == ["unusual", "walking", "model"]
@@ -244,7 +247,7 @@ def test_the_switch_offers_only_lists_that_are_there() -> None:
     assert buttons("S", "R", True, "W") == ["walking", "model"]
     assert buttons("S", "R", True) == buttons("", "", False, "W") == []
     # The one line of an empty biking list stays, whichever list is chosen.
-    assert "S" in site._top_lists("S", "R", True, "W").split("</div>")[1]
+    assert "S" in site._top_lists(SITE, "S", "R", True, "W").split("</div>")[1]
 
 
 def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_path: Path) -> None:
@@ -637,8 +640,12 @@ def test_the_walking_risky_list_has_the_biking_lists_form() -> None:
     # The first is unchanged, so there is no earlier one to pass over.
     assert "The first without one" not in part
     # Below the fifth, the count alone.
-    assert rest.count("<b>Why here:</b> 9 pedestrian crashes in 2015–2026.") == 2
-    assert "Worth looking at" not in part and part.count(why_here.UNSUGGESTED) == 1
+    assert rest.count("Why here:</b> 9 pedestrian crashes in 2015–2026.") == 2
+    assert "Worth looking at" not in part
+    # Said above the lists, for all of them.
+    assert why_here.UNSUGGESTED not in part
+    assert site._lists_lead(SITE, part).count(why_here.UNSUGGESTED) == 1
+    assert site._lists_lead(SITE, "<p>None.</p>") == ""
     assert "view=risk&amp;corner=37.101000,-122.100000" in first
     assert "bike" not in re.sub("<[^>]+>", "", part)
 
@@ -662,9 +669,26 @@ def test_a_risky_row_says_what_its_crashes_share(monkeypatch: pytest.MonkeyPatch
 
 def test_the_risky_lists_go_in_the_stand_outs_order() -> None:
     def order(**more: Any) -> list[str]:
-        return re.findall(r'data-list="([\w-]+)"', site._top_lists("S", "R", False, "W", **more))
+        return re.findall(
+            r'data-list="([\w-]+)"', site._top_lists(SITE, "S", "R", False, "W", **more)
+        )
 
     assert order(risky_walking="Q") == ["unusual", "walking", "model", "model-walking"]
     assert order(walking_first=True, risky_walking="Q") == [
         "walking", "unusual", "model-walking", "model",
     ]  # fmt: skip
+
+
+def test_a_page_with_no_intersection_listed_does_not_ask_about_the_lists(tmp_path: Path) -> None:
+    from test_site import _outputs
+
+    held = site.load(_outputs(tmp_path), tmp_path)
+    city = next(c for c in held.cities if c.id == "plainville")  # it has no biking ranking
+    (city.folder / f"{city.files}-{site.WALKING_MAP}").write_text(
+        _map([], [_crash(1)] * 5, years=None)
+    )
+    page = site.city_page(held, city, False)
+    assert "too few pedestrian crashes" in page and '<h2 id="meeting">' in page
+    assert 'id="asks"' not in page and "Places to look first" not in page
+    ranked = next(c for c in held.cities if c.id == "exampleton")
+    assert 'id="asks"' in site.city_page(held, ranked, False)
