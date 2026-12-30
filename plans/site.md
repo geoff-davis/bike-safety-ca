@@ -509,6 +509,32 @@ the build, apart from what Cloudflare adds or hides (email addresses, its script
 briefing, residents' and slides addresses returning 404. Seconds after the upload one
 load of Los Altos still gave the old page; every later one gave the new.
 
+Published on 2026-12-30 at 00:46 UTC, from main `3ba1c0b`: deployment `823379e6`;
+the one before it, `eb20e0e2`, is the rollback. On both crash maps the filters wait
+behind one button (PR 598), and the years choose the crashes drawn in the Risky,
+Stand-out and Streets views (PR 597). A parked car's opened door reads "Opening a door
+into traffic". City pages have "Patterns across the city", what is more common in the
+city's crashes than in a typical city here (PR 600), and corner pages can name the
+violation police recorded most (PR 599). "Before a meeting" has a step to check what has
+changed (PR 596). The biking maps have the wording of PR 592, and scripts and styles
+carry their contents in their names (PR 594). All 22 biking and 22 walking maps were
+remade (folders `_2026-12-29b`, PRs 595 and 602); between the old and new data only
+the door wording differs. PR 601 is not in it. 1,098 pages, 749 of them corners;
+`site/published-corners.txt` is unchanged by this publish. Built from the merged main
+and checked before the upload: no report, briefing or findings files
+(`site/publishable.py`); `noindex` in `_headers`; all 749 corner addresses published
+before and all 1,097 addresses of the live sitemap present; no broken link among 30,086
+inside the site; a share picture for every page; and the front page, Oakland, San
+Rafael, Los Altos, both of Oakland's crash maps, a route map, a corner and a methods
+page at 412 and 1280 px, with Alameda, Redwood City and Santa Clara at 1280.
+Uploaded once, with the `wrangler` command of `make publish`. Checked live: all 1,098
+pages and 429 other files match the build, apart from what Cloudflare adds or hides
+(email addresses, its scripts); 139 old and short addresses lead to a page; the filter
+button, the years and the biking and walking switch work; and 154 report, briefing,
+residents', slides and findings addresses return 404. Known gap: on a phone, the count
+under the years in the Risky, Stand-out and Streets views includes crashes just beyond
+the city line, so it is higher than the Recorded crashes view's; a fix is on its way.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
