@@ -253,11 +253,11 @@ def _table(cities: Cities, more: Mapping[str, Any], id: str, name: str, walking:
             rows.append(row(f"Violation: {words}", key))
     return (
         f"<h3>{'Walking' if walking else 'Biking'}</h3>"
-        '<table class="compared"><thead><tr><th rowspan="2" scope="col">Share of crashes</th>'
+        '<div class="wide"><table class="compared"><thead><tr><th rowspan="2" scope="col">Share of crashes</th>'
         '<th colspan="2" scope="colgroup">All crashes</th>'
         '<th colspan="2" scope="colgroup">Killed or seriously hurt</th></tr><tr>'
         + f'<th scope="col">{e(name)}</th><th scope="col">Typical city</th>' * 2
-        + f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        + f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
     )
 
 

@@ -1,5 +1,6 @@
 """What is said of a whole city beside the others. Every crash here is made up."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -115,6 +116,17 @@ def test_the_report_sets_a_city_beside_a_typical_one() -> None:
     run = '<th scope="row">Hit-and-run</th><td class="n">38% <small>(38 of 100)</small></td><td class="n">18%</td><td class="n">–</td><td class="n">–</td>'  # fmt: skip
     assert said.count(run) == 2  # too few serious ones to say
     assert "20% of the drivers in bike crashes (18 of 90), against 10%" in said
+
+
+def test_each_compared_table_scrolls_in_a_box_of_its_own_and_prints_whole() -> None:
+    """The five columns are wider than a phone, so the box scrolls and the page does not."""
+    said = patterns.report(_site(here=_city("left", 60)), {}, "here", "Here")
+    assert said.count('<table class="compared">') == 2
+    assert said.count('<div class="wide"><table class="compared">') == 2
+    assert said.count("</table></div>") == 2
+    css = (Path(patterns.__file__).parent / "style.css").read_text()
+    assert "\n.wide { overflow-x: auto; }" in css
+    assert "@media print { .report .city-compared .wide { overflow: visible; } }" in css
 
 
 def test_older_drivers_are_said_only_where_most_ages_are_on_record() -> None:
