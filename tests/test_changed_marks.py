@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pandas as pd
@@ -246,10 +247,10 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: P
         (("cleared", "cleared"), False),
     ):
         states(*mix)
-        page = build._unusual(cast(build.Site, None), city)
+        page = build._unusual(cast(build.Site, SimpleNamespace(methods=None, cities=())), city)
         assert "has been changed by the city" in page and "No intersection in the city" not in page
         assert ("the ones still being watched" in page) is watched, mix
         assert ("none has had enough bike crashes since" in page) is not watched, mix
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full[:0])
-    page = build._unusual(cast(build.Site, None), city)
+    page = build._unusual(cast(build.Site, SimpleNamespace(methods=None, cities=())), city)
     assert "No intersection in the city has more crashes" in page

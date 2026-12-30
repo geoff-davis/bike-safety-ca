@@ -158,7 +158,9 @@ def test_the_step_before_a_meeting_is_true_of_the_city(tmp_path: Path) -> None:
         years = build.ranked_years(city) or build.glance(city).years
         since = f"go back to {years[0]}" if years else "cover several years"
         assert f"Crash records {since}, so a place on these lists" in step
-        assert (more in step) is (city.id == "plainville")
+        # Said once on the page: the crash map's part has told a city with no list of it.
+        assert more not in step
+        assert page.count(change_tips.NO_LIST) == (city.id == "plainville")
         assert "is planned, tell us, and ask the city" in step
         assert step.count("mailto:") == 1 and 'class="tell act"' in step
         to, subject, body = _mail(step)
