@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from html import escape as e
 from pathlib import Path
@@ -692,13 +693,58 @@ def _so_far(about: Known, corner: dict[str, Any], mode: str) -> str:
 
 
 @dataclass(frozen=True)
+class Point:
+    """Something a corner's crashes share that has a "Worth looking at" of its own, as the
+    page says both: for the slide decks, which have room for one."""
+
+    key: str
+    label: str
+    has: int
+    known: int
+    crashes: int
+    look: str
+    # Its share at the city's other intersections, only where the page says "well above" it.
+    elsewhere: float | None = None
+
+
+def _points(
+    about: Known,
+    corner: dict[str, Any],
+    mode: str,
+    patterns: list[corner_clues.Shared],
+    look: Callable[[str], tuple[str, corner_clues.Source | None] | None],
+    violation: violations.Violation | None = None,
+) -> tuple[Point, ...]:
+    """The ``patterns`` the page gives a way to look at, in its order, but for the one its
+    line on the most common ``violation`` replaces (``corner_parts.common``)."""
+    held_, spot = about.more, (mode, _spot(corner))
+    usual = held_.usual.get(spot, {}) if held_ is not None else {}
+    above = held_.above.get(spot, set()) if held_ is not None else set()
+    return tuple(
+        Point(
+            p.key,
+            corner_parts.WORDS[mode][p.key],
+            p.has,
+            p.known,
+            p.crashes,
+            way[0],
+            usual.get(p.key) if p.key in above else None,
+        )
+        for p in patterns
+        if (way := look(p.key))
+        and not (p.key == "signal" and violation and violation.cause == violations.SIGNALS)
+    )
+
+
+@dataclass(frozen=True)
 class Words:
-    """What a corner's page says of one way of getting about, in the page's own HTML. The
-    slide decks show ``said`` as it is, so a slide cannot differ from the page."""
+    """What a corner's page says of one way of getting about, in the page's own HTML, and
+    the ``points`` of it a slide has room for."""
 
     said: str  # its places on the lists, its record, what its crashes share, what to look at
     beside: str = ""  # the comparison with similar intersections and our estimate
     how: str = ""  # how its crashes happened
+    points: tuple[Point, ...] = ()
 
 
 def bike_words(
@@ -723,7 +769,15 @@ def bike_words(
     told = {str(corner.get("why"))} if beside else set()
     before += "".join(f"<p>{e(line)}</p>" for line in said[1:] if line not in told)
     before += common + _clues("" if common else why_here.why(shared), look)
-    return Words(before, beside, how)
+    points = _points(
+        about,
+        corner,
+        "bike",
+        [] if corner.get("few") else corner_clues.strongest(shared),
+        lambda key: corner_clues.look(key, control),
+        _violation(city, corner, about.more)[0],
+    )
+    return Words(before, beside, how, points)
 
 
 STRAIGHT_OVER = 1.25
@@ -773,7 +827,14 @@ def walk_words(
             look,
         )
     )
-    return Words(before, beside, how)
+    points = _points(
+        about,
+        corner,
+        "walk",
+        [] if listed.few else [*corner_clues.strongest(listed.shared), *straight],
+        lambda key: corner_clues.walking_look(key, control),
+    )
+    return Words(before, beside, how, points)
 
 
 def _bike_side(
