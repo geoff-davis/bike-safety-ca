@@ -1040,3 +1040,4 @@ figure.diagrams { margin: .5rem 0 1rem; max-width: 460px; }
 figure.diagrams svg { display: block; width: 100%; height: auto; background: #f6f8f7; border: 1px solid var(--line); border-radius: 6px; }
 .cyclist { color: #b52a1f; font-weight: 700; }
 .driver { color: #2563c9; font-weight: 700; }
+.what-helps li .where { display: block; }

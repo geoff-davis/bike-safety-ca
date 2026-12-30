@@ -8,7 +8,7 @@ or where how drivers moved, or the dark, is a large part of the crashes (``COMMO
 answers is not said, and patterns with the same answer make one line.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from html import escape as e
 from typing import Any, NamedTuple
 
@@ -77,6 +77,8 @@ WALKING = (
 )  # fmt: skip
 # Beside right turns, turns either way and improper turns would say much the same again.
 RIGHT, AGAIN = BIKING[0].action, ("turn", _by("08"))
+
+Where = Callable[[Key, bool], str]
 
 
 class Line(NamedTuple):
@@ -291,13 +293,16 @@ def _parts(
     held: Iterable[tuple[bool, list[Line]]],
     corners: Sequence[Corner],
     places: Mapping[Place, str] | None = None,
+    where: Where = lambda key, walking: "",
 ) -> str:
     """The lines for biking and for walking, then the intersections; ``places``: the numbers
-    of those a report lists."""
+    of those a report lists. ``where``: the streets or intersections named under a line, as
+    HTML (``pattern_places``), which only the city's page has."""
     parts = [
         f"<h3>{'Walking' if walking else 'Biking'}</h3><ul>"
         + "".join(
-            f"<li><strong>{e(x.action)}.</strong> {e(x.evidence(walking))}{_source(x.source)}</li>"
+            f"<li><strong>{e(x.action)}.</strong> {e(x.evidence(walking))}{_source(x.source)}"
+            f"{where(x.found.key, walking)}</li>"
             for x in lines
         )
         + "</ul>"
@@ -329,11 +334,12 @@ def section(
     name: str,
     corners: Sequence[Corner] = (),
     walking_first: bool = False,
+    where: Where = lambda key, walking: "",
 ) -> str:
     """The section of the city's page, biking first or, with ``walking_first``, walking; nothing where there is nothing to say. The two
     sections it replaced were linked to, at ``#patterns`` and ``#kinds``."""
     held = _ways(cities, id, walking_first)
-    if not (parts := _parts(held, corners)):
+    if not (parts := _parts(held, corners, where=where)):
         return ""
     return (
         '<section class="what-helps"><span id="patterns"></span><span id="kinds"></span>'
