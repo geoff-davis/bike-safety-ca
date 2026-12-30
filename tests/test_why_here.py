@@ -124,13 +124,20 @@ def test_why_here_says_two_patterns_then_children_and_students() -> None:
         Shared("dark", 4, 8, 8),
         Shared("child", 4, 8, 8),
     ]
-    assert why_here.why(found, 1368) == (
+    assert why_here.why(found) == (
         "The other vehicle was turning left in 6 of the 7 with a movement on record; someone"
         " ran a light or stop sign in 5 of the 8; 4 of the 8 involved someone 18 or under."
-        " An estimated 1,368 students a day bike through."
+    )
+    # Rounded no finer than the model is, and a mode at a time.
+    assert why_here.school(1368, False) == (
+        "An estimated 1,400 students a school day would bike through on the way to school."
+    )
+    assert why_here.school(50, True) == (
+        "An estimated 50 students a school day would walk through on the way to school."
     )
     assert "after dark" not in str(why_here.look(found)) and len(why_here.look(found)) == 2
-    assert why_here.why([], why_here.STUDENTS - 1) == "" and why_here.look([]) == []
+    assert why_here.school(why_here.STUDENTS - 1, False) == ""
+    assert why_here.why([]) == "" and why_here.look([]) == []
     assert why_here.count(9, 2, 1, "about 1.7") == (
         "9 bike crashes, 1 fatal, 1 serious, where similar corners average about 1.7."
     )
@@ -224,11 +231,9 @@ def test_every_listed_corner_says_why_and_every_link_leads_somewhere(
             assert anchor in _Page(to.read_text()).ids, link
 
 
-def test_students_are_those_biking_on_routes_to_school(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_students_are_those_going_to_school_in_one_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     import types
     from typing import cast
-
-    import pandas as pd
 
     from bike_safety_ca.actions import facts
 
@@ -239,11 +244,16 @@ def test_students_are_those_biking_on_routes_to_school(monkeypatch: pytest.Monke
     )
     monkeypatch.setattr(site, "route_studies", lambda city: [])
     monkeypatch.setattr(facts, "route_use", lambda studies, points: [use for _ in points])
-    table = pd.DataFrame({"streets": ["A / B"], "latitude": [37.0], "longitude": [-122.0]})
+    points = [(37.0, -122.0)]
     city = cast(site.City, types.SimpleNamespace(routes=("study",)))
-    assert site._students_biking(city, table) == {"A / B": 61}
+    assert site._schooled(city, points) == {
+        points[0]: {
+            True: "An estimated 300 students a school day would walk through on the way to school.",
+            False: "An estimated 61 students a school day would bike through on the way to school.",
+        }
+    }
     plain = cast(site.City, types.SimpleNamespace(routes=()))
-    assert site._students_biking(plain, table) == {}
+    assert site._schooled(plain, points) == {}
 
 
 def test_a_map_from_another_ranking_gives_a_corner_nothing(

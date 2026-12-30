@@ -983,7 +983,7 @@ def page(
             else ""
         )
         + (
-            f"<p>On routes to schools, an estimated {students:,} students a day bike through.</p>"
+            f"<p>{why_here.school(students, False)}</p>"
             if students >= why_here.STUDENTS and "school" not in corner and not routes
             else ""
         )

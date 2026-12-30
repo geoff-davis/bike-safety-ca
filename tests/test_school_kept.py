@@ -100,10 +100,7 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
         ("Alder", FEW),
     ]
     table = page[page.index('<h2 id="unusual"') :].split("</table>")[0]
-    assert (
-        '<br><span class="sub">On school routes used by about 80 students a day (modeled, not counted)</span>'
-        in table
-    )
+    assert "An estimated 80 students a school day would walk through on the way to school." in table
     assert (
         " Intersections with more than 2 crashes come first. Those with only 2 come after." in page
     )
@@ -143,7 +140,7 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
         page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
     ]
     assert (
-        "On school routes used by about 400 students a day (modeled, not counted)"
+        "An estimated 400 students a school day would walk through on the way to school."
         in fold.split("</details>")[0]
     )
     assert "is not listed here" not in page
@@ -284,7 +281,7 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
         page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
     ]
     fold = fold[: fold.index("</details>")]
-    assert "alder-street-first-street" in fold and school in fold
+    assert "alder-street-first-street" in fold and "An estimated 80 students" in fold
     page, alder = _alder_changed(tmp_path / "watching", "watching")
     assert alder and school in alder and f"{FEW_SAID}." in alder
     assert "Changed, still watching" in alder

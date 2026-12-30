@@ -283,9 +283,9 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         streets=streets,
     )
     assert (
-        '<h2 id="streets">Streets to study</h2><p>The 3 streets to look at'
-        " first for bike crashes, by how many the crash model expects. The counts are the"
-        ' crashes police recorded from 2019 to 2020.</p><ol class="streets">'
+        '<h2 id="streets">Streets to study</h2><p>The 3 streets where we'
+        " expect the most bike crashes. The number beside each is the"
+        ' crashes police recorded there from 2019 to 2020.</p><ol class="streets">'
         "<li>Alder Street: 3 bike crashes</li><li>Birch Street: 3 bike crashes</li>"
         "<li>Cedar Street: 3 bike crashes</li></ol>"
         '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
@@ -319,14 +319,14 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
     # One part fell back on recorded crashes: ranked, with no model credited and no reason.
     page, _ = _town(tmp_path, CORNERS, streets=streets, methods=("past crashes", "model"))
-    assert "The 3 streets to look at first for bike crashes. The counts are" in page
+    assert "The 3 streets to look at first for bike crashes. The number beside each is" in page
     assert "street model" not in page and "too few" not in page.split("Streets to study</h2>")[1]
     # Both parts did: the streets with the most recorded crashes.
     page, _ = _town(tmp_path / "past", CORNERS, streets=streets, methods=("past crashes",) * 2)
-    assert "The 3 streets with the most recorded bike crashes. The counts are" in page
+    assert "The 3 streets with the most recorded bike crashes from 2019 to 2020.</p>" in page
     # No record of how they were made: said neutrally.
     page, _ = _town(tmp_path / "old", CORNERS, streets=streets, methods=None)
-    assert "The 3 streets to look at first for bike crashes. The counts are" in page
+    assert "The 3 streets to look at first for bike crashes. The number beside each is" in page
     assert "street model" not in page
 
 
@@ -385,8 +385,9 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
     assert 'id="model"' not in page
     assert (
         '<h2 id="streets">Streets to study</h2>'
-        "<p>The street to look at first for bike crashes. The counts are the crashes police"
-        ' recorded.</p><ol class="streets"><li>Elm Street: 3 bike crashes</li></ol>' in page
+        "<p>The street to look at first for bike crashes. The number beside it is the"
+        ' crashes police recorded there.</p><ol class="streets"><li>Elm Street: 3 bike crashes</li></ol>'
+        in page
     )
     assert 'href="crash-map.html?view=streets">See the streets to study' in page
 
