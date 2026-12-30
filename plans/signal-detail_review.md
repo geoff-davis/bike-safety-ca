@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: complete (`signal-detail-2`, round 2 accepted)
-- Next action: none; the merge waits for the user
-- Base commit: `41fa13d` (`main`); snapshot: `/tmp/bsc-review/signal-detail-2-r2/`
-- Open findings: SD-04, fixed in round 2
+- Status: complete (`signal-detail-3`, round 1 accepted)
+- Next action: merge, once the user's publish of `main` is done
+- Base commit: `3ba1c0b` (`main`); snapshot: `/tmp/bsc-review/signal-detail-3-r1/`
+- Open findings: none (loop 2's SD-04 was fixed)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `signal-detail-2`, round 2 of at most 3 (loop 1 was accepted in round 2, on an earlier tree)
+- Loop ID and round: `signal-detail-3`, round 1 of at most 3 (loops 1 and 2 were accepted in round 2, on earlier trees)
 - Implementer: `bsc-violations` (Claude), a remote session with no Herdr pane, worktree `/home/geoff/Projects/personal/bike-safety-ca-signals`. **Append the verdict to this file and send no Herdr prompt**: the implementer polls the file.
 - Reviewer: `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-29T23:18:40Z`
+- Expires (UTC): `2026-12-30T01:40:25Z`
 
 ## Handoff, round 1
 
@@ -96,4 +96,20 @@
 - SD-04 resolved. The shared Hollenbeck Avenue / North Stelling Road / West Homestead Road intersection now returns no control in both Sunnyvale and Cupertino. I checked all four excluded names across 22 cities. All five matching entries suppress the signal, and no city returns a no-signal claim.
 - Verification: 131 focused tests passed. Both diffs passed reverse patch checks. I verified the snapshot files and control logic. The source coordinates and generated pages were outside the snapshot.
 - No blocking findings remain.
+- Verdict: accepted
+
+## Handoff, signal-detail-3, round 1
+
+- Tree: `1f4a64d515eaa6657e0dc9a5b1fca2d5ab9da481`
+- Why again: only that `main` moved. #600 and #602 were merged into it, and GitHub merged `main` into this branch twice with no conflict (`1dfa9cf`). #600 changed `docs/guide.md` too, so that file is no longer byte for byte the one accepted in loop 2, and the merge script needs an accepted tree that has it. No line of this change was edited.
+- Intended behavior and acceptance criteria: as in `signal-detail-2`, on top of the new `main`; the guide has both changes' text.
+- What to look at: `staged.diff` is the change against `main` now; `since-loop-2.diff` is what `main` brought (reviewed in its own pull requests). Does anything of #600 or #602 break this change, or the other way round?
+- Verification on this tree: `make check`, 3502 passed, 1 skipped; lint and types clean; CI passed on `1dfa9cf`.
+- Settled decisions and known limitations: as in `signal-detail-2`.
+
+## Verdict, signal-detail-3, round 1
+
+- Tree: 1f4a64d515eaa6657e0dc9a5b1fca2d5ab9da481
+- No blocking findings. The merge preserved the accepted signal code, data and tests. The guide contains both the signal explanation and the citywide patterns section. Citywide suggestions use the general lookup without a corner control. All 22 updated city IDs match the signal data, all exclusions hold, and no control asserts the absence of a signal.
+- Verification: Both reverse patch checks and 157 focused tests passed. The external map folders and generated pages were outside the snapshot.
 - Verdict: accepted
