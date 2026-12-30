@@ -109,7 +109,7 @@ cities:
   - id: los-altos
     name: Los Altos
     county: santa-clara
-    folder: output/los_altos_share_watch_2026-12-29c
+    folder: output/los_altos_share_watch_2026-12-30
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
