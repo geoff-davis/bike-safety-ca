@@ -1066,7 +1066,7 @@ def test_no_report_points_to_places_to_watch(tmp_path: Path) -> None:
     brief, full = city_report.briefing(held, "December 2026"), city_report.body(held, "x")
     for page in (brief, full):
         assert "to watch" not in page.lower()
-    assert "estimated routes and plans:" in brief
+    assert "estimated routes and plans are in the full report." in brief
     # Geoff, 2026-12-15: the limits say plainly what the next steps are, in both pages.
     plain = "The suggested next steps are questions to ask, not designs. What each place needs"
     assert plain in brief and plain in full
@@ -1164,7 +1164,9 @@ def test_the_briefing_keeps_the_reports_essentials(
     assert "<h2>Suggested next steps</h2>" in page and "<h2>Limits</h2>" in page
     assert "never reported to police" in page and note in page
     assert "<h2>Sources</h2><p>Crash records: TIMS</p>" in page
-    assert 'href="https://bikesafetyca.org/town/report/"' in page
+    # The full report is private: named, with no public address that would open nothing.
+    assert "plans are in the full report.<br>" in page
+    assert "bikesafetyca.org/town/report" not in page
     assert 'href="https://bikesafetyca.org/town/crash-map.html?view=unusual"' in page
     # A city whose route studies are of stations, not schools (San Francisco), is not
     # promised routes to school: both pointers to the full report say "estimated routes"
@@ -1397,11 +1399,15 @@ def test_each_printed_report_has_a_qr_code_to_its_web_page(tmp_path: Path) -> No
     from bike_safety_ca.site import city_report
 
     held = F.facts(_city(tmp_path))
-    site = f"{city_report.SITE}/{held['city']['id']}/report/"
+    # Reports are private, so each code opens the city's page, which is on the site.
+    city_page = f"{city_report.SITE}/{held['city']['id']}/"
     pages = [
-        (city_report.briefing(held, "December 2026", []), site, "Full report, with the crash map"),
-        (city_report.body(held, "December 2026"), site, city_report.WEB_VERSION),
-        (A.body(held, "December 2026", WHO), site + A.PAGE, city_report.WEB_VERSION),
+        (page, city_page, city_report.CITY_CODE)
+        for page in (
+            city_report.briefing(held, "December 2026", []),
+            city_report.body(held, "December 2026"),
+            A.body(held, "December 2026", WHO),
+        )
     ]
     for page, url, caption in pages:
         assert page.count('<figure class="qr"') == 1
@@ -1417,7 +1423,7 @@ def test_each_printed_report_has_a_qr_code_to_its_web_page(tmp_path: Path) -> No
         assert said.startswith(f"<figcaption>{html.escape(caption)}<br>")
         assert re.sub(r"<[^>]+>", "", said.split("<br>")[1]) == bare
         # The address breaks only after a slash.
-        assert '<span class="nowrap">town</span>/<wbr>' in said
+        assert '<span class="nowrap">bikesafetyca.org</span>/<wbr>' in said
     # On paper only: hidden at the top level, shown inside the print rules (indented).
     style = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))).read_text()
     assert "\n.report .band figure.qr { display: none; }" in style
@@ -2650,11 +2656,11 @@ def test_residents_report_names_safe_routes_only_for_corners_children_use(
     # The counts are said at each place; the table is gone, its file a download in Sources.
     assert "<h2>The counts</h2>" not in page
     assert page.rindex('href="corner-counts.csv"') > page.index("<h2>Sources</h2>")
-    # CR-09: "What to bring" links the file too, with its full address for a printed copy.
+    # CR-09: "What to bring" names the file too, with no public address: the report is private.
     bring = page[page.index("What to bring") :]
     bring = bring[: bring.index("</li>")]
-    assert 'href="corner-counts.csv">bikesafetyca.org/' in bring
-    assert "/report/corner-counts.csv</a>" in bring and "counts below" not in page
+    assert 'href="corner-counts.csv">corner-counts.csv</a>' in bring
+    assert "/report/" not in page and "counts below" not in page
     assert "Town Safe Routes to School" in page
     # A city with no program listed gets no such step.
     assert "Safe Routes" not in A.body(found, "December 2026", {**WHO, "safe_routes": None})

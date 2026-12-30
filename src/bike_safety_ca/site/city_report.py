@@ -2100,6 +2100,30 @@ def _plan_para(facts: Facts) -> str:
     return f'<p class="plan">{named}</p>' if named else ""
 
 
+# The changes on one street shown before a fold, newest first.
+CHANGES_SHOWN = 3
+
+
+def _street_changes(item: Mapping[str, Any]) -> str:
+    """The dated changes on record on a listed street, or at a place on one
+    (``actions.changes_on``), newest first, each with its source; "" with none."""
+    changes = item.get("changes") or []
+    if not changes:
+        return ""
+    first, rest = changes[:CHANGES_SHOWN], changes[CHANGES_SHOWN:]
+    more = (
+        f'<details class="how more"><summary>{len(rest)} earlier'
+        f" change{'' if len(rest) == 1 else 's'} on record</summary>"
+        f'<p class="change-note">{_changed_what({"changes": rest})}.</p></details>'
+        if rest
+        else ""
+    )
+    return (
+        f'<p class="change-note"><strong>Street change{"" if len(changes) == 1 else "s"} on'
+        f" record.</strong> {_changed_what({'changes': first})}.</p>{more}"
+    )
+
+
 def _street_list(facts: Facts) -> str:
     """The streets the corridor model expects the most bike crashes on, intersections and
     the stretches between them together. Where the model fell back on either part (too
@@ -2117,7 +2141,7 @@ def _street_list(facts: Facts) -> str:
         f"<li><strong>{e(s['name'])}</strong> ({facts.text(s.get('miles') or s['km'])} in the"
         f" city): police recorded {_crashes(facts, s['past'])} on it. The street model"
         f"{chr(39) + 's estimate is' if fitted else ' gives'} {facts.text(s['expected'])}, with"
-        f" {facts.text(s['between'])} of them between intersections.</li>"
+        f" {facts.text(s['between'])} of them between intersections.{_street_changes(s)}</li>"
         for s in found
     ]
     # What the section is first, then why, then how the figures are made (Geoff,
@@ -2156,13 +2180,20 @@ def _street_list(facts: Facts) -> str:
             if method
             else " Whether its figures are estimates or recorded counts was not given."
         )
+    # The counts are of all the years, so a street's change is not read as already in them.
+    since = (
+        " Where a street has a change on record, it is given with its date. The crash counts"
+        " cover the years before it as well as any since."
+        if any(s.get("changes") for s in found)
+        else ""
+    )
     return (
         '<section class="streets"><h2>Streets to study</h2>'
         f"<p>{what} Each may suit a safety study of the whole street rather than a change at"
         " one intersection. The intersection lists above leave out crashes between"
         f" intersections, such as at driveways or from opening car doors.{how} A street's"
         " length is its length in the city, with the two sides of a divided street counted"
-        f" once. {_covers(facts)}</p>"
+        f" once. {_covers(facts)}{since}</p>"
         f'<ol class="streets">{"".join(rows)}</ol></section>'
     )
 
@@ -2200,6 +2231,11 @@ def _merged(places: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             continue
         walk, bike = (twin, p) if twin.get("mode") == "walk" else (p, twin)
         why = [str(walk.get("why") or ""), str(bike.get("why") or "")]
+        # The two can lie a little apart, so each can be beside a change the other is not.
+        changes = [*twin.get("changes", [])]
+        changes += [c for c in p.get("changes", []) if c not in changes]
+        if changes:
+            twin["changes"] = sorted(changes, key=lambda c: c["month"], reverse=True)
         prefix = re.match(r"crossing [^:;]*:\s*", why[0])
         reasons: list[str] = []
         for w in why:
@@ -2316,6 +2352,8 @@ def _finding_lists(facts: Facts, names: Mapping[str, str], plans: bool = True) -
             f"<li>{text}"
             + (f' <span class="at">At {_and(near)}.</span>' if near else "")
             + (_plan_note(facts, item["plan_ids"], item.get("mode")) if plans else "")
+            # The briefing, which gives no plans here either, leaves these to the full report.
+            + (_street_changes(item) if plans else "")
             + "</li>"
         )
 
@@ -3412,7 +3450,9 @@ def _bare(url: str) -> str:
     return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
 
 
-WEB_VERSION = "Web version, with links to the crash map"
+# A report's code opens the city's page on the site: the report itself is private, with no
+# public address.
+CITY_CODE = "City page, with the crash map"
 
 
 def qr(url: str, caption: str) -> str:
@@ -3514,7 +3554,7 @@ def body(
             f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
             f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
             f"{_headline(facts)}",
-            qr(_site(facts, "report/"), WEB_VERSION),
+            qr(_site(facts, ""), CITY_CODE),
             pictures,
         )
         + f"{draft_note(draft)}{short}"
@@ -3854,7 +3894,9 @@ def _briefing(
     cut += fill("risk", instead("changes", f" {CHANGES_CUT},")) if noted else ""
     lead = _lead_paragraph(facts, told, rest > 0)
     reporting = "".join(f'<p class="reporting">{e(note)}</p>' for note in notes)
-    full, printed = _site(facts, "report/"), _site(facts, CRASH_MAP)
+    # The full report is private, so its name is given and no address (a public one would
+    # open nothing); the crash map is on the site.
+    printed = _site(facts, CRASH_MAP)
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
     # The map numbers may be cut to fit (``placenotes``): then the full report has them.
     rule = _listed_rule(facts, _defined(told, lead)).replace(
@@ -3870,7 +3912,7 @@ def _briefing(
             f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
             f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
             f"{_headline(facts, rest > 0)}",
-            qr(full, "Full report, with the crash map"),
+            qr(_site(facts, ""), CITY_CODE),
             pictures,
             cut=True,
         )
@@ -3894,7 +3936,7 @@ def _briefing(
         f"{fill('risk', _brief_risk(facts, names))}"
         f"{_steps(facts, names, brief=True)}{_brief_limits(facts)}"
         f'<p class="map-address">Each place\'s details,{cut} estimated routes and plans'
-        f': <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
+        " are in the full report.<br>"
         f'The crash map: <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
     )

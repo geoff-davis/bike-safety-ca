@@ -91,12 +91,10 @@ def plan_refs(held: Mapping[str, Any], folder: Path, root: Path) -> dict[str, di
     }
 
 
-def _counts_link(facts: cr.Facts) -> str:
-    """The counts file, linked beside the page and given by its full address, so a
-    printed copy says where to find it (CR-09)."""
-    city = str((facts.held.get("city") or {}).get("id") or "")
-    shown = f"{cr.SITE}/{city}/report/{COUNTS}" if city else COUNTS
-    return f'<a href="{COUNTS}">{e(shown.removeprefix("https://"))}</a>'
+def _counts_link() -> str:
+    """The counts file, linked beside the page. The report is private, so no public
+    address is given for the file: it would open nothing."""
+    return f'<a href="{COUNTS}">{COUNTS}</a>'
 
 
 def _without(value: Any, key: str) -> Any:
@@ -336,7 +334,7 @@ def _raise(
             )
     steps.append(
         "<li><strong>What to bring.</strong> The place's name and number in this report, and"
-        f" its link to the crash map; its row in the counts file ({_counts_link(facts)});"
+        f" its link to the crash map; its row in the counts file ({_counts_link()});"
         " what you see there"
         " yourself (when it is busy, where people wait to cross); and this report's sources."
         " Ask what the city already knows or plans there, rather than proposing a design.</li>"
@@ -379,7 +377,7 @@ def body(
     listed = cr.with_lead(facts, entries, [cr._entry(facts, x, pictures or {}) for x in entries])
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        f'<div class="report"><div class="band">{cr.qr(cr._site(facts, "report/" + PAGE), cr.WEB_VERSION)}'
+        f'<div class="report"><div class="band">{cr.qr(cr._site(facts, ""), cr.CITY_CODE)}'
         '<p class="kicker">For residents</p>'
         f"<h1>Bike safety in {city}: places to raise</h1>"
         f'<p class="sub">Records {cr._through(held)} {e(held["records_through"])} · made {e(built)}'
@@ -409,6 +407,6 @@ def body(
         " estimate from the crash model), the serious or fatal crashes, whether the place is"
         " on an estimated busy school route, and whether it rests on too few crashes to be"
         " sure."
-        f" Download them (CSV): {_counts_link(facts)}. The file holds counts only. It lists"
+        f" Download them (CSV): {_counts_link()}. The file holds counts only. It lists"
         f" no crash on its own.{cr._rounded_note()}</p></section></div>"
     )
