@@ -605,7 +605,9 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report .routes { color: var(--muted); }
 .report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
 .report :is(ul.patterns, ul.findings, ol.risk) { padding-left: 20px; }
-/* The city beside a typical one: words in the first column, so it fits a phone. */
+/* The city beside a typical one. Its five columns are wider than a phone, so it scrolls in
+   its own box (.wide) there, and prints whole. */
+@media print { .report .city-compared .wide { overflow: visible; } }
 .report table.compared { margin: 4px 0 14px; }
 .report table.compared th, .report table.compared td { padding: 4px 6px; vertical-align: top; }
 .report table.compared tbody th { font-weight: 400; text-transform: none; letter-spacing: normal;
