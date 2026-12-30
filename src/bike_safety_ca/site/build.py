@@ -3617,7 +3617,7 @@ def _study(
         else ""
     )
     lists = "".join(
-        f"<details open><summary>{e(name)} priorities ({n})</summary>{items}</details>"
+        f"<details open><summary>Priority places for {e(name.lower())} ({n})</summary>{items}</details>"
         for name, items, n in _priorities(list(study.get("priority", [])), study, crashes)
     )
     return (
