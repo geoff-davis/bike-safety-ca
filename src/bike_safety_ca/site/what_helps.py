@@ -8,7 +8,7 @@ or where how drivers moved, or the dark, is a large part of the crashes (``COMMO
 answers is not said, and patterns with the same answer make one line.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from html import escape as e
 from typing import Any, NamedTuple
 
@@ -77,6 +77,8 @@ WALKING = (
 )  # fmt: skip
 # Beside right turns, turns either way and improper turns would say much the same again.
 RIGHT, AGAIN = BIKING[0].action, ("turn", _by("08"))
+
+Where = Callable[[Key, bool], str]
 
 
 class Line(NamedTuple):
@@ -280,6 +282,40 @@ def _fold(typical: str, said: Iterable[tuple[bool, Line]], kind: str = "how-comp
     )
 
 
+def _short_fold(typical: str, said: Iterable[tuple[bool, Line]]) -> str:
+    """``_fold`` for the city's page, as short bullets."""
+    lines = list(said)
+    if not lines:
+        return ""
+    keys = {line.found.key for _, line in lines}
+    notes = [
+        typical,
+        "We list a pattern that is clearly more common here than in a typical city. We also list"
+        f" darkness, or a driver’s movement, in {percent(COMMON)} or more of the crashes.",
+        "Patterns more common here come first, then those in the most serious and fatal crashes.",
+        "No figure for a typical city means the pattern is common here, but not clearly more"
+        " common than elsewhere."
+        if any(not line.stands_out for _, line in lines)
+        else "",
+        "A driver’s movement: of crashes with one driver and one other person, where the report"
+        " says how the driver was moving."
+        if keys & {*patterns.MOVES}
+        else "",
+        "Darkness: of crashes where the report says how light it was." if "dark" in keys else "",
+        "Violations: of crashes with a driver. A violation is the police officer’s judgment."
+        if any(isinstance(k, tuple) for k in keys)
+        else "",
+        "Some signals may already give people walking a head start. We do not know how each is"
+        " timed now."
+        if any("head start" in line.action for _, line in lines)
+        else "",
+    ]  # fmt: skip
+    return (
+        f'<details class="how-compared"><summary>{FOLD}</summary><ul>'
+        f"{''.join(f'<li>{n}</li>' for n in notes if n)}</ul></details>"
+    )
+
+
 def _ways(cities: Cities, id: str, walking_first: bool = False) -> list[tuple[bool, list[Line]]]:
     """The lines for biking and then walking, or the other way with ``walking_first``."""
     return [
@@ -291,13 +327,16 @@ def _parts(
     held: Iterable[tuple[bool, list[Line]]],
     corners: Sequence[Corner],
     places: Mapping[Place, str] | None = None,
+    where: Where = lambda key, walking: "",
 ) -> str:
     """The lines for biking and for walking, then the intersections; ``places``: the numbers
-    of those a report lists."""
+    of those a report lists. ``where``: the streets or intersections named under a line, as
+    HTML (``pattern_places``), which only the city's page has."""
     parts = [
         f"<h3>{'Walking' if walking else 'Biking'}</h3><ul>"
         + "".join(
-            f"<li><strong>{e(x.action)}.</strong> {e(x.evidence(walking))}{_source(x.source)}</li>"
+            f"<li><strong>{e(x.action)}.</strong> {e(x.evidence(walking))}{_source(x.source)}"
+            f"{where(x.found.key, walking)}</li>"
             for x in lines
         )
         + "</ul>"
@@ -329,16 +368,17 @@ def section(
     name: str,
     corners: Sequence[Corner] = (),
     walking_first: bool = False,
+    where: Where = lambda key, walking: "",
 ) -> str:
     """The section of the city's page, biking first or, with ``walking_first``, walking; nothing where there is nothing to say. The two
     sections it replaced were linked to, at ``#patterns`` and ``#kinds``."""
     held = _ways(cities, id, walking_first)
-    if not (parts := _parts(held, corners)):
+    if not (parts := _parts(held, corners, where=where)):
         return ""
     return (
         '<section class="what-helps"><span id="patterns"></span><span id="kinds"></span>'
         f'<h2 id="what-could-help">{e(HEADING.format(name))}</h2><p>{LEAD}</p>{parts}'
-        + _fold(_typical(len(cities) - 1), [(w, line) for w, lines in held for line in lines])
+        + _short_fold(_typical(len(cities) - 1), [(w, line) for w, lines in held for line in lines])
         + "</section>"
     )
 

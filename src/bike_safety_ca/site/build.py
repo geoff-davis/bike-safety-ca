@@ -33,6 +33,7 @@ import shutil
 import statistics
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -41,7 +42,7 @@ from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
-from typing import Any, TypeGuard
+from typing import Any, NamedTuple, TypeGuard
 from urllib.parse import quote, unquote
 
 import markdown as md
@@ -59,7 +60,10 @@ from bike_safety_ca.report.movement import SCRIPT_SAFE
 from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import (
     change_tips,
+    city_streets,
     corner_links,
+    list_notes,
+    pattern_places,
     patterns,
     route_links,
     route_popups,
@@ -581,7 +585,9 @@ SHOWN = 3
 
 
 def _priorities(
-    entries: list[dict], study: dict[str, Any] | None = None
+    entries: list[dict],
+    study: dict[str, Any] | None = None,
+    crashes: Callable[[dict[str, Any]], str] = lambda place: "",
 ) -> list[tuple[str, str, int]]:
     """Each mode's first ``TOP`` priority places as (mode name, list items, how many).
 
@@ -589,7 +595,8 @@ def _priorities(
     cycling are scored on different factors, so each mode is listed apart and
     never ranked against the other.  The first ``SHOWN`` show and the rest are folded, so
     a study does not fill a phone's screens (Geoff, 2026-12-28).  A school study's place says how many students the
-    model sends through it (``_students``), under its reason or the reason they all share.
+    model sends through it (``_students``), under its reason or the reason they all share,
+    then the change the study found would help there and the ``crashes`` on record.
     """
     modes = sorted(
         {str(p.get("mode", "")) for p in entries},
@@ -609,6 +616,8 @@ def _priorities(
                 else f'<span class="sub">{e(why[:1].upper() + why[1:])}</span>'
             )
             + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
+            + _under(_found_to_help(p, study or {}))
+            + _under(crashes(p))
             + "</li>"
             for p, why, n in zip(chosen, reasons, counts, strict=True)
         ]
@@ -620,6 +629,36 @@ def _priorities(
         said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
         found.append((MODES.get(mode, mode.capitalize() or "Other"), said + listed, len(chosen)))
     return found
+
+
+def _found_to_help(place: dict[str, Any], study: dict[str, Any]) -> str:
+    return list_notes.found_to_help(place, study, _noun(study) == "schools")
+
+
+def _priority_crashes(city: City) -> Callable[[dict[str, Any]], str]:
+    """For a study's priority crossing, the line on its crashes on record in its own way of
+    getting about, by the city's maps, in the years its intersections are ranked on."""
+    sites, years = _sites(city), ranked_years(city)
+    counted: dict[bool, Counter[int]] = {}
+    for walking, name in ((False, "crash-map.html"), (True, WALKING_MAP)):
+        page = found(city, name)
+        rows = walking_corners.held(page.read_text(), "DATA") if page is not None else None
+        counted[walking] = Counter(
+            c["si"]
+            for c in rows or []
+            if c.get("si") is not None
+            and years is not None
+            and years[0] <= int(c.get("y") or 0) <= years[1]
+        )
+
+    def said(place: dict[str, Any]) -> str:
+        walking = place.get("mode") == "walk"
+        site = list_notes.site_of(place, sites)
+        if site is None:  # 0 is an intersection's number too
+            return ""
+        return list_notes.crashes_here(counted[walking][site], years, walking)
+
+    return said
 
 
 def _on_the_route_map(place: dict[str, Any], study: dict[str, Any]) -> str:
@@ -1201,19 +1240,44 @@ def states(city: City) -> corner_states.States | None:
     return _STATES[key]
 
 
-def _students_biking(city: City, table: pd.DataFrame) -> dict[str, int]:
-    """The students a school day on modeled biking routes to school through each corner of
-    ``table``, by its name, for a city with a route study of schools."""
+# By place (latitude, longitude): ``why_here.school``'s line for walking (True) and biking.
+Schooled = Mapping[tuple[float, float], Mapping[bool, str]]
+NO_SCHOOLS: Schooled = MappingProxyType({})
+
+
+def _schooled(city: City, points: Iterable[tuple[float, float]]) -> Schooled:
+    """The lines on the students a school day on modeled routes to school through each of
+    ``points``: those on foot and those by bike apart, never added up, since a study sends
+    the same students once each way. Nothing in a city without a route study."""
     from bike_safety_ca.actions import facts  # it imports this module
 
-    if table.empty or not tuple(getattr(city, "routes", None) or ()):
+    spots = list(dict.fromkeys(points))
+    if not spots or not tuple(getattr(city, "routes", None) or ()):
         return {}
-    points = [(float(r.latitude), float(r.longitude)) for _, r in table.iterrows()]
-    uses = facts.route_use(route_studies(city), points)
+    uses = facts.route_use(route_studies(city), spots)
     return {
-        ranking.label(row): round(use.people("bike", schools_only=True))
-        for (_, row), use in zip(table.iterrows(), uses, strict=True)
+        spot: {
+            walking: why_here.school(use.people(mode, schools_only=True), walking)
+            for walking, mode in ((True, "walk"), (False, "bike"))
+        }
+        for spot, use in zip(spots, uses, strict=True)
     }
+
+
+def _school_note(held: Schooled, lat: Any, lon: Any, walking: bool) -> str:
+    """One place's line from ``_schooled``; "" without one."""
+    return held.get((float(lat), float(lon)), {}).get(walking, "")
+
+
+def _listed_points(city: City) -> list[tuple[float, float]]:
+    """Where every intersection in the city page's lists is."""
+    odd, foot = unusual(city), on_foot(city)
+    points = [(r.latitude, r.longitude) for _, r in odd.iterrows()] if odd is not None else []
+    points += [(c.get("lat"), c.get("lon")) for c in corners(city, risky_reach(city))]
+    if foot:
+        points += [(c.lat, c.lon) for c in foot.corners[:STANDOUT_FOLD]]
+        points += [(c.lat, c.lon) for c in foot.risky]
+    return [(float(la), float(lo)) for la, lo in points if on_earth(la) and on_earth(lo)]
 
 
 def _school_students(city: City, points: list[tuple[int, float, float]]) -> dict[int, int]:
@@ -1609,11 +1673,12 @@ def street_line(row: Any) -> str:
     return f'<span class="sub street-line">{e(corner_states.street_line(note))}</span>'
 
 
-def school_line(row: Any) -> str:
-    """The second line of a corner resting on too few crashes kept on a page for its use
-    on routes to school (``school_kept``); nothing for any other corner."""
+def school_line(row: Any, biking: str) -> str:
+    """The line of a corner resting on too few crashes kept on a page for its use
+    on routes to school (``school_kept``): ``biking``, its line on students biking through,
+    or where it was kept for those walking, that; nothing for any other corner."""
     students = ranking.school_trips(row)
-    return f'<br><span class="sub">{e(ranking.school_words(students))}</span>' if students else ""
+    return biking or why_here.school(students, True) if students else ""
 
 
 def _biking(heading: str, walking: bool) -> str:
@@ -1627,6 +1692,7 @@ def _unusual(
     pictured: bool = False,
     walking: bool = False,
     others: Mapping[tuple[str, int], str] = MappingProxyType({}),
+    schooled: Schooled = NO_SCHOOLS,
 ) -> str:
     """The city page's section of corners with unusually many crashes, a section of its
     own (``id="unusual"``) listed among the page's sections, if the ranking has a stand-out
@@ -1667,11 +1733,10 @@ def _unusual(
     shared = why_here.patterns(page.read_text(), years) if page is not None else {}
     spots = map_spots(city)
     controls = why_here.controls(getattr(city, "id", ""))
-    biking = _students_biking(city, corners)
 
-    unsuggested = []  # the corners with nothing to say under "Worth looking at"
+    changed = _map_changes(city)
 
-    def because(key: tuple[int, str], row: pd.Series) -> str:
+    def because(key: tuple[int, str], row: pd.Series, tags: str) -> str:
         """ "Why here": the count against similar corners, then what its crashes share and
         the students biking through; and "Worth looking at", only where there is a clue,
         and never from too few crashes."""
@@ -1686,15 +1751,11 @@ def _unusual(
         # The section's opening says it once for the corners with too few crashes.
         if not weak and ranking.chance(row) == ranking.MAYBE_CHANCE:
             why += f" {ranking.MAYBE_CHANCE}."
-        # A corner listed for its school routes says that in its own words instead.
-        kept = school_line(row)
-        why = f"{why} {why_here.why(at, 0 if kept else biking.get(key[1], 0))}".strip()
+        school = _school_note(schooled, row.latitude, row.longitude, False)
+        school = school_line(row, school) or school
+        why = " ".join(x for x in (why, why_here.why(at), school) if x)
         look = [] if weak else why_here.look(at, controls.get(key[1], ""))
-        out = f'<td class="why"><b>Why here:</b> {e(why)}{kept}'
-        out += _look_html(look)
-        if not look:
-            unsuggested.append(key)
-        return out + "</td>"
+        return f'<td class="why">{WHY}{e(why)}{_look_html(look)}{tags}</td>'
 
     def row_html(number: int, row: pd.Series, folded: bool) -> str:
         streets = ranking.label(row)
@@ -1702,6 +1763,7 @@ def _unusual(
         also = others.get(("unusual", number), "")
         also += line_note(site, city, "unusual", number, streets)
         also += road_note(city, "unusual", number, streets)
+        also += _changed_html(changed.get(_spot(row.latitude, row.longitude), ""))
         # A folded row has a page only where it has one already (Geoff, 2026-12-19).
         also += (
             corner_pages.link_at(pages(), streets, row.get("latitude"), row.get("longitude"))
@@ -1710,8 +1772,8 @@ def _unusual(
         )
         return (
             f'<tr><td class="n">{number}</td>'
-            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}{street_line(row)}</td>"
-            + because(key, row)
+            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}</td>"
+            + because(key, row, _tags(also, street_line(row)))
             + "</tr>"
         )
 
@@ -1722,9 +1784,9 @@ def _unusual(
     # Resting on too few crashes and on neither the table nor the fold: not kept for
     # school routes, or kept but with no row left for it (``first_listed``), and past the
     # crash map's first ``STANDOUT_FOLD``.
-    schooled = sum(1 for _, row in shown.iterrows() if ranking.school_trips(row))
+    for_school = sum(1 for _, row in shown.iterrows() if ranking.school_trips(row))
     weak_folded = sum(1 for _, row in folded.iterrows() if ranking._weak(row))
-    few = sum(1 for _, row in corners.iterrows() if ranking._weak(row)) - schooled - weak_folded
+    few = sum(1 for _, row in corners.iterrows() if ranking._weak(row)) - for_school - weak_folded
     on_page = len(rows) + len(fold_rows)
     # The shared list's numbers (``listed``): the table holds its first ones and the fold
     # the next, with no gap, so a corner has one number on the page, the map, its printed
@@ -1816,13 +1878,15 @@ def _unusual(
         "unusual",
         f'<h2 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">'
         f"{_icon('unusual', 22)}{e(_biking(ranking.UNUSUAL, walking))}</h2>"
-        + (
-            '<p class="what">Places to look first, not a finding that an intersection is unsafe.'
-            f" {e(standing(corners))}"
-            + (f" {why_here.UNSUGGESTED}" if unsuggested else "")
-            + "</p>"
-            if finding
-            else ""
+        + (f'<p class="what">{e(standing(corners))}</p>' if finding else "")
+        + _next_steps(
+            city,
+            [
+                (number, ranking.label(row), row.latitude, row.longitude, "")
+                for table in (shown, folded)
+                for number, row in numbered(table)
+            ],
+            changed,
         ),
         top_maps.html(
             pinned if pictured else [],
@@ -1832,30 +1896,15 @@ def _unusual(
         listed,
         fold,
         f'<p class="sub">{see}{more.strip()}</p>' if see or more else "",
-        # The finding, then what the list is and the rule that makes it.
-        (f"<p>{e(ranking.UNUSUAL_RESULT)}.</p>" if finding else "")
-        + _definition(ranking.STANDOUT_DEF)
-        + f"<p>We compare each intersection's bike crashes {period} with what a similar"
-        " intersection would usually have over the same years. “Similar” is judged by car"
-        " crashes, the size of the roads and the bike crashes along its streets.</p>"
-        "<p>An intersection is listed when it has"
-        f" {crash_history.UNUSUAL_CRASHES} or more bike crashes on record and at least a"
-        f" {crash_history.UNUSUAL_CHANCE:.0%} chance of being above what a similar"
-        " intersection would usually have.</p>"
-        '<p class="caveat">'
-        + (
-            f"The test's figure is {ranking.UNUSUAL_RANGE}."
-            if finding  # which gives the figure itself
-            else ranking.UNUSUAL_TESTED
-        )
-        + (
-            " An intersection can be here because"
-            " something about it leads to crashes, or because more people ride through it than"
-            " its streets suggest."
-            if rows or fold_rows
-            else ""
-        )
-        + "</p>",
+        _how_listed(
+            site,
+            f"{ranking.STANDOUT_DEF} It takes {crash_history.UNUSUAL_CRASHES} or more bike"
+            f" crashes {period}, and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of being"
+            " above what is usual. More people riding there than its streets suggest can also"
+            " put an intersection here.",
+            ranking.UNUSUAL_TESTED,
+            "risky-intersections",
+        ),
     )
 
 
@@ -1864,6 +1913,7 @@ TOP_PICTURES = {
     "unusual": "top-stand-out.webp",
     "model": "top-risky.webp",
     "walking": "top-walking.webp",
+    "model-walking": "top-walking-risky.webp",
 }
 
 
@@ -1887,6 +1937,20 @@ def _top_list(
         f'<div class="beside{"" if pinned else " alone"}">{pinned}<div class="rows">{listed}</div></div>'
         f'{fold}{notes}<details class="fold how"><summary>How this is worked out</summary>'
         f"{how}</details></section>"
+    )
+
+
+ENGINEER = "What to change at an intersection is for an engineer who has looked at it."
+
+
+def _how_listed(site: Site, definition: str, tested: str, method: str, words: str = "") -> str:
+    """How a list is worked out, for its fold: what it is, how it did in a test, and the
+    method page with the rest. ``words``: what the terms in its rows mean."""
+    link = _how_link(site, method, "The full method", "../")
+    return (
+        f"{_definition(definition)}<p>{e(tested, quote=False)}</p>"
+        + (f'<p class="caveat">{e(words, quote=False)}</p>' if words else "")
+        + (f'<p class="how">{link}</p>' if link else "")
     )
 
 
@@ -1921,11 +1985,11 @@ def walking_places(city: City) -> list[top_maps.Place]:
     ]
 
 
-def _walking_address(corner: Corner) -> str:
-    """The walking map's address at a listed corner."""
+def _walking_address(corner: Corner | walking_corners.Risky, view: str = "unusual") -> str:
+    """The walking map's address at a corner of its list in ``view``."""
     # To six places, as the map holds it: two listed corners can share the first five.
     place = f"{corner.lat:.6f},{corner.lon:.6f}"
-    return f"{WALKING_MAP}?view=unusual&corner={place}"
+    return f"{WALKING_MAP}?view={view}&corner={place}"
 
 
 IN_BOTH = "a crash between a cyclist and a person walking is in both counts"
@@ -1944,6 +2008,7 @@ def _walking_list(
     told: Collection[str | None] = (),
     pages: Callable[[], corner_pages.Pages] = dict,
     others: Mapping[tuple[str, int], str] = MappingProxyType({}),
+    schooled: Schooled = NO_SCHOOLS,
 ) -> str:
     """The city page's list of intersections with more pedestrian crashes than similar ones
     (``id="walking"``), in the biking list's form. The names open the walking map: a
@@ -1957,29 +2022,33 @@ def _walking_list(
         return (
             '<section class="toplist" id="list-walking" aria-labelledby="walking">'
             + heading.format(_walking_heading(held))
-            + f"<p>{e(city.name)} has too few pedestrian crashes at intersections to say which"
-            f" of them stand out. The map shows every crash, and the streets.</p>"
+            # The map's own note gives the numbers: said alone where there is one.
+            + (
+                ""
+                if "too few pedestrian crashes" in first
+                else f"<p>{e(city.name)} has too few pedestrian crashes at intersections to say"
+                " which of them stand out. The map shows every crash, and the streets.</p>"
+            )
             + (f"<p>{first}</p>" if first else "")
             + f"<p>{see}</p>"
             "</section>"
         )
     controls = why_here.controls(getattr(city, "id", ""))
     table, folded = walking_shown(held)
-    unsuggested = False
 
     def row(c: Corner) -> str:
-        nonlocal unsuggested
         why = why_here.count(c.crashes, c.fatal + c.serious, c.fatal, c.usual, "pedestrian")
-        why = f"{why} {why_here.why(c.shared, say=walking_corners.SAY)}".strip()
+        shares = why_here.why(c.shared, say=walking_corners.SAY)
+        why = " ".join(x for x in (why, shares, _school_note(schooled, c.lat, c.lon, True)) if x)
         look = walking_corners.look(c, controls.get(c.name, ""))
-        unsuggested = unsuggested or not look
         also = others.get(("walking", c.number), "") + walking_line_note(site, city, c)
-        also += f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
+        also += _under(_owner_at(city, c.lat, c.lon))
+        also += _changed_html(c.change or (STREET_CHANGED if c.changed else ""))
         also += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
         return (
             f'<tr><td class="n">{c.number}</td><td><a href="{e(_walking_address(c))}"'
-            f' title="Open this intersection on the walking map">{e(c.name)}</a>{also}</td>'
-            f'<td class="why"><b>Why here:</b> {e(why)}{_look_html(look)}</td></tr>'
+            f' title="Open this intersection on the walking map">{e(c.name)}</a></td>'
+            f'<td class="why">{WHY}{e(why)}{_look_html(look)}{_tags(also)}</td></tr>'
         )
 
     def rows(corners: list[Corner]) -> str:
@@ -2028,14 +2097,13 @@ def _walking_list(
     return _top_list(
         "walking",
         heading.format(_walking_heading(held))
-        + (
-            '<p class="what">Places to look first, not a finding that an intersection is unsafe.'
-            f"{evidence}{' ' + first if first else ''}"
-            f"{' ' + why_here.UNSUGGESTED if unsuggested else ''}</p>"
-            if held.corners
-            else f'<p class="what">{first}</p>'
-            if first
-            else ""
+        + (f'<p class="what">{what}</p>' if (what := f"{evidence} {first}".strip()) else "")
+        + _next_steps(
+            city,
+            [
+                (c.number, c.name, c.lat, c.lon, c.change or (STREET_CHANGED if c.changed else ""))
+                for c in [*table, *folded]
+            ],
         ),
         top_maps.html(
             walking_places(city) if pictured else [],
@@ -2048,17 +2116,16 @@ def _walking_list(
         f"{NAMES_OPEN}</p>"
         if held.corners
         else f'<p class="sub">{see}</p>',
-        f"<p>We compare each intersection's pedestrian crashes in {held.years[0]}–{held.years[1]}"
-        " with what a similar intersection would usually have over the same years. “Similar” is"
-        " judged by car crashes, the size of the roads, the pedestrian crashes along its"
-        " streets, and the shops and bus stops nearby.</p>"
-        "<p>An intersection is listed when it has"
-        f" {crash_history.UNUSUAL_CRASHES} or more pedestrian crashes on record and at least a"
-        f" {crash_history.UNUSUAL_CHANCE:.0%} chance of being above what a similar"
-        " intersection would usually have.</p>"
-        f'<p class="caveat">{WALKING_RESULT} An intersection can be here because something about'
-        " it leads to crashes, or because more people walk there than its surroundings"
-        " suggest.</p>",
+        _how_listed(
+            site,
+            "Stand-out intersections: more pedestrian crashes on record than a similar"
+            f" intersection would usually have. It takes {crash_history.UNUSUAL_CRASHES} or more"
+            f" pedestrian crashes in {held.years[0]}–{held.years[1]}, and at least a"
+            f" {crash_history.UNUSUAL_CHANCE:.0%} chance of being above what is usual. More people"
+            " walking there than its surroundings suggest can also put an intersection here.",
+            WALKING_RESULT,
+            "walking-intersections",
+        ),
     )
 
 
@@ -2072,6 +2139,16 @@ WALKING_RESULT = (
 
 def _other(n: int) -> str:
     return "one more intersection" if n == 1 else f"{n:,} more intersections"
+
+
+WHY = '<b class="why-label">Why here:</b> '
+
+
+def _tags(*notes: str) -> str:
+    """The notes on an intersection (its other lists, the city line, who runs the road, a
+    change, its page) as one line under its reasons."""
+    said = "".join(notes).strip()
+    return f'<span class="tags">{said}</span>' if said else ""
 
 
 def _look_html(look: Sequence[tuple[str, Source | None]]) -> str:
@@ -2118,6 +2195,15 @@ def _nth(n: int) -> str:
     return f"{n}{end}"
 
 
+def _list_order(walking_first: bool) -> tuple[str, ...]:
+    """The order of a city page's lists of intersections, everywhere the page has them: the
+    stand-outs, then the risky ones, each for biking and then walking, or the other way with
+    ``walking_first`` (``walking_leads``). Change it here to move a list."""
+    if walking_first:
+        return "walking", "unusual", "model-walking", "model"
+    return "unusual", "walking", "model", "model-walking"
+
+
 def _other_lists(city: City, walking_first: bool) -> dict[tuple[str, int], str]:
     """The note under an intersection that is on more than one of the page's lists, by its
     list and number there: "Also second for walking and first on the risky list." It is said
@@ -2139,10 +2225,12 @@ def _other_lists(city: City, walking_first: bool) -> dict[tuple[str, int], str]:
             [(c.number, c.name, c.lat, c.lon) for c in held] for held in walking_shown(walked)
         )
         lists["walking"] = shown, folded
-    if walking_first:
-        lists = dict(reversed(lists.items()))
     risky = [(c["c"], c["n"], c.get("lat"), c.get("lon")) for c in corners(city, risky_reach(city))]
     lists["model"] = risky[:TOP], risky[TOP:]
+    if walked and walked.risky:
+        on_foot_risky = [(c.number, c.name, c.lat, c.lon) for c in walked.risky[:RISKY_FOLD]]
+        lists["model-walking"] = on_foot_risky[:TOP], on_foot_risky[TOP:]
+    lists = {name: lists[name] for name in _list_order(walking_first) if name in lists}
 
     from bike_safety_ca.site import corner_pages
 
@@ -2156,42 +2244,438 @@ def _other_lists(city: City, walking_first: bool) -> dict[tuple[str, int], str]:
     said = {
         "unusual": '{} for <a href="#unusual">biking</a>',
         "walking": '{} for <a href="#walking">walking</a>',
-        "model": '{} on the <a href="#model">risky list</a>',
+        "model": '{} on the <a href="#model">'
+        + ("biking risky list</a>" if "model-walking" in lists else "risky list</a>"),
+        "model-walking": '{} on the <a href="#model-walking">walking risky list</a>',
     }
     notes = {}
     for places in on.values():
         _, view, number = first = min(places, key=lambda p: p[0])
         rest = [said[v].format(_nth(n)) for _, v, n in places if (_, v, n) != first]
         if rest:
-            notes[view, number] = f'<span class="sub">Also {" and ".join(rest)}.</span>'
+            notes[view, number] = f'<span class="sub">Also {_sentence(rest)}.</span>'
     return notes
 
 
+class RiskyRow(NamedTuple):
+    """One row of a risky list, biking or walking: the intersection's name, linked, what
+    the model expects there, why it is here, and the notes on it (``_tags``)."""
+
+    number: int
+    cell: str
+    expected: str
+    why: str = ""
+    tags: str = ""
+
+
+def _risky_rows(rows: Sequence[RiskyRow], unit: str, expects: bool) -> str:
+    """The table of a risky list."""
+    return (
+        '<div class="wide"><table class="corners"><thead><tr><th class="n">Rank</th>'
+        "<th>Intersection</th>"
+        + (f'<th class="n">Expected {unit}</th>' if expects else "")
+        + "<th>Why here</th></tr></thead><tbody>"
+        + "".join(
+            f'<tr><td class="n">{row.number}</td><td>{row.cell}</td>'
+            # "about" kept with its number on a narrow screen (site review 3).
+            + (f'<td class="n">{row.expected.replace(" ", "&nbsp;")}</td>' if expects else "")
+            + f'<td class="why">{row.why}{row.tags}</td></tr>'
+            for row in rows
+        )
+        + "</tbody></table></div>"
+    )
+
+
+def _risky_why(
+    words: str,
+    folded: bool,
+    years: tuple[int, int] | None,
+    kind: str,
+    shares: str,
+    school: str,
+    look: Sequence[tuple[str, Source | None]],
+) -> str:
+    """ "Why here" for a row of a risky list, in the stand-out rows' form: the roads and the
+    crashes on record (``words``, the model's note; in the fold the count in its place), what the
+    crashes share, the students, and what is worth looking at where that points to something."""
+    said = _model_saw(words)
+    if folded:
+        n = _counted(words)[0]
+        many = "No" if n == "0" else n
+        when = f" in {years[0]}–{years[1]}" if years else " on record"
+        said = f"{many} {kind} crash{'' if n == '1' else 'es'}{when}." if n else ""
+    why = " ".join(x for x in (said, shares, school) if x)
+    return (f"{WHY}{e(why)}" if why else "") + _look_html(look)
+
+
+def _unsuggested(site: Site) -> str:
+    """``why_here.UNSUGGESTED``, its police reports linked to how to ask about them."""
+    said = e(why_here.UNSUGGESTED)
+    if street_data(site) is None:
+        return said
+    link = f'<a href="../{STREET_DATA_PAGE}#{ASK_FOR_REPORTS}">police reports</a>'
+    return said.replace("police reports", link, 1)
+
+
+# The heading of the street data page that says how to ask about the reports at a place.
+ASK_FOR_REPORTS = "how-to-ask-about-police-reports"
+
+
+def _spot(lat: Any, lon: Any) -> tuple[float, float]:
+    return round(float(lat), 6), round(float(lon), 6)
+
+
+MAP_CHANGED = re.compile(r"\bconst\s+CHANGED\s*=\s*")
+
+
+def _map_changes(city: City) -> dict[tuple[float, float], str]:
+    """The dated notes on street changes the city's crash map has, by where they are."""
+    return _changes_on(_map_list(city, MAP_CHANGED))
+
+
+def _changes_on(marks: Iterable[Mapping[str, Any]]) -> dict[tuple[float, float], str]:
+    """A map's own ``CHANGED`` marks as their notes by where they are."""
+    return {
+        _spot(c["lat"], c["lon"]): str(c.get("t") or "")
+        for c in marks
+        if on_earth(c.get("lat")) and on_earth(c.get("lon"))
+    }
+
+
+def _changed_html(note: str) -> str:
+    """A dated change note as a line under an intersection's name."""
+    return f'<span class="sub change-note">{e(note)}</span>' if note else ""
+
+
+def _owner_at(city: City, lat: Any, lon: Any) -> str:
+    """``road_owner``'s note for the intersection at a place, by the city's ranking, which
+    has the roads' keys; "" where it has none there, or two."""
+    folder = getattr(city, "folder", None)
+    if folder is None or not (on_earth(lat) and on_earth(lon)):
+        return ""
+    path = folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return ""
+    table = _table(path)
+    if not {"latitude", "longitude", "street_keys"} <= set(table.columns):
+        return ""
+    near = (table["latitude"] - lat).abs().lt(1e-6) & (table["longitude"] - lon).abs().lt(1e-6)
+    keys = table.loc[near, "street_keys"].tolist()
+    return road_owner(keys[0]) if len(keys) == 1 and isinstance(keys[0], str) else ""
+
+
+def _next_steps(
+    city: City,
+    rows: Sequence[tuple[int, str, Any, Any, str]],
+    changes: Mapping[tuple[float, float], str] = MappingProxyType({}),
+) -> str:
+    """Under a list's opening: the first intersection with no street change yet, and who
+    decides on the roads the city does not run. Each row is its number, name, place and
+    change note, or the note is among ``changes``."""
+    held = [
+        list_notes.Row(
+            number,
+            name,
+            bool(change or (on_earth(lat) and on_earth(lon) and changes.get(_spot(lat, lon)))),
+            _owner_at(city, lat, lon),
+        )
+        for number, name, lat, lon, change in rows
+    ]
+    lines = list_notes.first_unchanged(held), list_notes.who_decides(held)
+    return "".join(f'<p class="sub next">{e(line)}</p>' for line in lines if line)
+
+
+def _risky_list(
+    name: str,
+    heading: str,
+    what: str,
+    pinned: str,
+    rows: Sequence[RiskyRow],
+    unit: str,
+    see: str,
+    how: str,
+    steps: str,
+) -> str:
+    """A city page's list of risky intersections, for biking (``_risky``) or walking
+    (``_walking_risky``): the first ``TOP``, and the rest folded (Geoff, 2026-12-19).
+    ``steps``: what ``_next_steps`` has for it."""
+    expects = any(row.expected for row in rows)
+    shown, folded = rows[:TOP], rows[TOP:]
+    return _top_list(
+        name,
+        f'<h2 id="{name}">{_icon("model", 22)}{heading}</h2><p class="what">{what}</p>{steps}',
+        pinned,
+        _risky_rows(shown, unit, expects),
+        _fold(_ranks(TOP + 1, folded[-1].number), _risky_rows(folded, unit, expects))
+        if folded
+        else "",
+        f'<p class="sub">{see}</p>',
+        how,
+    )
+
+
+def _under(line: str) -> str:
+    """A line under a name in a list; nothing for none."""
+    return f'<span class="sub">{e(line)}</span>' if line else ""
+
+
+def _risky(
+    site: Site,
+    city: City,
+    pictured: bool,
+    walking: bool,
+    others: Mapping[tuple[str, int], str] = MappingProxyType({}),
+    schooled: Schooled = NO_SCHOOLS,
+) -> str:
+    """The city page's list of risky intersections for biking (``id="model"``)."""
+    from bike_safety_ca.site import corner_pages  # it imports this module
+
+    held = corners(city, risky_reach(city))
+    places = map_places(city)["risk"]
+    pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
+    years = ranked_years(city)
+    page = found(city, "crash-map.html")
+    shared = why_here.patterns(page.read_text(), years) if page is not None else {}
+    controls = why_here.controls(getattr(city, "id", ""))
+    changed = _map_changes(city)
+
+    def change_at(corner: dict[str, Any]) -> str:
+        return risky_change(city, corner["c"], corner["n"]) or (
+            changed.get(_spot(corner["lat"], corner["lon"]), "")
+            if on_earth(corner.get("lat")) and on_earth(corner.get("lon"))
+            else ""
+        )
+
+    def row(at: int, corner: dict[str, Any]) -> RiskyRow:
+        folded = at >= TOP
+        number, streets = corner["c"], corner["n"]
+        # Only where the map holds just the crashes the list counts there.
+        same = [p for p in shared.get(corner.get("si", -1), []) if p.crashes == corner.get("o")]
+        look = why_here.look(same, controls.get(streets, ""))
+        return RiskyRow(
+            number,
+            _on_the_map(streets, "risk", places.get((number, streets))),
+            _counted(corner["w"])[1],
+            _risky_why(
+                corner["w"],
+                folded,
+                years,
+                "bike",
+                why_here.why(same),
+                _school_note(schooled, corner["lat"], corner["lon"], False),
+                look,
+            ),
+            _tags(
+                others.get(("model", number), "")
+                + line_note(site, city, "risk", number, streets)
+                + road_note(city, "risk", number, streets)
+                + _changed_html(change_at(corner))
+                # A folded row has a page only where it has one already (Geoff, 2026-12-19).
+                + (
+                    corner_pages.link_at(pages(), streets, corner["lat"], corner["lon"])
+                    if folded
+                    else corner_pages.link(city, "risk", number, streets)
+                )
+            ),
+        )
+
+    rows = [row(at, c) for at, c in enumerate(held)]
+    fitted = estimated(city)
+    unit = ranking.unit(ranked_years(city))
+    pinned = [
+        dataclasses.replace(p, href=_map_address("risk", places.get((p.number, p.name))))
+        for p in risky_places(city)
+    ]
+    return _risky_list(
+        "model",
+        _biking("Risky intersections", walking),
+        "Where the crash model "
+        + ("estimates the most bike crashes" if fitted else "ranks highest")
+        + ".",
+        top_maps.html(
+            pinned if pictured else [],
+            TOP_PICTURES["model"],
+            f"Map of {city.name} with the {_first(len(pinned))} on this list numbered",
+        ),
+        rows,
+        unit,
+        '<a href="crash-map.html?view=risk">See the risky intersections on the map</a>.'
+        + (
+            f" {NAMES_OPEN.removeprefix('. ')}"
+            if any(r.cell.startswith("<a ") for r in rows)
+            else ""
+        ),
+        _how_listed(
+            site,
+            (
+                f"{ranking.RISKY_DEF} In order of bike crashes expected {unit}"
+                + (f", from the records of {years[0]}–{years[1]}." if years else ".")
+                if fitted
+                else ranking.RISKY_BLEND_DEF
+            )
+            + (f" {ABOVE_COUNT}" if any(ranking.ABOVE_COUNT in c["w"] for c in held[:TOP]) else ""),
+            f"{ranking.TESTED} {ENGINEER}",
+            "risky-intersections",
+            ranking.ROADS_GLOSS,
+        ),
+        _next_steps(city, [(c["c"], c["n"], c["lat"], c["lon"], change_at(c)) for c in held]),
+    )
+
+
+def _walking_risky(
+    site: Site,
+    city: City,
+    held: walking_corners.Walking,
+    pictured: bool,
+    pages: Callable[[], corner_pages.Pages],
+    others: Mapping[tuple[str, int], str] = MappingProxyType({}),
+    schooled: Schooled = NO_SCHOOLS,
+) -> str:
+    """The city page's list of risky intersections for walking (``id="model-walking"``), as
+    the walking map lists them, in the biking list's form."""
+    from bike_safety_ca.site import corner_pages  # it imports this module
+
+    listed = held.risky[:RISKY_FOLD]
+    controls = why_here.controls(getattr(city, "id", ""))
+
+    def theirs(other: City) -> list[tuple[int, str, list[str], tuple[float, float]]]:
+        foot = on_foot(other)
+        return [(c.number, c.name, [], (c.lat, c.lon)) for c in (foot.risky[:TOP] if foot else ())]
+
+    def row(at: int, c: walking_corners.Risky) -> RiskyRow:
+        across = _across(city, c)
+        look = walking_corners.look(c, controls.get(c.name, ""))
+        return RiskyRow(
+            c.number,
+            f'<a href="{e(_walking_address(c, "risk"))}"'
+            f' title="Open this intersection on the walking map">{e(c.name)}</a>',
+            _counted(c.words)[1],
+            _risky_why(
+                c.words,
+                at >= TOP,
+                held.years,
+                "pedestrian",
+                why_here.why(c.shared, say=walking_corners.SAY),
+                _school_note(schooled, c.lat, c.lon, True),
+                look,
+            ),
+            _tags(
+                others.get(("model-walking", c.number), "")
+                + ("" if across is None else _line_tag(site, city, across, (c.lat, c.lon), theirs))
+                + _under(_owner_at(city, c.lat, c.lon))
+                + _changed_html(c.change)
+                + corner_pages.link_at(pages(), c.name, c.lat, c.lon)
+            ),
+        )
+
+    rows = [row(at, c) for at, c in enumerate(listed)]
+    unit = ranking.unit(held.years)
+    return _risky_list(
+        "model-walking",
+        "Walking: risky intersections",
+        WALKING_RISKY_WHAT,
+        top_maps.html(
+            walking_risky_places(city) if pictured else [],
+            TOP_PICTURES["model-walking"],
+            f"Map of {city.name} with the {_first(min(TOP, len(rows)))} on this list numbered",
+        ),
+        rows,
+        unit,
+        f'<a href="{WALKING_MAP}?view=risk">See the risky intersections on the walking map</a>'
+        f"{NAMES_OPEN}",
+        _how_listed(
+            site,
+            "Risky intersections: where the walking crash model estimates the most pedestrian"
+            " crashes, from each intersection's streets, crash records and the shops and bus"
+            " stops nearby, so busy intersections come first. An estimate for comparing"
+            " intersections, not a per-trip risk or a forecast. It can be higher than the"
+            " recorded count, because it also uses the car crashes, the roads and the places"
+            " nearby.",
+            f"{WALKING_TESTED} {ENGINEER}",
+            "walking-intersections",
+        ),
+        _next_steps(city, [(c.number, c.name, c.lat, c.lon, c.change) for c in listed]),
+    )
+
+
+# What the walking risky list says it is, under its heading.
+WALKING_RISKY_WHAT = "Where the walking crash model expects the most people walking to be hit."
+# ``docs/walking_model.md``, "Finding risky corners": 31.6% of later crashes against 25.0%.
+WALKING_TESTED = (
+    "Tested on later years in other California cities, the intersections at the top of this"
+    " order went on to have more of the pedestrian crashes than the intersections with the most"
+    " pedestrian crashes in the past."
+)
+
+
+def _across(city: City, corner: walking_corners.Risky) -> tuple[str, ...] | None:
+    """The cities across the city line from an intersection of the walking risky list, by the
+    biking ranking's row for the same intersection, which has every one of them; ``None``
+    for one inside the city, or not found there."""
+    if corner.site is None:
+        return None
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return None
+    table = _table(path)
+    rows = table[table["intersection"] == corner.site] if "intersection" in table else table[:0]
+    if len(rows) != 1 or str(rows.iloc[0].get("on_city_line", "")).lower() != "true":
+        return None
+    shared = rows.iloc[0].get("shared_with")
+    return tuple(c for c in shared.split("; ") if c) if isinstance(shared, str) else ()
+
+
+# What every row of an intersection list has, and a list with no row does not.
+ROW = '<td class="why">'
+
+
+def _lists_lead(site: Site, lists: str) -> str:
+    """What holds for every one of a city page's ``lists``, said once above them; nothing
+    where none has an intersection."""
+    rows = lists.count(ROW)
+    if not rows:
+        return ""
+    unsuggested = rows > lists.count('<span class="look">')
+    return (
+        '<p class="what lists-lead">Places to look first, not findings that an intersection is'
+        f" unsafe.{' ' + _unsuggested(site) if unsuggested else ''}</p>"
+    )
+
+
 def _top_lists(
-    standout: str, risky: str, empty: bool, walking: str = "", walking_first: bool = False
+    site: Site,
+    standout: str,
+    risky: str,
+    empty: bool,
+    walking: str = "",
+    walking_first: bool = False,
+    risky_walking: str = "",
 ) -> str:
     """The lists at the top of a city page, with the switch between them (``city.js``
     shows it; without the script, and in print, every list shows): the stand-outs, for biking
-    and then walking, or the other way with ``walking_first``, then the risky list. A biking
+    and then walking, or the other way with ``walking_first``, then the risky ones in the same
+    order. A biking
     stand-out list with nothing on it is one line in its place, not a choice in the switch."""
-    lists = [
-        ("unusual", "Biking: stand\u2011out" if walking else "Stand-out", standout),
-        ("walking", "Walking", walking),
-    ]
-    if walking_first:
-        lists.reverse()
-    lists.append(("model", ("Biking" if empty else "Biking: risky") if walking else "Risky", risky))
+    alone = empty and not risky_walking  # the only biking list with something on it
+    named = {
+        "unusual": ("Biking: stand\u2011out" if walking else "Stand-out", standout),
+        "walking": ("Walking: stand\u2011out" if risky_walking else "Walking", walking),
+        "model": (("Biking" if alone else "Biking: risky") if walking else "Risky", risky),
+        "model-walking": ("Walking: risky", risky_walking),
+    }
+    lists = [(name, *named[name]) for name in _list_order(walking_first)]
     said = "".join(held for _, _, held in lists)
+    lead = _lists_lead(site, said)
     choices = [c for c in lists if c[2] and not (empty and c[0] == "unusual")]
     if len(choices) < 2:
-        return f'<div class="toplists">{said}</div>'
+        return f'<div class="toplists">{lead}{said}</div>'
     buttons = "".join(
         f'<button type="button" data-list="{name}" aria-pressed="{"false" if i else "true"}">'
         f"{label}</button>"
         for i, (name, label, _) in enumerate(choices)
     )
     return (
-        '<div class="toplists" data-switch>'
+        f'<div class="toplists" data-switch>{lead}'
         '<div class="seg" role="group" aria-label="Which intersections to show" hidden>'
         f"{buttons}</div>{said}</div>"
         f'<script src="../{CITY_SCRIPT}" defer></script>'
@@ -2214,6 +2698,15 @@ def risky_places(city: City) -> list[top_maps.Place]:
         top_maps.Place(c["c"], c["n"], float(c["lat"]), float(c["lon"]))
         for c in corners(city)
         if on_earth(c.get("lat")) and on_earth(c.get("lon"))
+    ]
+
+
+def walking_risky_places(city: City) -> list[top_maps.Place]:
+    """The walking risky list's first rows, for the picture its pins are drawn on."""
+    held = on_foot(city)
+    return [
+        top_maps.Place(c.number, c.name, c.lat, c.lon, _walking_address(c, "risk"))
+        for c in (held.risky[:TOP] if held else ())
     ]
 
 
@@ -2356,12 +2849,24 @@ def _tell(site: Site, city: City) -> str:
     return change_tips.line(site.contact, city.name, page, tell_root(site, "../"), before)
 
 
-def check_changes(site: Site, city: City, where: str) -> str:
-    """The words of the step before a meeting (``change_tips.check``) for this city."""
+def _asks(site: Site) -> str:
+    """Three things a resident can ask the city for, for the places at the top of its lists."""
+    reports = "collision reports"
+    if street_data(site) is not None:
+        reports = f'<a href="../{STREET_DATA_PAGE}#{ASK_FOR_REPORTS}">{reports}</a>'
+    return (
+        f'<p id="asks"><strong>Ask the city for</strong> the {reports} for the top places on these'
+        " lists, a staff visit, and a place in its next safety plan or grant list.</p>"
+    )
+
+
+def check_changes(site: Site, city: City, where: str, told: bool = False) -> str:
+    """The words of the step before a meeting (``change_tips.check``) for this city.
+    ``told``: the page has already said that we have no list of its changes."""
     # The lists' own years, which a ranking may start later than the crash summary's.
     years = ranked_years(city) or glance(city).years
     return change_tips.check(
-        years[0] if years else None, _has_changes(site, city), site.contact, where
+        years[0] if years else None, told or _has_changes(site, city), site.contact, where
     )
 
 
@@ -2371,66 +2876,215 @@ def _years_words(n: int) -> str:
     return words.get(n, f"{n} years")
 
 
-def _other_views(city: City, walking: bool = False) -> str:
-    """The crash map's other views of the city, each a section of its own
-    and only where the city has any: the first three streets to study, listed with the bike
-    crashes on record on each. ``walking``: the page has walking too, so the streets are said
-    to be for biking."""
-    out = ""
+def _sites(city: City) -> dict[int, city_streets.Site]:
+    """The city's intersections by the number its maps give them, from its ranking."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    table = _table(path) if path.exists() else pd.DataFrame()
+    if not {"intersection", "streets", "latitude", "longitude"} <= set(table.columns):
+        return {}
+    return {
+        int(si): city_streets.Site(str(streets), float(lat), float(lon))
+        for si, streets, lat, lon in zip(
+            table["intersection"],
+            table["streets"],
+            table["latitude"],
+            table["longitude"],
+            strict=True,
+        )
+        if on_earth(lat) and on_earth(lon)
+    }
+
+
+def _street_dates(site: Site, city: City) -> Callable[[str], str]:
+    """For a street's name, when it was last changed by the city's lists of street changes
+    (``changes_on``), in words; "" for no change on record."""
+    from bike_safety_ca.actions import changes_on
+
+    lists = change_files.of(city.name, site.repo / change_files.STREETS) if site.repo else []
+    made = changes_on.pieces(x for x in change_files.items(lists) if x.get("city") == city.id)
+
+    def said(street: str) -> str:
+        months = [str(c["month"]) for c in changes_on.on(street, made)]
+        dated = max((m for m in months if re.fullmatch(r"\d{4}-\d{2}", m)), default="")
+        if not dated:
+            return ""
+        year, month = map(int, dated.split("-"))
+        return f"part of it changed by {date(year, month, 1):%B %Y}"
+
+    return said
+
+
+def _where(site: Site, city: City) -> what_helps.Where:
+    """For a pattern under "What could help", the streets or intersections with the most of
+    its crashes (``pattern_places``), by the city's maps, in the years the pattern is
+    counted in. A street's link opens the map's streets view without a filter: none of the
+    map's filters counts just what a pattern does (how badly people were hurt has none, and
+    "turning" is left turns, right turns and U-turns)."""
+    from bike_safety_ca.site import corner_pages
+
+    sites, years = _sites(city), ranked_years(city)
+    dated = _street_dates(site, city)
+    pages = corner_pages.by_place(city, site, on_foot(city))
+    held: dict[bool, tuple[list[Any], list[pattern_places.Place], list[pattern_places.Place]]] = {}
+    for walking, name in ((False, "crash-map.html"), (True, WALKING_MAP)):
+        page = found(city, name)
+        text = page.read_text() if page is not None else ""
+        crashes = walking_corners.held(text, "DATA") or []
+        # Each map's own notes: a change can matter for one way of getting about alone.
+        changed = _changes_on(walking_corners.held(text, "CHANGED") or [])
+        study = [
+            s for s in walking_corners.held(text, "STUDY") or [] if isinstance(s.get("c"), list)
+        ]
+        names = [str(s["name"]) for s in study]
+        streets = [
+            pattern_places.Place(
+                n, frozenset(s["c"]), f"{name}?view=streets&find={quote(n)}", dated(n)
+            )
+            for n, s in zip(names, study, strict=True)
+        ]
+        at: dict[int, set[int]] = {}
+        for i, crash in enumerate(crashes):
+            if crash.get("si") in sites:
+                at.setdefault(crash["si"], set()).add(i)
+        corners = [
+            pattern_places.Place(
+                (spot := sites[si]).streets,
+                frozenset(here),
+                corner_pages.href_at(pages, spot.streets, spot.lat, spot.lon)
+                or f"{name}?corner={spot.lat:.6f},{spot.lon:.6f}",
+                changed.get(_spot(spot.lat, spot.lon), ""),
+            )
+            for si, here in at.items()
+        ]
+        held[walking] = crashes, streets, corners
+
+    def said(key: patterns.Key, walking: bool) -> str:
+        crashes, streets, corners = held[walking]
+        return pattern_places.said(
+            streets, corners, pattern_places.matching(crashes, years, key, walking)
+        )
+
+    return said
+
+
+def _streets_section(anchor: str, heading: str, intro: str, items: Sequence[str], see: str) -> str:
+    return (
+        f'<h2 id="{anchor}">{heading}</h2><p>{intro}</p>'
+        f'<ol class="streets">{"".join(f"<li>{item}</li>" for item in items)}</ol>{see}'
+    )
+
+
+def _street_link(page: str, name: str, names: list[str]) -> str:
+    """The street's name, opening a map's streets view at it where the map surely has that
+    street (its search goes straight to one of exactly the name given)."""
+    there = map_name(name, names)
+    if there is None:
+        return e(name)
+    return f'<a href="{page}?view=streets&amp;find={quote(there)}">{e(name)}</a>'
+
+
+def _other_views(city: City, walking: bool = False, walking_first: bool = False) -> str:
+    """The crash maps' other views of the city, each a section of its own
+    and only where the city has any: the first three streets to study for biking and, with
+    ``walking``, those with the most recorded pedestrian crashes, each with the crashes on
+    record there and where along it they were (``city_streets``). ``walking_first`` as in
+    ``_top_lists``."""
+    views = [_biking_streets(city, walking), _walking_streets(city) if walking else ""]
+    if walking_first:
+        views.reverse()
+    return (BACK if all(views) else "").join(views)
+
+
+def _biking_streets(city: City, walking: bool) -> str:
+    """The biking streets to study (``id="streets"``)."""
     from bike_safety_ca.report import study_streets
 
     streets = study_streets_top(city)
+    if not streets:
+        return ""
     # Where both parts of the street model fell back, the streets are in order of the
     # crashes recorded there, and that is said (``study_streets.method``).
     how = study_streets.method(city.folder)
     counted = bool(how and not how["corners"] and not how["between"])
     past = study_streets.table(city.folder, len(streets))
     counts = past["past crashes"].astype(int).tolist() if "past crashes" in past else []
-    years = ranked_years(city)
-    over = f" from {years[0]} to {years[1]}" if years else ""
-    drawn = {str(s.get("name")) for s in _map_list(city, MAP_STUDY)}
-    crash_map = found(city, "crash-map.html") if drawn else None
-    names = map_streets(crash_map.read_text()) if crash_map else []
+    crash_map = found(city, "crash-map.html")
+    page = crash_map.read_text() if crash_map else ""
+    drawn = city_streets.read(page, False, _sites(city))
+    shown = bool(_map_list(city, MAP_STUDY))
+    names = map_streets(page) if shown else []
+    # The map's own line on a street, only where it has the street with the same count.
+    details = {(s.name, s.crashes): s for s in drawn}
 
-    def street(name: str) -> str:
-        """The street's name, opening the map's streets view at it where the map surely
-        has that street (its search goes straight to one of exactly the name given)."""
-        there = map_name(name, names)
-        if there is None:
-            return e(name)
-        return f'<a href="crash-map.html?view=streets&amp;find={quote(there)}">{e(name)}</a>'
-
-    def recorded(place: int) -> str:
+    def item(place: int, name: str) -> str:
+        link = _street_link("crash-map.html", name, names)
         if not counts:
-            return ""
+            return link
         n = counts[place]
-        return f": {n:,} bike crash{'' if n == 1 else 'es'}"
+        if there := details.get((name, n)):
+            return f"{link}: {there.said(False)}{there.detail()}"
+        return f"{link}: {n:,} bike crash{'' if n == 1 else 'es'}"
 
-    if streets:
-        out += (
-            f'<h2 id="streets">{_biking("Streets to study", walking)}</h2>'
-            f"<p>The {'street' if len(streets) == 1 else f'{len(streets)} streets'}"
-            + (
-                " with the most recorded bike crashes."
-                if counted
-                else " to look at first for bike crashes"
-                # Only where neither part of the order rests on past crashes alone.
-                + (", by how many the crash model expects." if how and all(how.values()) else ".")
-            )
-            + (f" The counts are the crashes police recorded{over}." if counts else "")
-            + (" This list is for biking only." if walking else "")
-            + "</p>"
-            + '<ol class="streets">'
-            + "".join(f"<li>{street(s)}{recorded(i)}</li>" for i, s in enumerate(streets))
-            + "</ol>"
-            + (
-                '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
-                " map</a>.</p>"
-                if drawn
-                else ""
-            )
+    one = len(streets) == 1
+    lead = f"The {'street' if one else f'{len(streets)} streets'} "
+    if counted:
+        intro = f"{lead}with the most recorded bike crashes{_over(ranked_years(city))}."
+    else:
+        # Only where neither part of the order rests on past crashes alone.
+        intro = (
+            f"{lead}where we expect the most bike crashes."
+            if how and all(how.values())
+            else f"{lead}to look at first for bike crashes."
         )
-    return out
+        if counts:
+            intro += (
+                f" The number beside {'it' if one else 'each'} is the crashes police recorded"
+                f" there{_over(ranked_years(city))}."
+            )
+            if counts != sorted(counts, reverse=True):
+                intro += (
+                    " Our estimate also uses a street's length and its car crashes, so a street"
+                    " can come before one with more bike crashes."
+                )
+    return _streets_section(
+        "streets",
+        _biking("Streets to study", walking),
+        intro,
+        [item(i, s) for i, s in enumerate(streets)],
+        '<p><a href="crash-map.html?view=streets">See the streets to study on the crash map</a>.</p>'
+        if shown
+        else "",
+    )
+
+
+def _over(years: tuple[int, int] | None) -> str:
+    return f" from {years[0]} to {years[1]}" if years else ""
+
+
+def _walking_streets(city: City) -> str:
+    """The streets with the most recorded pedestrian crashes, the walking map's first
+    three (``id="walking-streets"``): no model orders them (``study_streets.recorded``)."""
+    walking_map = found(city, WALKING_MAP)
+    page = walking_map.read_text() if walking_map else ""
+    streets = city_streets.read(page, True, _sites(city))[:3]
+    if not streets:
+        return ""
+    names = map_streets(page)
+    # Every crash the map has, whether or not its intersections can be ranked.
+    years = [int(c["y"]) for c in walking_corners.held(page, "DATA") if c.get("y")]
+    return _streets_section(
+        "walking-streets",
+        "Walking: streets to study",
+        f"The {'street' if len(streets) == 1 else f'{len(streets)} streets'} with the most"
+        f" recorded pedestrian crashes{_over((min(years), max(years)) if years else None)}. Long,"
+        " busy streets tend to come first. This is a count of police reports, not an estimate"
+        " of risk.",
+        [
+            f"{_street_link(WALKING_MAP, s.name, names)}: {s.said(True)}{s.detail()}"
+            for s in streets
+        ],
+        f'<p><a href="{WALKING_MAP}?view=streets">See these streets on the walking map</a>.</p>',
+    )
 
 
 def ranked_years(city: City) -> tuple[int, int] | None:
@@ -2798,8 +3452,9 @@ def cite(site: Site, city: City, look: Glance) -> str:
     the site."""
     span = f" {look.years[0]} to {look.to or look.years[1]}" if look.years else ""
     where = f", {re.sub(r'^https?://', '', site.url).rstrip('/')}" if site.url else ""
+    both = found(city, WALKING_MAP) is not None
     return (
-        f"Bike crashes in {city.name}{where}, from crash records{span} in TIMS (SafeTREC, UC "
+        f"{'Walking and biking' if both else 'Bike'} crashes in {city.name}{where}, from crash records{span} in TIMS (SafeTREC, UC "
         "Berkeley) and CCRS (California Highway Patrol)."
     )
 
@@ -2906,8 +3561,8 @@ def _model_saw(why: str) -> str:
 
 def _counted(why: str) -> tuple[str, str]:
     """A corner's recorded and expected bike crashes, from the model's note (``why``)."""
-    seen = re.search(r"(\d+) bike crash(?:es)?", why)
-    expected = re.search(r"(about [\d.]+|under 0\.1) bike crashes", why)
+    seen = re.search(r"(\d+) (?:bike|pedestrian) crash(?:es)?", why)
+    expected = re.search(r"(about [\d.]+|under 0\.1) (?:bike|pedestrian) crashes", why)
     return (seen.group(1) if seen else "", expected.group(1) if expected else "")
 
 
@@ -2918,9 +3573,41 @@ def _study_to(study: dict[str, Any]) -> str:
     )
 
 
-def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
+def _trip_lengths(study: dict[str, Any]) -> str:
+    """The longest trips a study's priorities count, for each way of travel it lists: that
+    of its first full-length run (``facts.first_runs``)."""
+    from bike_safety_ca.actions import facts  # it imports this module
+
+    listed = {p.get("mode") for p in study.get("priority") or ()}
+    if not listed or "_folder" not in study:
+        return ""
+    runs = {str(r.get("id")): r for r in facts._map_runs(facts.map_data(study))}
+    caps = {
+        mode: cap
+        for mode, id_ in facts.first_runs(study).items()
+        if mode in listed and (cap := (runs.get(id_, {}).get("summary") or {}).get("time_cap_min"))
+    }
+    if not caps:
+        return ""
+    if len(set(caps.values())) == 1 and listed == {*caps}:
+        longest = f"trips of up to {next(iter(caps.values())):g} minutes"
+    else:
+        words = {"walk": "walking", "bike": "cycling"}
+        longest = _sentence(
+            [f"{words[m]} trips of up to {cap:g} minutes" for m, cap in caps.items()]
+        )
+    return f", counting {longest}"
+
+
+def _study(
+    study: dict[str, Any],
+    thumbs: Collection[str],
+    crashes: Callable[[dict[str, Any]], str] = lambda place: "",
+    noted: bool = True,
+) -> str:
     """One route study as a card: its map's preview beside its title and links, its
-    priorities by mode in two columns."""
+    priorities by mode in two columns. ``noted``: whether it says what its student numbers
+    are (``STUDENTS_NOTE``), which a page says once."""
     slug = e(_slug(study["study"]))
     label = ' <span class="draft">Draft</span>' if study.get("draft") else ""
     preview = (
@@ -2932,19 +3619,31 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
     )
     lists = "".join(
         f"<details open><summary>{e(name)} priorities ({n})</summary>{items}</details>"
-        for name, items, n in _priorities(list(study.get("priority", [])), study)
+        for name, items, n in _priorities(list(study.get("priority", [])), study, crashes)
     )
     return (
         f'<section class="study"><div class="top">{preview}<div class="about">'
         f"<h3>{e(study['study'])}{label}</h3>"
         f"<p>Likely walking and cycling routes {_study_to(study)}, and the streets and"
-        " crossings to look at first.</p>"
+        f" crossings to look at first{_trip_lengths(study) if lists else ''}.</p>"
         + _route_links(study, slug)
         + "</div></div>"
-        + (STUDENTS_NOTE if 'class="sub people"' in lists else "")
+        + (STUDENTS_NOTE if noted and 'class="sub people"' in lists else "")
         + (f'<div class="lists">{lists}</div>' if lists else "")
         + "</section>"
     )
+
+
+def _studies(
+    studies: Sequence[dict[str, Any]],
+    thumbs: Collection[str],
+    crashes: Callable[[dict[str, Any]], str],
+) -> str:
+    """A city's route studies, with ``STUDENTS_NOTE`` in the first that has student numbers."""
+    cards = ""
+    for study in studies:
+        cards += _study(study, thumbs, crashes, STUDENTS_NOTE not in cards)
+    return cards
 
 
 def _study_sources(studies: Sequence[dict[str, Any]]) -> str:
@@ -3096,8 +3795,11 @@ def city_page(
         )
     # The two lists go to the top of the page once they are made (``lists_at``).
     others = _other_lists(city, walking_first)
+    schooled = _schooled(city, _listed_points(city))
     standout = (
-        _unusual(site, city, "unusual" in pictures, walked is not None, others) if top else ""
+        _unusual(site, city, "unusual" in pictures, walked is not None, others, schooled)
+        if top
+        else ""
     )
     walking = (
         _walking_list(
@@ -3108,8 +3810,22 @@ def city_page(
             {said, *notes},
             functools.cache(lambda: corner_pages.by_place(city, site, walked)),
             others,
+            schooled,
         )
         if walked
+        else ""
+    )
+    risky_walking = (
+        _walking_risky(
+            site,
+            city,
+            walked,
+            "model-walking" in pictures,
+            functools.cache(lambda: corner_pages.by_place(city, site, walked)),
+            others,
+            schooled,
+        )
+        if walked and walked.risky
         else ""
     )
     downloads = pdfs(city)
@@ -3176,7 +3892,7 @@ def city_page(
         + "".join(
             f"<li>{link}</li>"
             for link in (
-                '<a href="#prints">Printable maps and lists (PDF)</a>' if downloads else "",
+                '<a href="#prints">Printable biking maps and lists (PDF)</a>' if downloads else "",
                 _how_link(site, "crashes", "How the crash map is made", "../"),
                 _guide_link(site, CRASH_GUIDE, "Guide: checking a street or intersection", "../"),
             )
@@ -3197,110 +3913,26 @@ def city_page(
         + BACK
     )
     # The crash map's other views stand on their own inputs, ranked corners or not.
-    if views := _other_views(city, walked is not None):
+    if views := _other_views(city, walked is not None, walking_first):
         parts.append(views + BACK)
     if top:
-        places = map_places(city)["risk"]
-        pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
-
-        def name(corner: dict[str, Any], folded: bool = False) -> str:
-            shown = _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
-            return (
-                shown
-                + others.get(("model", corner["c"]), "")
-                + ("" if folded else f'<span class="sub">{e(_model_saw(corner["w"]))}</span>')
-                + line_note(site, city, "risk", corner["c"], corner["n"])
-                + road_note(city, "risk", corner["c"], corner["n"])
-                + _risky_change_html(city, corner["c"], corner["n"])
-                # A folded row has a page only where it has one already (Geoff, 2026-12-19).
-                + (
-                    corner_pages.link_at(pages(), corner["n"], corner["lat"], corner["lon"])
-                    if folded
-                    else corner_pages.link(city, "risk", corner["c"], corner["n"])
-                )
-            )
-
-        # The rest of the risky list to the crash map's last, folded (Geoff, 2026-12-19).
-        more_risky = corners(city, risky_reach(city))[TOP:] if len(top) == TOP else []
-        counted = [_counted(c["w"]) for c in top]
-        counted_more = [_counted(c["w"]) for c in more_risky]
-        expects = any(x for _, x in counted + counted_more)
-
-        def risky_rows(held: list[dict[str, Any]], figures: list[tuple[str, str]]) -> str:
-            return "".join(
-                f'<tr><td class="n">{c["c"]}</td><td>{name(c, held is more_risky)}</td>'
-                # "about" kept with its number on a narrow screen (site review 3).
-                + (f'<td class="n">{expected.replace(" ", "&nbsp;")}</td>' if expects else "")
-                + "</tr>"
-                for c, (_, expected) in zip(held, figures, strict=True)
-            )
-
-        rows = risky_rows(top, counted)
-        folded_rows = risky_rows(more_risky, counted_more)
-        opens = NAMES_OPEN.removeprefix(". ") if "<td><a " in rows + folded_rows else ""
-        years = ranked_years(city)
-        unit = ranking.unit(years)
-        per = f", by bike crashes expected {unit}" if expects else ""
-        head = (
-            '<thead><tr><th class="n">Rank</th><th>Intersection</th>'
-            + (f'<th class="n">Expected {unit}</th>' if expects else "")
-            + "</tr></thead>"
-        )
-        pinned = [
-            dataclasses.replace(p, href=_map_address("risk", places.get((p.number, p.name))))
-            for p in risky_places(city)
-        ]
-        risky = _top_list(
-            "model",
-            f'<h2 id="model">{_icon("model", 22)}'
-            f"{_biking('Risky intersections', bool(walking))}</h2>"
-            '<p class="what">Where the crash model '
-            + ("estimates the most bike crashes" if estimated(city) else "ranks highest")
-            + ". Places worth a closer look, not verdicts.</p>",
-            top_maps.html(
-                pinned if "model" in pictures else [],
-                TOP_PICTURES["model"],
-                f"Map of {city.name} with the {_first(len(pinned))} on this list numbered",
-            ),
-            f'<div class="wide"><table class="corners">{head}<tbody>{rows}</tbody></table></div>',
-            _fold(
-                _ranks(TOP + 1, more_risky[-1]["c"]),
-                f'<div class="wide"><table class="corners">{head}'
-                f"<tbody>{folded_rows}</tbody></table></div>",
-            )
-            if more_risky
-            else "",
-            f'<p class="sub"><a href="crash-map.html?view=risk">See the risky intersections on'
-            f" the map</a>.{' ' + opens if opens else ''}</p>",
-            _definition(ranking.RISKY_DEF if estimated(city) else ranking.RISKY_BLEND_DEF)
-            + f"<p>The intersections the crash model ranks highest{per}."
-            + (f" {ABOVE_COUNT}" if any(ranking.ABOVE_COUNT in c["w"] for c in top) else "")
-            + "</p>"
-            f'<p class="caveat">{ranking.ROADS_GLOSS}</p>'
-            f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
-            f" {ranking.TESTED} What to change at an intersection is for an engineer who has looked"
-            " at it.</p>"
-            + _more(
-                _how_link(
-                    site, "risky-intersections", "How the risky intersections are found", "../"
-                ),
-                _guide_link(
-                    site,
-                    "find-intersections-to-investigate",
-                    "Guide: finding intersections to investigate",
-                    "../",
-                ),
-            ),
-        )
+        risky = _risky(site, city, "model" in pictures, bool(walking), others, schooled)
         listed_any = standout and any(len(x) for x in standout_page(city) if x is not None)
-        lists = _top_lists(standout, risky, not listed_any, walking, walking_first)
+        lists = _top_lists(
+            site, standout, risky, not listed_any, walking, walking_first, risky_walking
+        )
     elif walking:
-        lists = _top_lists("", "", False, walking)
+        lists = _top_lists(site, "", "", False, walking, risky_walking=risky_walking)
     else:
         lists = ""
     # What to do about the crashes, then the lists of where they are.
     help = what_helps.section(
-        city_patterns(site), city.id, city.name, kind_corners(site, city), walking_first
+        city_patterns(site),
+        city.id,
+        city.name,
+        kind_corners(site, city),
+        walking_first,
+        _where(site, city),
     )
     parts.insert(lists_at, (help and help + BACK) + lists)
 
@@ -3316,11 +3948,12 @@ def city_page(
             if any(study.get("draft") for study in studies)
             else ""
         )
+        crashes_at = _priority_crashes(city)
         parts.append(
             f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
             f"<p>Where people would walk or cycle to {' or '.join(to)}, and where those routes"
             f" meet traffic.{draft}</p>"
-            + "".join(_study(study, route_thumbs) for study in studies)
+            + _studies(studies, route_thumbs, crashes_at)
             + _study_sources(studies)
             + _more(
                 _how_link(site, "routes", "How the route maps are made", "../"),
@@ -3391,12 +4024,13 @@ def city_page(
     )
     parts.append(
         '<h2 id="meeting">Take it to a meeting</h2>'
-        f"<p>{check_changes(site, city, 'on these lists')}</p>"
+        f"<p>{check_changes(site, city, 'on these lists', any(change_tips.NO_LIST in p for p in parts))}</p>"
         + change_tips.button(
             site.contact, city.name, _city_address(site, city), tell_root(site, "../")
         )
+        + (_asks(site) if ROW in lists else "")
         + (
-            f'<h3 id="prints">Printable {"reports, maps" if report else "maps"} and lists</h3>'
+            f'<h3 id="prints">Printable {"reports, " if report else ""}biking maps and lists</h3>'
             f'<ul class="prints">{links}</ul>'
             if links
             else ""
@@ -3411,38 +4045,12 @@ def city_page(
     )
     streets = OSM_WALKING if walked else OSM_CREDIT
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(streets)}</p>')
-    # One short row, naming the sections in the page's own order.
     body = "".join(parts)
-    ranked = walked is not None and walked.ranked
     # The switch between the lists brings the script; a page without one still needs it for
     # the links into the fold.
     if 'id="reporting"' in body and CITY_SCRIPT not in body:
         parts.append(f'<script src="../{CITY_SCRIPT}" defer></script>')
-    parts.insert(
-        lists_at,
-        '<nav class="on-page" id="sections" aria-label="On this page"><span>On this page:</span>'
-        + "".join(
-            f' <a href="#{section}">{name}</a>'
-            for at, section, name in sorted(
-                (body.find(f'id="{section}"'), section, name)
-                for section, name in (
-                    ("what-could-help", "What could help"),
-                    ("unusual", "Biking stand\u2011outs" if walking else "Stand\u2011outs"),
-                    ("walking", "Walking stand\u2011outs" if ranked else "Walking"),
-                    ("model", "Risky for biking" if walking else "Risky"),
-                    ("reports", "Reports"),
-                    ("crashes", "Crash map"),
-                    ("streets", "Streets to study"),
-                    ("routes", "Routes"),
-                    ("watching", "Changed"),
-                    ("hospital", "Hospital"),
-                    ("meeting", "Take it to a meeting"),
-                )
-            )
-            if at >= 0
-        )
-        + "</nav>",
-    )
+    parts.insert(lists_at, _on_this_page(body, city.name))
     # The page's first words are its bike crashes: one with a walking map too says both in
     # its title and description.
     both = found(city, WALKING_MAP) is not None
@@ -3457,6 +4065,64 @@ def city_page(
         if both
         else "",
     )
+
+
+# The city page's sections in the groups of its contents line, by heading.
+GROUPS = (
+    ("What could help", ("what-could-help",)),
+    (
+        "Where to look",
+        (
+            "unusual",
+            "walking",
+            "model",
+            "model-walking",
+            "reports",
+            "crashes",
+            "streets",
+            "walking-streets",
+            "routes",
+        ),
+    ),
+    ("Background", ("watching", "hospital", "meeting")),
+)
+
+
+# A long heading's name in the contents line, in the heading's own words.
+SHORTER = (
+    (" than similar intersections", ""),
+    (": risky intersections", ": risky"),
+    (": streets to study", ": streets"),
+    ("Walking and cycling routes", "Routes"),
+    ("Changed, still watching", "Changed"),
+    ("Bike injuries treated in hospital", "Hospital"),
+)
+
+
+def _short(heading: str) -> str:
+    for long, short in SHORTER:
+        heading = heading.replace(long, short)
+    return heading
+
+
+def _on_this_page(body: str, city: str) -> str:
+    """The city page's contents line: links to its sections in three groups, each named in its
+    heading's words (``_short``) and in the page's order. A group whose one section has the group's own name
+    is that link alone."""
+    headings = {
+        id_: (at.start(), re.sub(r"<[^>]+>", "", at[2]).strip().removesuffix(f" in {e(city)}"))
+        for at in re.finditer(r'<h2\b[^>]*?\bid="([^"]+)"[^>]*>(.*?)</h2>', body, re.S)
+        if (id_ := at[1])
+    }
+    rows = []
+    for group, sections in GROUPS:
+        here = sorted((*headings[x], x) for x in sections if x in headings)
+        if not here:
+            continue
+        links = " ".join(f'<a href="#{id_}">{_short(name)}</a>' for _, name, id_ in here)
+        alone = [name for _, name, _ in here] == [group]
+        rows.append(f"<div>{'' if alone else f'<span>{group}:</span> '}{links}</div>")
+    return f'<nav class="on-page" id="sections" aria-label="On this page">{"".join(rows)}</nav>'
 
 
 def _how_bad_biking(city: City, total: int) -> str:
@@ -6964,6 +7630,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 ("unusual", standout_places, "crash-map.html"),
                 ("model", risky_places, "crash-map.html"),
                 ("walking", walking_places, WALKING_MAP),
+                ("model-walking", walking_risky_places, WALKING_MAP),
             )
             if thumb
             and (framed := top_maps.frame(listed(city)))

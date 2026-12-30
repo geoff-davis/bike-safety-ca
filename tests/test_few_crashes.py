@@ -292,7 +292,7 @@ def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     for row in table.split("<tr>")[2:]:
         cell = row.split('data-label="Intersection">')[1]
         name = cell.removeprefix("<a ").split(">", 1)[1] if cell.startswith("<a ") else cell
-        why = row.split("<b>Why here:</b> ")[1].split("</td>")[0]
+        why = row.split('<b class="why-label">Why here:</b> ')[1].split("</td>")[0]
         few, maybe = why.startswith("2 bike crashes"), "Could still be chance." in why
         assert not (few and ("Worth looking at" in why or maybe))
         found.append((name.split(" ")[0], FEW if few else MAYBE if maybe else CLEAR))

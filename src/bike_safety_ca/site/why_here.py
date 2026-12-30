@@ -116,14 +116,24 @@ def count(crashes: int, severe: int, fatal: int, similar: str, kind: str = "bike
     return f"{said}, where similar corners average {similar}."
 
 
-def why(found: Sequence[Shared], students: int = 0, say: Mapping[str, str] = SAY) -> str:
-    """What the corner's crashes share, and the students biking through it. ``say`` has the
+def why(found: Sequence[Shared], say: Mapping[str, str] = SAY) -> str:
+    """What the corner's crashes share. ``say`` has the
     words for each pattern (``walking_corners.SAY`` for pedestrian crashes)."""
     said = "; ".join(say[p.key].format(_of(p)) for p in corner_clues.strongest(found))
-    said = f"{said[0].upper()}{said[1:]}." if said else ""
-    if students >= STUDENTS:
-        said += f" An estimated {students:,} students a day bike through."
-    return said.strip()
+    return f"{said[0].upper()}{said[1:]}." if said else ""
+
+
+def school(students: float, walking: bool) -> str:
+    """How many students a school route study has going through a corner in one mode, from
+    ``STUDENTS`` a day, as finely as its model can say; "" for fewer."""
+    if round(students) < STUDENTS:
+        return ""
+    from bike_safety_ca.site import route_links  # it imports the site build, which imports this
+
+    return (
+        f"An estimated {route_links.rounded(students):,} students a school day"
+        f" would {'walk' if walking else 'bike'} through on the way to school."
+    )
 
 
 def look(found: Sequence[Shared], control: str = "") -> list[tuple[str, Source | None]]:

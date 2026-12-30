@@ -169,9 +169,9 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     assert section.index(here) < section.index('<table class="corners"')
     assert section.index("<summary>How this is worked out</summary>") < section.index(result)
     assert "Together, the" not in page
-    # The figure once, its range in the caveat below; the line above the list counts the six.
+    # The figure once, with its range; the line above the list counts the six.
     assert page.count("2.7 times") == 1
-    assert f"The test's figure is {ranking.UNUSUAL_RANGE}." in page
+    assert f"({ranking.UNUSUAL_RANGE})." in page
     assert (
         "The evidence is stronger at 6 of these 7 intersections. The other one has had only"
         " 2 bike crashes" in section
@@ -184,11 +184,12 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
         )
     ):
         page, _ = _town(tmp_path / str(n), corners)
-        assert f"not a finding that an intersection is unsafe. {more}" in page
+        assert f'<p class="what">{more}' in page
+        assert page.count("not findings that an intersection is unsafe.") == 1
     # A city with no stand-out corner has no sentence.
     quiet = [(c[0], c[1], c[2], c[3], 0.5) for c in CORNERS]
     page, _ = _town(tmp_path / "quiet", quiet)
-    assert "Places to look first, not a finding" not in page
+    assert "The one intersection on this list" not in page
     assert "on this list have" not in page and "The evidence is stronger" not in page
     assert "No intersection in the city has more crashes than similar" in page
 
@@ -283,9 +284,9 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         streets=streets,
     )
     assert (
-        '<h2 id="streets">Streets to study</h2><p>The 3 streets to look at'
-        " first for bike crashes, by how many the crash model expects. The counts are the"
-        ' crashes police recorded from 2019 to 2020.</p><ol class="streets">'
+        '<h2 id="streets">Streets to study</h2><p>The 3 streets where we'
+        " expect the most bike crashes. The number beside each is the"
+        ' crashes police recorded there from 2019 to 2020.</p><ol class="streets">'
         "<li>Alder Street: 3 bike crashes</li><li>Birch Street: 3 bike crashes</li>"
         "<li>Cedar Street: 3 bike crashes</li></ol>"
         '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
@@ -319,14 +320,14 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
     # One part fell back on recorded crashes: ranked, with no model credited and no reason.
     page, _ = _town(tmp_path, CORNERS, streets=streets, methods=("past crashes", "model"))
-    assert "The 3 streets to look at first for bike crashes. The counts are" in page
+    assert "The 3 streets to look at first for bike crashes. The number beside each is" in page
     assert "street model" not in page and "too few" not in page.split("Streets to study</h2>")[1]
     # Both parts did: the streets with the most recorded crashes.
     page, _ = _town(tmp_path / "past", CORNERS, streets=streets, methods=("past crashes",) * 2)
-    assert "The 3 streets with the most recorded bike crashes. The counts are" in page
+    assert "The 3 streets with the most recorded bike crashes from 2019 to 2020.</p>" in page
     # No record of how they were made: said neutrally.
     page, _ = _town(tmp_path / "old", CORNERS, streets=streets, methods=None)
-    assert "The 3 streets to look at first for bike crashes. The counts are" in page
+    assert "The 3 streets to look at first for bike crashes. The number beside each is" in page
     assert "street model" not in page
 
 
@@ -359,9 +360,8 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     assert "Show rank 1</summary>" in page
     assert "has only 2 bike crashes, so none is in the table.</p>" in page
     assert (
-        " The one intersection on this list has had only 2 bike crashes, too few to be sure"
-        " it stands out. Where nothing is suggested, start with the police reports and a"
-        " visit.</p>" in page
+        "The one intersection on this list has had only 2 bike crashes, too few to be sure"
+        " it stands out.</p>" in page
     )
     assert "See these intersections on the map" in page
     assert "is not listed here" not in page
@@ -385,8 +385,9 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
     assert 'id="model"' not in page
     assert (
         '<h2 id="streets">Streets to study</h2>'
-        "<p>The street to look at first for bike crashes. The counts are the crashes police"
-        ' recorded.</p><ol class="streets"><li>Elm Street: 3 bike crashes</li></ol>' in page
+        "<p>The street to look at first for bike crashes. The number beside it is the"
+        ' crashes police recorded there.</p><ol class="streets"><li>Elm Street: 3 bike crashes</li></ol>'
+        in page
     )
     assert 'href="crash-map.html?view=streets">See the streets to study' in page
 
@@ -432,9 +433,8 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
             '<table class="corners"',
             '<details class="fold"><summary>Show rank',
             '<details class="fold how"><summary>How this is worked out</summary>',
-            "<p>In a test on the later",
             '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
-            '<p class="caveat">',
+            "<p>In a test on the later",
             '<h2 id="streets">Streets to study</h2>',
             '<h2 id="routes"',
             '<h2 id="watching">Changed, still watching</h2>',
@@ -446,9 +446,7 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     assert (
         page[section:]
         .split("</h2>", 1)[1]
-        .startswith(
-            '<p class="what">Places to look first, not a finding that an intersection is unsafe.'
-        )
+        .startswith('<p class="what">The evidence is stronger at')
     )
 
 

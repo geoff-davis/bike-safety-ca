@@ -90,7 +90,7 @@ def test_the_action_comes_first_and_the_evidence_after() -> None:
         "It was dark in 57 of the 100 bike crashes that killed or seriously hurt someone (57%)."
         " (<a href="
     ) in said
-    assert "A line with no figure for a typical city is for a pattern that is common here" in said
+    assert "No figure for a typical city means the pattern is common here" in said
     assert "Police recorded the cyclist riding on the wrong side of the road in 30%" in said
     assert "Riding on the wrong side can point to streets without a safe bike lane" in said
     assert "the police officer’s judgment" in said and "other 6 cities" in said
@@ -209,7 +209,7 @@ def test_a_report_says_what_the_city_s_page_says_and_points_to_its_table() -> No
     # Another of the same name, somewhere else, is not the place listed (RH-02).
     other = corner._replace(at=(37.2, -122.2))
     assert what_helps.report(*_said(), [corner, other], places).count("(place 3)") == 1
-    lines = re.findall(r"<li>.*?</li>", page.replace("’", "'"))
+    lines = re.findall(r"<li>.*?</li>", page.split("<details")[0].replace("’", "'"))
     assert len(lines) == 4
     assert lines == re.findall(r"<li>.*?</li>", staff.replace(" (place 3)", ""))
     assert '<a href="https://x.org/elm">Elm / Main</a> (place 3).' in staff

@@ -203,11 +203,12 @@ p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
-/* A city's page: one short row of links to its sections, above its lists. */
-nav.on-page { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem;
-  margin: .5rem 0 .75rem; font-size: 15px; }
+/* A city's page: links to its sections in three groups, a row each, above its lists. */
+nav.on-page { margin: .5rem 0 .75rem; font-size: 15px; }
+nav.on-page div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; }
 nav.on-page span { color: var(--muted); }
-nav.on-page a { display: inline-flex; align-items: center; min-height: 44px; }
+nav.on-page a { display: inline-flex; align-items: center; min-height: 30px; }
+@media (min-width: 641px) { nav.on-page a { min-height: 29px; } nav.on-page ~ h2 { margin-top: 2.1rem; } }
 /* The city page's briefing button, under its lists (#313), and its crash map's buttons. */
 p.lead-actions, p.map-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
 p.lead-actions { margin: 1.25rem 0 0; }
@@ -521,8 +522,9 @@ p.to-sections { display: none; }
   table.both tbody tr:not(.county) > :nth-child(6)::before { content: "Intersections: "; }
 
   /* City page: each corner a short stack; buttons the width of the column. */
-  p.to-sections { display: block; font-size: 14px; margin: 1rem 0 0; text-align: right; }
+  p.to-sections { display: block; font-size: 14px; margin: .5rem 0 0; text-align: right; }
   p.to-sections a { display: inline-flex; align-items: center; min-height: 44px; }
+  p.to-sections + h2 { margin-top: 1.2rem; }
   p.lead-actions a.button { flex: 1 1 100%; justify-content: center; }
   table.corners, table.corners tbody { display: block; min-width: 0; }
   table.corners thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -895,12 +897,19 @@ p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00;
 .toplist > h2 { margin: 1rem 0 .2rem; }
 .toplist > p.what { margin: 0 0 .8rem; font-size: 15px; max-width: 52em; }
 .toplist[hidden] { display: none; }
+p.lists-lead { font-size: 15px; line-height: 1.5; max-width: 52em; margin: 0 0 .6rem; }
 .seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; }
 .seg[hidden] { display: none; }
 .seg button { min-height: 44px; padding: 0 1.1rem; border: 0; background: #fff; color: var(--accent);
   font: inherit; font-weight: 600; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .seg button:focus-visible { outline: 3px solid #a85400; outline-offset: -4px; }
+/* Four choices are two rows of two on a phone: in one row they are wider than the page. */
+@media (max-width: 640px) {
+  .seg:not([hidden]):has(button:nth-of-type(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .seg button:nth-of-type(3):nth-last-of-type(2) { border-left: 0; }
+  .seg button:nth-of-type(n+3):nth-last-of-type(-n+2) { border-top: 1px solid var(--accent); }
+}
 .toplist .beside { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem;
   align-items: start; }
 .toplist .beside.alone { grid-template-columns: minmax(0, 1fr); }
@@ -1002,7 +1011,17 @@ div.examples p.example { margin: 0; }
 /* A stand-out corner's "Why here" and "Worth looking at" lines, which carry their own labels. */
 .toplist table.corners tbody td.why::before { content: none !important; }
 .toplist table.corners tbody tr > td.why { display: block; }
-td.why .look { display: block; }
+td.why .look, td.why .tags { display: block; }
+/* A street's length and its most common movement, on a line under its count. */
+ol.streets li .sub { display: block; }
+@media (min-width: 641px) { ol.streets li .sub { display: inline; } ol.streets li .sub::before { content: " · "; } }
+/* The notes on an intersection, one line under its reasons. */
+.toplist table.corners td .tags { margin-top: .15rem; }
+.toplist table.corners td .tags > * { display: inline; margin: 0; }
+.toplist table.corners td .tags > * + *::before { content: "·"; display: inline-block; margin: 0 .4em 0 .25em;
+  color: var(--muted); }
+/* Every row says why: a phone, with one row on the screen at a time, keeps the label. */
+@media (min-width: 641px) { td.why .why-label { display: none; } }
 
 /* A corner's page: a biking part and a walking part, each with its own map (corner_pages.py). */
 .corner-side { border-top: 3px solid var(--accent); margin: 1.6rem 0 0; padding-top: .2rem; }
@@ -1011,7 +1030,9 @@ td.why .look { display: block; }
 dl.clues { margin: 0; }
 dl.clues dt { font-weight: 700; }
 dl.clues dd { margin: 0 0 .6rem; }
-details.more-pages summary { padding: .7rem 0; }
+details.more-pages summary { padding: .6rem 0; }
+.toplist details.fold, .toplist details.more-pages { margin: 0; }
+.toplist > p.sub { margin: .3rem 0; }
 details.more-pages ul { columns: 18rem; column-gap: 2.5rem; padding-left: 1.2rem; }
 details.more-pages li { margin: .4rem 0; break-inside: avoid; }
 .corner-side h3 { margin: 1.2rem 0 .3rem; font-size: 1.05rem; }
@@ -1034,3 +1055,4 @@ figure.diagrams { margin: .5rem 0 1rem; max-width: 460px; }
 figure.diagrams svg { display: block; width: 100%; height: auto; background: #f6f8f7; border: 1px solid var(--line); border-radius: 6px; }
 .cyclist { color: #b52a1f; font-weight: 700; }
 .driver { color: #2563c9; font-weight: 700; }
+.what-helps li .where { display: block; }
