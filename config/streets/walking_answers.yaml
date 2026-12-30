@@ -22,6 +22,50 @@ los-altos:
   label: 'Caltrans repaved El Camino Real (State Route 82) from south of State Route 237 to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility crosswalks and accessible signals; finished by October 6, 2025.'
   counts: true
   why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
+- month: '2026-06'
+  label: 'Springer Road (Fremont Avenue to 905 Springer Road): repaved, with bike lanes with plastic posts, listed as installed by the city by June 9, 2026.'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2026-06'
+  label: 'Grant Road (Foothill Expressway to Homestead Road): bike lanes with plastic posts, listed as installed by the city by June 9, 2026.'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2026-06'
+  label: 'Main Street (Foothill Expressway to State Street): a shared-lane bike route (Class III), listed as installed by the city by June 9, 2026.'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2022-03'
+  label: 'Fremont Avenue (Grant Road to the city limit near Stevens Creek): repaved, with buffered green bike lanes and crosswalks added, in work from October 2021 to March 2022.'
+  counts: false
+  why: 'bike lanes and striping; the source does not say which corners got crosswalks'
+- month: '2023-11'
+  label: 'Covington Road (Miramonte Avenue to Grant Road): high-visibility striping and signs on the way to Blach school, in the resurfacing project awarded in October 2022, which the city reported complete by November 14, 2023.'
+  counts: false
+  why: 'striping and signs only'
+- month: '2023-11'
+  label: 'Edith Avenue (Cypress Drive to 4th Street): high-visibility striping and signs on the way to Gardner Bullis school, in the resurfacing project awarded in October 2022, which the city reported complete by November 14, 2023.'
+  counts: false
+  why: 'striping and signs only'
+- month: '2023-11'
+  label: 'Miramonte Avenue at Berry Avenue: an all-way stop, in the resurfacing project awarded in October 2022, which the city reported complete by November 14, 2023.'
+  counts: false
+  why: 'an all-way stop, which is not on the list of what counts'
+- month: '2023-11'
+  label: 'Jordan Avenue at East Portola Avenue: an all-way stop, in the resurfacing project awarded in October 2022, which the city reported complete by November 14, 2023.'
+  counts: false
+  why: 'an all-way stop, which is not on the list of what counts'
+- month: '2022-05'
+  label: 'El Monte Avenue at South Clark Avenue: an all-way stop, in the El Monte Avenue sidewalk project, mostly built by September 2021 and finished in May 2022.'
+  counts: false
+  why: 'an all-way stop, which is not on the list of what counts; the walking path ends here'
+- month: '2022-05'
+  label: 'El Monte Avenue at Mills Avenue: a flashing beacon, with a walking path on the west side of El Monte Avenue and buffered bike lanes with low rubber curbs (Almond Avenue to South Clark Avenue), mostly built by September 2021 and finished in May 2022.'
+  counts: true
+  why: 'a flashing beacon and a walking path (Los Altos council packet, August 23, 2022)'
+- month: '2025-10'
+  label: 'Los Altos Avenue at Margarita Court: the city rebuilt the Hetch Hetchy path crossing, with new curb ramps, curbs, signs and striping; in use by October 2025.'
+  counts: false
+  why: 'rebuilt curb ramps, signs and striping; no source read confirms a new or raised crosswalk'
 berkeley:
 - month: '2016-05'
   label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
