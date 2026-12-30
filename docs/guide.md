@@ -1524,6 +1524,9 @@ intersections up close, the risky intersections, the walking and biking routes,
 the county's hospital figures (bike injuries only) and three questions. The
 counts are those of the city's page, and the pictures are taken of the city's
 own maps in that build. Pedestrian and bike crashes are never added together.
+"Which intersections first?" names one of those on the deck's own stand-out
+slide: the first inside the city, or else the first, with the city-line note.
+
 The site's deck shows the same slides from several cities.
 
 - **What could help** gives up to three lines of the city page's section, in its

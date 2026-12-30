@@ -418,8 +418,8 @@ def slides(
         if deck._labelled(slide, "Bike injuries treated in hospital")
     ]
     cards: list[tuple[int, str, str, str, str]] = []  # by question, as the site's deck picks them
-    if (walk and walks_first) or (walk and not found.close):
-        c = deck._inside_first(walk)[0]
+    c, b_ = deck.first_shown(walk), deck.first_shown(bike)
+    if c and (walks_first or not b_):
         cards.append(
             (
                 1,
@@ -430,8 +430,7 @@ def slides(
                 thumb(deck.WALK_STAND_OUT, f"Stand-out intersections for walking in {city.name}"),
             )
         )
-    elif found.close:
-        b_ = found.close
+    elif b_:
         cards.append(
             (
                 1,
