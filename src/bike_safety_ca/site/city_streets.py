@@ -54,14 +54,14 @@ class Street(NamedTuple):
         return f"{said}, {self.between:,} of them between intersections" if self.between else said
 
 
-def _plain(name: str) -> str:
+def plain(name: str) -> str:
     return re.sub(movement.COMPASS_PREFIX, "", name).casefold()
 
 
 def _cross(site: Site, street: str) -> str:
     """The first other street at an intersection of ``street``."""
     names = [n.strip() for n in site.streets.split(" / ")]
-    return next((n for n in names if n and _plain(n) != _plain(street)), "")
+    return next((n for n in names if n and plain(n) != plain(street)), "")
 
 
 def ends(street: str, sites: Sequence[Site]) -> tuple[str, str] | None:
@@ -82,7 +82,7 @@ def ends(street: str, sites: Sequence[Site]) -> tuple[str, str] | None:
     along = (lambda s: s.lon) if wide > abs(first.lat - last.lat) else (lambda s: -s.lat)
     first, last = sorted((first, last), key=along)
     named = _cross(first, street), _cross(last, street)
-    return named if _plain(named[0]) != _plain(named[1]) else None
+    return named if plain(named[0]) != plain(named[1]) else None
 
 
 def _kind(crashes: Sequence[Mapping[str, Any]], walking: bool) -> tuple[str, int, int]:

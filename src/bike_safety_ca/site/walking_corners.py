@@ -8,7 +8,7 @@ What a corner's crashes share and what is worth looking at are ``report.corner_c
 import json
 import re
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -41,6 +41,7 @@ class Corner:
     beyond_chance: bool
     shared: tuple[Shared, ...] = ()
     changed: bool = False  # a street change is on record here, which the map describes
+    change: str = ""  # its dated words
     # The cities across the city line, none named or not; ``None`` for a corner inside the city.
     across: tuple[str, ...] | None = None
 
@@ -63,6 +64,8 @@ class Risky:
     crashes: int
     words: str  # the map's own sentences: the roads, the record and the estimate
     change: str = ""  # the map's dated note on a street change here
+    shared: tuple[Shared, ...] = ()  # what its crashes share, as ``Corner.shared``
+    few: bool = False  # what a corner of the other list can be: too few crashes to suggest from
 
 
 @dataclass(frozen=True)
@@ -145,6 +148,7 @@ def read(page: str) -> Walking:
             crashes=c["o"],
             words=c["w"],
             change=changes.get((c["lat"], c["lon"], c["n"]), ""),
+            shared=_shared(by[c["si"]], c["o"]) if c.get("si") is not None else (),
         )
         for c in held(page, "RANKED") or []
     )
@@ -169,6 +173,7 @@ def read(page: str) -> Walking:
                 beyond_chance="Hard to explain by chance" in c["w"],
                 shared=tuple(corner_clues.shared(here, walking=True)),
                 changed=(c["lat"], c["lon"], c["n"]) in noted,
+                change=changes.get((c["lat"], c["lon"], c["n"]), ""),
                 # An empty list is a corner on the line with no neighbour named.
                 across=tuple(c["l"]) if c.get("l") is not None else None,
             )
@@ -185,7 +190,13 @@ def read(page: str) -> Walking:
     )
 
 
-def look(corner: Corner, control: str = "") -> list[tuple[str, Source | None]]:
+def _shared(crashes: Sequence[Mapping[str, Any]], recorded: int) -> tuple[Shared, ...]:
+    """What a risky intersection's crashes share, where the map holds just the crashes its
+    list counts there."""
+    return tuple(corner_clues.shared(crashes, walking=True)) if len(crashes) == recorded else ()
+
+
+def look(corner: Corner | Risky, control: str = "") -> list[tuple[str, Source | None]]:
     """What is worth looking at for each pattern said; nothing from too few crashes."""
     if corner.few:
         return []

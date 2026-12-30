@@ -17,7 +17,7 @@ from test_walking_map import LISTED, _opened
 from test_why_here import _Page
 
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import corner_pages, walking_corners
+from bike_safety_ca.site import corner_pages, walking_corners, why_here
 from bike_safety_ca.site.walking_corners import Corner
 
 NODE = shutil.which("node")
@@ -60,6 +60,7 @@ CITY: Any = _Sample()
 
 class _Alone:
     cities = (CITY,)
+    guide = None  # so no page to link the police reports to
 
 
 SITE: Any = _Alone()
@@ -227,7 +228,10 @@ def test_a_changed_street_is_said() -> None:
     note = {"lat": 37.101, "lon": -122.1, "n": "1th Street / Main Street", "s": "noted", "t": "x"}
     assert site.STREET_CHANGED not in _list(page)
     changed = page.replace("const CHANGED=[]", f"const CHANGED={json.dumps([note])}")
-    assert site.STREET_CHANGED in _list(changed)
+    # Its dated words, or that there is one where the map has none.
+    assert '<span class="sub change-note">x</span>' in _list(changed)
+    assert site.STREET_CHANGED in _list(changed.replace('"t": "x"', '"t": ""'))
+    assert "Every intersection shown here has a street change on record." in _list(changed)
 
 
 def test_the_switch_offers_only_lists_that_are_there() -> None:
@@ -630,8 +634,30 @@ def test_the_walking_risky_list_has_the_biking_lists_form() -> None:
     assert "Our estimate" not in part and "9 pedestrian crashes and 5 car-only" in first
     assert "On foot." in first and "By bike." not in part
     assert first.count("Changed: X.") == 1
+    # The first is unchanged, so there is no earlier one to pass over.
+    assert "The first without one" not in part
+    # Below the fifth, the count alone.
+    assert rest.count("<b>Why here:</b> 9 pedestrian crashes in 2015–2026.") == 2
+    assert "Worth looking at" not in part and part.count(why_here.UNSUGGESTED) == 1
     assert "view=risk&amp;corner=37.101000,-122.100000" in first
     assert "bike" not in re.sub("<[^>]+>", "", part)
+
+
+def test_a_risky_row_says_what_its_crashes_share(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(site, "_across", lambda city, corner: None)
+    risky = _risky(1) | {"si": 1, "o": 5}
+    dark = [_crash(1) | {"lt": "D"}] * 5
+
+    def part(crashes: list[dict[str, Any]]) -> str:
+        page = _map([], crashes) + f"const RANKED={json.dumps([risky])};"
+        return site._walking_risky(SITE, CITY, walking_corners.read(page), False, dict)
+
+    said = part(dark)
+    assert "All 5 were after dark; " in said
+    assert "Worth looking at:</b> lighting" in said
+    assert why_here.UNSUGGESTED not in said
+    # Not from a map whose crashes there are not the ones counted.
+    assert "after dark" not in part(dark[:4])
 
 
 def test_the_risky_lists_go_in_the_stand_outs_order() -> None:

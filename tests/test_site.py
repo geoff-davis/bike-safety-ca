@@ -238,11 +238,12 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Highest predicted risk" not in city
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street'
-        '<span class="sub">A main road meets a connecting street. Recorded in the years used:'
-        " 3 bike crashes"
-        ' and 6 car-only crashes.</span> <a class="sub corner-page"'
-        ' href="corner/oak-avenue-main-street/index.html">Page for this'
+        ' <a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
         " intersection</a></td>" in city
+    )
+    assert (
+        '<td class="why" data-label="Why here"><b>Why here:</b> A main road meets a connecting'
+        " street. Recorded in the years used: 3 bike crashes and 6 car-only crashes.</td>" in city
     )
     # What the model saw is said in the list, once, and the road words under it (#227).
     assert "and why</h3>" not in city
@@ -1704,11 +1705,11 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     oak_page = page_of.format("oak-avenue-main-street")
     elm_page = page_of.format("elm-street-main-street")
     # In the list, with the roads and crashes the model saw, and the page says so.
-    saw = r'<span class="sub">A main road meets [^<]*: \d bike crashes and \d car-only crashes\.</span>'
+    saw = r"<b>Why here:</b> A main road meets [^<]*: \d bike crashes and \d car-only crashes\."
     for rank, to, own in ((1, to_oak, oak_page), (2, to_elm, elm_page)):
         assert re.search(
             f'<tr><td class="n" data-label="Rank">{rank}</td><td data-label="Intersection">'
-            f"{re.escape(to)}{saw} {re.escape(own)}</td>",
+            f"{re.escape(to)} {re.escape(own)}</td>(?:(?!</tr>).)*{saw}",
             city,
         )
     assert "risky intersections on the map</a>. An intersection's name opens it on the map." in city
@@ -1745,7 +1746,7 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         assert "corner=" not in old and "name opens it" not in old
         assert re.search(
             '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">'
-            f"Oak Avenue / Main Street{saw} {re.escape(oak_page)}</td>",
+            f"Oak Avenue / Main Street {re.escape(oak_page)}</td>(?:(?!</tr>).)*{saw}",
             old,
         )
         assert "See these intersections on the map</a>." in old
@@ -1779,7 +1780,7 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     assert "corner=" not in moved and "name opens it" not in moved
     assert re.search(
         '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">'
-        f"Oak Avenue / Main Street{saw} {re.escape(oak_page)}</td>",
+        f"Oak Avenue / Main Street {re.escape(oak_page)}</td>(?:(?!</tr>).)*{saw}",
         moved,
     )
     assert "See the risky intersections on the map</a>" in moved
@@ -1893,7 +1894,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     found = with_corner(elm, crashes)
     assert f"where similar corners average about 0.2. {said}" in found
     assert "<b>Worth looking at:</b> separating cyclists from right-turning drivers (<a" in found
-    assert "Where nothing is suggested" not in found
+    standouts = found[found.index('id="unusual"') : found.index('id="model"')]
+    assert "Where nothing is suggested" not in standouts
     # Two crashes alike are too few: the row keeps its count alone. A map whose list is
     # numbered otherwise is read as the site lists it (``as_listed``), so it says the same.
     page = with_corner(elm, [{"si": 3, "y": 2020, "pk": turning}] * 2)
@@ -1914,7 +1916,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     )
     # In the risky list too (its cells labelled for a phone).
     assert said in page
-    assert page.count('<td data-label="Intersection">unnamed<span class="sub">') == 2
+    assert page.count('<td data-label="Intersection">unnamed') == 2
     assert page.count("unnamed") == 2 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
