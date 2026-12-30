@@ -595,6 +595,24 @@ region, Cupertino and overall deck pages. Uploaded once, with the `upload` and
 addresses, its scripts); 139 old and short addresses lead to a page; and 154 report,
 briefing, residents', slides and findings addresses return 404.
 
+Published on 2026-12-30 at 18:37 UTC, from main `a2c9b05`: deployment `caa01be8`;
+the one before it, `7d7aac0f`, is the rollback. The biking maps' key shows a picture and
+its meaning for each mark on a crash diagram, in place of one gray sentence, and the
+walking maps' key says what "+2 more" counts (PR 619); "How to use this site" says so
+too. Both maps are remade for all 22 cities with that key (PR 621): the crashes, the
+rankings and the lists are the same as before. 1,098 pages, 749 of them corners;
+`site/published-corners.txt` is unchanged. Built from the files of the merged main and
+checked before the upload: no report, briefing or findings files (`site/publishable.py`);
+`noindex` in `_headers`; all 749 corner addresses published before and all 1,097
+addresses of the live sitemap present; the new key, open on Oakland's biking and walking
+maps at 412, 820 and 1280 px, with nothing cut off; and the phone count equal in every
+view on both maps of six cities. The Finnish key was not looked at in a browser: no city
+on the site uses it, and the tests cover its words. Uploaded once, with the `wrangler`
+command of `make publish`. Checked live: all 1,098 pages and 429 other files match the
+build, apart from what Cloudflare adds or hides (email addresses, its scripts); the same
+counts and keys; 139 old and short addresses lead to a page; and 154 report, briefing,
+residents', slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
