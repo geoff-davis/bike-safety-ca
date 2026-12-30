@@ -34,6 +34,19 @@ Since October 2022, the diagnosis codes hospitals use can name an **electric (as
 
 EpiCenter counts a visit once under each cause it is coded with, so a table split by cause adds up to a little more than the number of visits. CDPH confirmed this in November 2026. Where the pages give rates, they use EpiCenter's tables of unique visits, which count each visit once. Where they split by cause, such as e-bike or motor vehicle, the figures are shares of coded injuries.
 
+## Pages that also cover walking
+
+Some county pages also show people hurt while walking. So far that is Santa Clara County. Walking and biking are shown side by side and never added together.
+
+- **Hospital figures for pedestrians** come from EpiCenter's group "MVT-Pedestrian": people on foot hit by a motor vehicle in traffic. The rates by age and by race and ethnicity also include "Pedestrian, Other", such as driveway and parking-lot crashes, because EpiCenter's county tables for those were taken with both groups together. EpiCenter counts people on scooters, skateboards and wheelchairs as pedestrians.
+- **Two places of counting.** Figures are given for people who live in the county, and for people treated at hospitals in it.
+- **Police figures** come from the California Crash Reporting System (CCRS), for crashes in the county from 2022 to 2024. A person counts if the report says they were hurt or killed while walking or cycling and a motor vehicle was involved. Crashes with only property damage are left out. A crash with more than one report is counted once, from the report that replaced the others. People killed are counted separately from people hurt.
+- **Cities with missing reports** are marked, using the same check as the city pages.
+- **Rates by race and ethnicity** are given only for groups with no hidden counts and at least 50 cases in two years. They come with the 95% range for chance. The counts are not shown. Residents are from the Census Bureau's 2024 county estimates.
+- **What cities could do** lists a step only where that county's figures support it.
+
+Police and hospital figures are never combined, and one is not used to correct the other.
+
 ## Why the figures are by county and statewide, not by city
 
 EpiCenter's smallest area is the county, and the county is where the patient **lives**, not where the crash happened. The records have no city, ZIP code, street or crash location. So the site can show hospital figures for a county, such as Santa Clara County or San Francisco County, and for all of California, but not for a single city or intersection.
