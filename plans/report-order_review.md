@@ -3,8 +3,8 @@
 ## Current state
 
 - Status: complete
-- Next action: none (accepted in round 2)
-- Base commit: `f20d9b67389e2e68dfc59b4375782f88fedf1efa` (branch `report-help`, pull request 611, accepted); snapshot: `/tmp/bsc-review/report-order-r2/`
+- Next action: none (report-order-2 accepted in round 1)
+- Base commit: `83a21b6ce50cb730fbf755138f4c6a2e0541f481` (main, with 610 and 611); snapshot: `/tmp/bsc-review/report-order-r3/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -89,4 +89,24 @@
 - RO-01 resolved. The threshold uses whole crash counts from the entries and includes exactly one third regardless of how the crashes are distributed.
 - RO-02 resolved. Both versions name the places directly from the Safe Routes step, including when another step takes priority on a card. No blocking findings remain.
 - Verification: The reverse patch check and all 224 focused tests passed across test_actions.py, test_crash_scale.py, test_report_align.py and test_report_edits.py, including four Chrome tests run separately. I also checked the one-third boundary and place numbers with synthetic staff and residents' facts. I did not rebuild real reports.
+- Verdict: accepted
+
+## Handoff, report-order-2, round 1 (at most 3)
+
+- Tree: `2fb9ebafbc0a798fdeecf2cf4c2fa45b3eeaaf31`
+- Why again: pull request 611, which this was built on, merged to main as one squashed commit,
+  after 610 (the tour decks). The branch took in 611's last commit, a clean merge that brought
+  610, then main, whose files are the same as that commit's. Git saw the squashed commit as a
+  conflict, so that second merge kept the branch's files.
+- To check: `staged.diff` is this tree against main. It should be the change accepted in
+  report-order-1 round 2 and nothing else: nothing of 610 or 611 undone.
+- No line of this change was edited since that acceptance.
+- Verification: `tests/test_crash_scale.py`, `tests/test_actions.py`,
+  `tests/test_report_align.py`, `tests/test_deck.py`, `tests/test_deck_both.py`: 292 passed.
+
+## Verdict, report-order-2, round 1
+
+- Tree: 2fb9ebafbc0a798fdeecf2cf4c2fa45b3eeaaf31
+- No blocking findings. The diff against main contains the previously reviewed report ordering, RO-01 and RO-02 fixes, related tests and the review record. I found no rollback of #610 or #611. The tour deck labels and the staff, residents' and briefing sections remain in place.
+- Verification: The reverse patch check passed and all seven changed files matched the diff's resulting blob IDs. All 309 tests passed across test_actions.py, test_crash_scale.py, test_report_align.py, test_deck.py, test_deck_both.py and test_what_helps.py, including four Chrome tests run separately. I checked the supplied diff and snapshot without accessing merge parents or rebuilding real reports.
 - Verdict: accepted
