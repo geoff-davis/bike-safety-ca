@@ -85,38 +85,42 @@ class Line(NamedTuple):
     source: Source | None
     serious: int  # crashes of the pattern that killed or seriously hurt someone
     stands_out: bool
+    crashes: int  # of its severity, those whose report leaves the pattern unsaid too
 
     def evidence(self, walking: bool) -> str:
-        """The pattern in a sentence or two, its share here and in a typical city."""
+        """The pattern in a sentence or two: its share here and in a typical city where it sets
+        the city apart, else how many of the crashes have it, with no other city's figure."""
         key, share = self.found.key, percent(self.found.share)
+        counted = f"{self.found.has:,} of the {self.found.total:,}"
         crashes = f"{patterns.WHO[walking]} crashes"
+        # Fewer than all the crashes of the severity: which they are is said with the count.
+        known = ""
+        if self.found.total < self.crashes:
+            how = "how light it was" if key == "dark" else "how the driver was moving"
+            known = f" where the report says {how}"
         after = ""
-        # Said in words, so a line further down still shows what most of the worst crashes were.
-        most = key in patterns.SERIOUS and round(100 * self.found.share) > 50
-        of, much = ("most of", f" ({share})") if most else (f"{share} of", "")
-        if isinstance(key, tuple):
+        if isinstance(key, tuple):  # said only where it stands out (``choose``)
             said = f"Police recorded {violations.WORDS[key]} in {share} of {crashes}"
             if key == _by("05", _C):
                 after = (
                     " Riding on the wrong side can point to streets without a safe bike lane or"
                     " crossing."
                 )
-        elif key == "dark":
-            said = f"It was dark in {of} the {crashes}{patterns.HURT}{much}"
         else:
-            worst = key in patterns.SERIOUS
-            said = (
-                f"A driver was {patterns.MOVES[key]} in {of}"
-                f" {'the ' if worst else ''}{crashes}{patterns.HURT if worst else ''}{much}"
-            )
-        usual = self.found.typical
-        if usual is None:
+            what = "It was dark" if key == "dark" else f"A driver was {patterns.MOVES[key]}"
+            if key not in patterns.SERIOUS:
+                of = f"{share} of {crashes}" + ("" if self.stands_out else f" ({counted}{known})")
+            elif not self.stands_out:
+                of = f"{counted} {crashes}{patterns.HURT} ({share}){known and f',{known}'}"
+            # In words, so a line further down still shows what most of the worst crashes were.
+            elif round(100 * self.found.share) > 50:
+                of = f"most of the {crashes}{patterns.HURT} ({share})"
+            else:
+                of = f"{share} of the {crashes}{patterns.HURT}"
+            said = f"{what} in {of}"
+        if not self.stands_out or self.found.typical is None:
             return f"{said}.{after}"
-        if percent(usual) == share:
-            return f"{said}, the same as in a typical city here.{after}"
-        if usual > self.found.share:
-            return f"{said}. That is less than in a typical city here ({percent(usual)}).{after}"
-        return f"{said}. In a typical city here it is {percent(usual)}.{after}"
+        return f"{said}. In a typical city here it is {percent(self.found.typical)}.{after}"
 
 
 def choose(cities: Cities, id: str, walking: bool) -> list[Line]:
@@ -143,7 +147,14 @@ def choose(cities: Cities, id: str, walking: bool) -> list[Line]:
         large.sort(key=lambda f: -f.share)
         if best := (over or large)[:1]:
             found.append(
-                Line(way.action, best[0], way.source, here.bad.has[best[0].key], bool(over))
+                Line(
+                    way.action,
+                    best[0],
+                    way.source,
+                    here.bad.has[best[0].key],
+                    bool(over),
+                    here.of(best[0].key).of["all"],
+                )
             )
     right = [line for line in found if not walking and line.action == RIGHT]
     again = [line for line in found if not walking and line.found.key in AGAIN]
@@ -232,6 +243,10 @@ def _fold(count: int, said: Iterable[tuple[bool, Line]]) -> str:
         " typical.",
         "Patterns more common here come first. Within each group, first is the pattern in the"
         " most crashes that killed or seriously hurt someone, then the one in the most crashes.",
+        "A line with no figure for a typical city is for a pattern that is common here, but not"
+        " clearly more common than in the other cities."
+        if any(not line.stands_out for _, line in lines)
+        else "",
         "Shares for how a driver was moving are of crashes with one driver and one other person,"
         " where the police report says how the driver was moving."
         if keys & {*patterns.MOVES}

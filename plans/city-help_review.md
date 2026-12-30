@@ -130,3 +130,31 @@
 - No blocking findings. Standout patterns come first, with serious and total crash counts breaking ties within each group. Only darkness and going straight use “most” when the displayed share exceeds 50%. Equal displayed shares still read as equal.
 - Verification: 55 focused tests passed across test_what_helps.py, test_patterns.py and test_city_fold.py. The reverse patch check and 36 synthetic cases covering rounding and missing comparisons passed. I did not rebuild city pages.
 - Verdict: accepted
+
+## Loop city-help-4: a new change the user asked for, at most 3 rounds
+
+- Base commit: `55eaa144b293099c3bf3327ef9571fed3027e254`, the change accepted in round 5. Same reviewer.
+  Expires (UTC): 2026-12-30T06:07:52Z
+
+## Handoff, round 6
+
+- Tree: `d38949547cc76345e36a7ba6a88fdc51a3ae5790`
+- Tier: Standard
+- Intended behavior: a line gives the typical city's figure only where its pattern stands out
+  (`stands_out`). A line that is only common gives counts and no other city's figure: "in 26 of
+  the 42 pedestrian crashes that killed or seriously hurt someone (62%), where the report says how
+  the driver was moving"; for a pattern measured on all crashes, "in 51% of pedestrian crashes
+  (113 of the 220 where the report says how the driver was moving)". The fold says what a line
+  without a comparison means. This replaces round 5's "That is less than in a typical city".
+- Changed areas: `site/what_helps.py` (`Line.crashes`, `Line.evidence`, `_fold`),
+  `docs/guide.md`, `tests/test_what_helps.py` (expected words follow the change).
+- Settled decisions (do not re-report): no comparison on common lines, by the user's word; the
+  fold, not the line, says that movement is of crashes with one driver and one other person.
+- Verification: `make check` passed. The text was made again for all 22 cities.
+
+## Verdict, city-help-4, round 6
+
+- Tree: d38949547cc76345e36a7ba6a88fdc51a3ae5790
+- No blocking findings. Only standout patterns show the typical city's share. Common patterns give counts using the correct severity and reporting denominators. The fold explains missing comparisons when a common pattern appears.
+- Verification: 55 tests passed across test_what_helps.py, test_patterns.py and test_city_fold.py. The reverse patch check passed. Synthetic biking and walking cases reproduced 26 of 42 (62%) and 113 of 220 (51%) with no peer data, and omitted the reporting qualifier for complete lighting data. I did not rebuild city pages.
+- Verdict: accepted

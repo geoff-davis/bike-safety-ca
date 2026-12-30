@@ -86,9 +86,10 @@ def test_the_action_comes_first_and_the_evidence_after() -> None:
         " right in 41% of bike crashes. In a typical city here it is 20%. (<a href=" in said
     )
     assert (
-        "It was dark in most of the bike crashes that killed or seriously hurt someone (57%), the"
-        " same as in a typical city here."
+        "It was dark in 57 of the 100 bike crashes that killed or seriously hurt someone (57%)."
+        " (<a href="
     ) in said
+    assert "A line with no figure for a typical city is for a pattern that is common here" in said
     assert "Police recorded the cyclist riding on the wrong side of the road in 30%" in said
     assert "Riding on the wrong side can point to streets without a safe bike lane" in said
     assert "the police officer’s judgment" in said and "other 6 cities" in said
@@ -97,22 +98,47 @@ def test_the_action_comes_first_and_the_evidence_after() -> None:
     assert 'id="patterns"' in said and 'id="kinds"' in said
 
 
-def test_a_share_under_the_typical_one_is_said_to_be_less() -> None:
+def test_another_citys_figure_is_given_only_where_the_pattern_stands_out() -> None:
+    def said(here: patterns.City, usual: patterns.City) -> dict[Any, str]:
+        lines = what_helps.choose(_cities(here, usual, True), "here", True)
+        return {x.found.key: x.evidence(True) for x in lines}
+
+    # Under the typical share, over it but not clearly, and the same: none is compared.
     here = _city({"turn": 45}, {"straight": 62, "dark": 50})
-    usual = _city({"turn": 50}, {"straight": 69, "dark": 40})
-    said = {
-        x.found.key: x.evidence(True)
-        for x in what_helps.choose(_cities(here, usual, True), "here", True)
+    usual = _city({"turn": 50}, {"straight": 60, "dark": 50})
+    assert said(here, usual) == {
+        "straight": "A driver was going straight in 62 of the 100 pedestrian crashes that killed"
+        " or seriously hurt someone (62%).",
+        "dark": "It was dark in 50 of the 100 pedestrian crashes that killed or seriously hurt"
+        " someone (50%).",
+        "turn": "A driver was turning left or right in 45% of pedestrian crashes (45 of the 100).",
     }
-    assert said == {
+    # A report that does not say is in neither figure, and the line says so.
+    for counts in here:
+        counts.of["all"] = 103
+    assert said(here, usual) == {
+        "straight": "A driver was going straight in 62 of the 100 pedestrian crashes that killed"
+        " or seriously hurt someone (62%), where the report says how the driver was moving.",
+        "dark": "It was dark in 50 of the 100 pedestrian crashes that killed or seriously hurt"
+        " someone (50%), where the report says how light it was.",
+        "turn": "A driver was turning left or right in 45% of pedestrian crashes (45 of the 100"
+        " where the report says how the driver was moving).",
+    }
+    # Clearly more common than elsewhere: compared, and "most" only over half.
+    here = _city({"turn": 80}, {"straight": 90, "dark": 50})
+    usual = _city({"turn": 40}, {"straight": 50, "dark": 20})
+    assert said(here, usual) == {
         "straight": "A driver was going straight in most of the pedestrian crashes that killed or"
-        " seriously hurt someone (62%). That is less than in a typical city here (69%).",
-        # Half is not most.
+        " seriously hurt someone (90%). In a typical city here it is 50%.",
         "dark": "It was dark in 50% of the pedestrian crashes that killed or seriously hurt"
-        " someone. In a typical city here it is 40%.",
-        "turn": "A driver was turning left or right in 45% of pedestrian crashes. That is less"
-        " than in a typical city here (50%).",
+        " someone. In a typical city here it is 20%.",
+        "turn": "A driver was turning left or right in 80% of pedestrian crashes. In a typical"
+        " city here it is 40%.",
     }
+    # With every line compared, the fold has no word on lines that are not.
+    assert "A line with no figure" not in what_helps.section(
+        _cities(here, usual, True), "here", "Here"
+    )
 
 
 def test_no_section_with_nothing_to_say() -> None:
