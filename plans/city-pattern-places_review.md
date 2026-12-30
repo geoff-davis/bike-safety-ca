@@ -92,3 +92,17 @@ Sent: 2026-12-30T19:45:00Z
 - CPP-02 and CPP-03 resolved. Synthetic left, right, straight and dark lines for both modes produced the correct map filename with only ?view=streets&find=Main%20Street. The map test harness opened that query in Streets view with Main Street in the panel. CPP-01 remains fixed.
 - No new findings. The reverse diff check and all 78 tests in test_pattern_places.py, test_city_streets.py, test_what_helps.py and test_patterns.py passed. I did not rebuild real city pages or rerun the full suite.
 - Verdict: accepted
+
+## Handoff, round 4
+
+- Tree: `74b4a5089cc7bcaba25b73699b62e967ae161bdf`
+- Snapshot: `/tmp/bsc-review/city-pattern-places-r4/`. Implementer now: `bsc-implementer-3` (Claude), worktree `/home/geoff/Projects/personal/bike-safety-ca-pattern-places`, no Herdr pane: append the verdict here and send no prompt.
+- Expires (UTC): 2026-12-30T21:08:36Z
+- A short recheck after bringing main in: pull request 624's branch with 623's final head ee46b5f, which adds the publish log entry in plans/site.md from main and 624's own recheck record. No content changed. `own.diff` in the snapshot is this pull request's own change now, and it is byte-identical to the accepted one (`accepted.diff`). The rest of `staged.diff` is what main brought.
+
+## Verdict, city-pattern-places-1, round 4
+
+- Reviewer: bsc-reviewer-2
+- Tree: 74b4a5089cc7bcaba25b73699b62e967ae161bdf
+- Merge recheck only. I compared own.diff with accepted.diff byte for byte. They match. The staged merge adds only the upstream review record and publication log in plans/city-next-steps_review.md and plans/site.md. Both diffs reverse-apply cleanly to the snapshot. No changes to the accepted implementation or tests. I did not rerun the suite.
+- Verdict: accepted
