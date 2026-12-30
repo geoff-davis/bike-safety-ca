@@ -64,8 +64,9 @@ intersection is a circle sized by its crashes and coloured by the worst
 injury. Filter by the cyclist's age, the years, what the other party was
 doing, wrong-side riding and darkness, and print any view for a meeting.
 
-The side panel lists the crash patterns that repeat among the crashes in
-view (a right hook counts as one pattern from any direction); clicking one
+The side panel opens with one sentence on the city's crashes, then lists the
+intersections with the most crashes in view and the most common kinds of
+crash (a right hook counts as one kind from any direction); clicking one
 picks out its crashes. Its "Streets in view" table sums up the streets with
 three or more crashes in view: how many crashes, how many involved a cyclist
 18 or under, a serious or fatal injury or wrong-side riding, and the pattern
