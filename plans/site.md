@@ -535,6 +535,29 @@ residents', slides and findings addresses return 404. Known gap: on a phone, the
 under the years in the Risky, Stand-out and Streets views includes crashes just beyond
 the city line, so it is higher than the Recorded crashes view's; a fix is on its way.
 
+Published on 2026-12-30 at 03:07 UTC, from main `69fa076`: deployment `5406ea72`;
+the one before it, `823379e6`, is the rollback. On phones the count under the years in
+the Risky, Stand-out and Streets views now counts the city's crashes, as the Recorded
+crashes view does, and names the city, which closes the gap noted above. The key starts
+closed up to 1,000 px wide, and the key and the scale bar stand above the credits
+(PR 605). Corner pages, decks and city pages say where an intersection has a traffic
+signal and suggest what fits one (PR 601). The street data page lists what a city can
+do, most useful first (PR 603). All 22 biking and 22 walking maps were remade (folders
+`_2026-12-29c`, PR 606): every crash, ranking and list is the same as before, and so is
+the text of the 109 PDFs. 1,098 pages, 749 of them corners; `site/published-corners.txt`
+is unchanged by this publish. Built from the files of the merged main and checked before
+the upload: no report, briefing or findings files (`site/publishable.py`); `noindex` in
+`_headers`; all 749 corner addresses published before and all 1,097 addresses of the
+live sitemap present; no broken link among 30,086 inside the site; the pages of the last
+publish at 412 and 1280 px, with the street data page and three corners with a signal;
+the phone count equal in every view on both maps of six cities; and the key at 768, 820,
+1024 and 1280 px, in reach and clear of the credits. Uploaded once, with the `wrangler`
+command of `make publish`. Checked live: all 1,098 pages and 431 other files match the
+build, apart from what Cloudflare adds or hides (email addresses, its scripts); the same
+counts, key sizes and pages; the filter button, the years and the biking and walking
+switch; 139 old and short addresses lead to a page; and 154 report, briefing,
+residents', slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
