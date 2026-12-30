@@ -35,6 +35,7 @@ WORDS = {
         "dark": "After dark",
         "left": "The driver was turning left",
         "turn": "The driver was turning",
+        "straight": "The driver was going straight",
         "signal": "Someone ran a light or stop sign",
         "child": "Someone 18 or under was involved",
     },
@@ -96,11 +97,13 @@ def common(
     above: set[str],
     violation: violations.Violation | None = None,
     note: str = "",
+    signal: str = "",
 ) -> str:
     """What a corner's crashes have in common, each beside its share at the city's other
     intersections, then its most common ``violation``, with what is said of it there
     (``note``). A violation for running a light or stop sign takes the place of the line
-    that someone did: it says the same of the same crashes, and who."""
+    that someone did: it says the same of the same crashes, and who. ``signal``: whether the
+    corner has a traffic signal, in words (``corner_clues.signal_said``)."""
     items = []
     for p in found:
         if p.key == "signal" and violation is not None and violation.cause == violations.SIGNALS:
@@ -122,6 +125,8 @@ def common(
         items.append(violations.line(violation, city, _rate(violation.share), note))
     if not items:
         return ""
+    if signal:
+        items.append(f"<li>{e(signal)}</li>")
     return f'<h3>What the crashes have in common</h3><ul class="common">{"".join(items)}</ul>'
 
 
