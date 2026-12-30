@@ -4647,6 +4647,8 @@ LEGACY_IDS = {
         "corners-with-unusually-many-crashes",
     ),
     "intersections-on-the-city-boundary": ("corners-on-the-city-line",),
+    "what-a-city-can-do": ("what-a-city-can-publish",),
+    "2-send-us-your-finished-projects": ("send-us-your-finished-projects",),
 }
 
 

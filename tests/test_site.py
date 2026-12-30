@@ -2048,6 +2048,27 @@ def test_the_street_data_page_names_the_site_s_contact_and_crash_credits() -> No
     assert "](street-data.html)" in (folder / site.GUIDE).read_text()
 
 
+def test_the_street_data_page_keeps_its_older_links_working() -> None:
+    """Its sections were renamed and put in a new order: links to them must still land."""
+    page = site._render((Path(__file__).parents[1] / "site" / site.STREET_DATA).read_text())
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))
+    for old in (
+        "what-this-site-is-made-from",
+        "why-it-matters-a-crosswalk-that-was-mapped",
+        "what-a-city-can-publish",
+        "send-us-your-finished-projects",
+        "licensing-let-openstreetmap-use-it",
+        "how-to-fix-openstreetmap",
+        "tags-for-crossings",
+        "tags-for-bike-lanes",
+        "finding-work-and-finding-people",
+        "tell-us",
+    ):
+        assert old in ids, old
+    assert set(re.findall(r'href="#([^"]+)"', page)) <= set(ids)
+
+
 def test_phones_show_each_city_s_years_on_a_line_of_their_own() -> None:
     """Phones hid the years, so a city whose records end early looked current (#225).
     They lead the line under the name, before the links."""
