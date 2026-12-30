@@ -613,6 +613,27 @@ build, apart from what Cloudflare adds or hides (email addresses, its scripts); 
 counts and keys; 139 old and short addresses lead to a page; and 154 report, briefing,
 residents', slides and findings addresses return 404.
 
+Published on 2026-12-30 at 21:30 UTC, from main `adfa0f9`: deployment `e35ab695`;
+the one before it, `caa01be8`, is the rollback. The city pages list risky intersections
+and streets to study for walking, as they do for biking (PR 623); give next steps on the
+lists of intersections and the route priorities (PR 624); name the places behind each line
+of "What could help" (PR 625); and say each caution once, with the links at the top in
+groups (PR 626). "Improve the street data" has a new section, "How to ask about police
+reports" (PR 624). PR 620, which came in too, changes the private reports, which
+are not on the site. No map was remade. 1,098 pages, 749 of them corners, at the same
+addresses as before: `site/published-corners.txt` is unchanged. Against the build
+published before, the 22 city pages, that how-to page, the style sheet and the search
+index changed, 21 pictures were added (the walking risky lists; Pleasanton has too few
+pedestrian crashes to rank), and 13 pictures of maps differ by a few pixels. Checked
+before the upload: no report, briefing or findings files (`site/publishable.py`);
+`noindex` in `_headers`; every address published before present; no broken link on the
+changed pages; and six city pages at 1200 and 390 px, with no sideways scroll. Uploaded
+once, with the `wrangler` command of `make publish`. Checked live: all 1,546 files match
+the upload, apart from what Cloudflare adds or hides (email addresses, its scripts), each
+sent with `noindex`; Oakland's two crash maps, deck and one intersection page open with no
+errors; 139 old and short addresses lead to a page; and 154 report, briefing, residents',
+slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
