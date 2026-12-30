@@ -1331,6 +1331,17 @@ def test_the_briefing_fills_two_pages_where_it_can(
     ]
     # BF-01: the print kept is the one measured to fit, matching the page (no reprint).
     assert printed.read_text() == target.read_text()
+    # What could help stands in for what the listed intersections' crashes share where it
+    # fits, and gives way to that where it does not.
+    helped = {**held, "helps": {"briefing": "<section>What could help</section>"}}
+    both = city_report.briefing(helped, "December 2026", pictures=pictures)
+    assert {"patterns", "helps"} <= set(city_report.filled(both))
+    for room["left"], size["helps"], said in ((4, 4, "helps"), (4, 5, "patterns")):
+        target.write_text(both)
+        build.print_briefing(target)
+        shown = city_report.filled(target.read_text())
+        assert said in shown and len({"patterns", "helps"} & set(shown)) == 1
+        assert {"placenotes", "count", "names"} <= set(shown)
     # All of them, when they fit.
     target.write_text(page)
     room["left"] = 99
@@ -1609,10 +1620,10 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # The school routes are said on each card, so there is no section of them.
     routed = city_report.body(held, "December 2026", has_routes=True)
     assert "Children's routes" not in page and "Children's routes" not in routed
-    # The patterns follow the corners they describe, before anything else.
-    if held["patterns"]:
-        assert "What the crashes at these intersections have in common" in page
-        assert '</ol><section class="patterns">' in page
+    # What the crashes have in common is said in "What could help", with what to do about
+    # it, and no longer in a section of its own (the briefing keeps it where that is left out).
+    assert "What the crashes at these intersections have in common" not in page
+    assert '<section class="patterns">' not in page
     # The rule says it (report-wording pass, 2026-12-20: the limits' own bullet repeated it).
     assert "compared with each other, never with other cities" in page
     # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
@@ -1698,7 +1709,8 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     if held["patterns"]:
         # The intersections lead each line ("at 4 of the 5 intersections, in ..."), Geoff
         # 2026-12-13. Six: the 2-crash corner is listed too since 2026-12-20.
-        assert " of the 6 intersections, in " in page and "listed places" not in page
+        shared = city_report.briefing(held, "December 2026")
+        assert " of the 6 intersections, in " in shared and "listed places" not in shared
     # CRP-04: a priority place with its optional words missing still renders.
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
@@ -1738,17 +1750,18 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
             "patterns.left": {"value": 3, "text": "3"},
         }
     )
+    # (The briefing's list: the full report's went to "What could help".)
     held["patterns"] = [one] * (city_report.PATTERNS + 3)
-    page = city_report.body(held, "December 2026")
+    page = city_report.briefing(held, "December 2026")
     assert page.count("<strong>Dusk</strong>") == city_report.PATTERNS
     assert "3 more patterns were found. They are not listed here." in page
     held["patterns"] = [one] * (city_report.PATTERNS + 1)
     held["numbers"]["patterns.left"] = {"value": 1, "text": "1"}
-    assert "1 more pattern was found. It is not listed here." in city_report.body(
+    assert "1 more pattern was found. It is not listed here." in city_report.briefing(
         held, "December 2026"
     )
     held["patterns"] = [one] * city_report.PATTERNS
-    assert "not listed here" not in city_report.body(held, "December 2026")
+    assert "not listed here" not in city_report.briefing(held, "December 2026")
     # A figure the facts do not hold is an error, never a number made up on the page.
     del held["numbers"][first["bike_crashes"]]
     with pytest.raises(KeyError, match="the facts hold no figure"):
@@ -3499,12 +3512,8 @@ def test_crash_kinds_and_streets_to_study_in_the_report(tmp_path: Path) -> None:
     assert kinds[0]["listed"] and kinds[0]["entry"]
     # No street table for the city: no streets to study.
     assert held["streets_to_study"] == []
+    # Said in "What could help" (``site/what_helps.py``), not in a list of its own.
     page = city_report.body(held, "December 2026")
-    assert "Intersections where one kind of crash is unusually common" in page
-    assert (
-        "police recorded how the crash happened for 6 bike crashes. In 5 of them, a car or truck"
-        " was turning right."
-    ) in page
     assert "Streets to study" not in page
 
     table = city.folder / "corridors" / "corridor_forecast_cyclists_city.csv"
@@ -3540,32 +3549,30 @@ def test_crash_kinds_and_streets_to_study_in_the_report(tmp_path: Path) -> None:
     ) in page
 
 
-def test_crash_kind_at_every_crash_reads_as_all() -> None:
-    from bike_safety_ca.site import city_report
+def test_what_could_help_opens_the_reports_and_the_table_ends_the_full_one(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report, city_report
 
-    numbers = F.Numbers()
-    kind = {
-        "id": "kind.1",
-        "name": "Elm Street / Main Street",
-        "lat": 37.0,
-        "lon": -122.0,
-        "kind": "car or truck right turn",
-        "crashes": numbers.add("kind.1.crashes", 4),
-        "of": numbers.add("kind.1.of", 4),
-        "city_share": numbers.add("kind.1.city_share", 0.1, "10%"),
-        "listed": False,
-        "entry": None,
-    }
-    held = {
-        "crash_kinds": [kind],
-        "numbers": numbers.held,
-        "city": {"id": "town", "name": "Exampleton"},
-    }
-    text = city_report._kinds(city_report.Facts(held), {})
-    assert (
-        "police recorded how the crash happened for 4 bike crashes. In all 4, a car or truck was"
-        " turning right."
-    ) in text
+    said = {"staff": "[S]", "residents": "[R]", "briefing": "[B]"}
+    held = F.facts(_city(tmp_path)) | {"helps": said, "compared": "[T]"}
+    staff = city_report.body(held, "December 2026")
+    order = [
+        "What this report finds",
+        "[S]",
+        '<ol class="corners',
+        "How the list was made, and its limits",
+        "[T]",
+        "<h2>Sources",
+    ]
+    assert sorted(order, key=staff.index) == order
+    own = advocate_report.body(held, "December 2026", {})
+    assert own.index("[R]") < own.index("How to raise this")
+    assert "[S]" not in own and "[T]" not in own
+    # What the crashes share is said there in both, and in the briefing alone otherwise.
+    assert held["patterns"] and "have in common" not in staff + own
+    # In the briefing only while it still prints on two pages.
+    brief = city_report.briefing(held, "December 2026")
+    assert "[B]" in brief and "helps" in city_report.filled(brief)
+    assert "[B]" not in city_report.plain(brief)
 
 
 def test_excess_kinds_counts_every_city_kind_at_a_tested_corner() -> None:

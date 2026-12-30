@@ -1359,21 +1359,21 @@ def kind_corners(site: Site, city: City, up: str = "") -> list[what_helps.Corner
     data = corner_pages.held(city, site)
     pages = corner_pages.by_place(city, site, on_foot(city))
     controls = why_here.controls(city.id)
-    out = []
+    out: list[what_helps.Corner] = []
     for mark in marks:
         spot = {"lat": mark["lat"], "lon": mark["lon"]}
         rows = corner_pages._within(corner_history.crashes(data, spot), ranked_years(city))
         page = corner_pages.href_at(pages, mark["n"], mark["lat"], mark["lon"])
-        out.append(
-            what_helps.corner(
-                mark["n"],
-                up + (page or f"crash-map.html?corner={mark['lat']},{mark['lon']}"),
-                mark["k"],
-                rows,
-                controls.get(mark["n"], ""),
-            )
+        found = what_helps.corner(
+            mark["n"],
+            up + (page or f"crash-map.html?corner={mark['lat']},{mark['lon']}"),
+            mark["k"],
+            rows,
+            controls.get(mark["n"], ""),
         )
-    return [c for c in out if c is not None]
+        if found is not None:
+            out.append(found._replace(at=(float(mark["lat"]), float(mark["lon"]))))
+    return out
 
 
 def study_streets_top(city: City, n: int = 3) -> list[str]:
@@ -5772,7 +5772,7 @@ def print_briefing(page: Path, name: str = "") -> Path:
     text = page.read_text()
     found = city_report.filled(text)
     labels = [label for label in city_report.LABELS if label in found]
-    parts = [part for part in found if part not in labels]
+    parts = [part for part in found if part not in labels and part != city_report.LATE]
     best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
 
     def fits(kept: list[str]) -> tuple[bool, Path, int]:
@@ -5793,7 +5793,14 @@ def print_briefing(page: Path, name: str = "") -> Path:
             best = (shown, target.read_bytes())
         return pages <= BRIEF_PAGES, target, pages
 
-    ok, target, pages = fits(found)
+    late = city_report.LATE
+
+    def with_late(held: list[str]) -> list[str]:
+        """What could help stands in for what the listed intersections' crashes share."""
+        return [part for part in held if part != city_report.REPLACED] + [late]
+
+    everything = with_late([p for p in found if p != late]) if late in found else found
+    ok, target, pages = fits(everything)
     if ok:
         return target
     # Each part in turn, in its order (``city_report.FILL``: the band's map, the risky
@@ -5806,10 +5813,15 @@ def print_briefing(page: Path, name: str = "") -> Path:
     for part in parts:
         if fits([*kept, part])[0]:
             kept.append(part)
-    for label in reversed(labels):
-        if not fits([*kept, label])[0]:
+    order = labels[::-1]
+    if late in found:  # after the road tags and the change notes
+        order.insert(sum(x in ("roads", "changes") for x in order), late)
+    for label in order:
+        more = with_late(kept) if label == late else [*kept, label]
+        if fits(more)[0]:
+            kept = more
+        elif label != late:
             break
-        kept.append(label)
     # BF-01: the page and print last measured to fit, not a reprint, which could differ.
     assert best is not None
     page.write_text(best[0])
@@ -6534,6 +6546,20 @@ def city_report_page(
     held["plan_lines"] = plan_lines(site, city, held)
     more = patterns.totals(site.repo / patterns.TOTALS) if site.repo else {}
     held["compared"] = patterns.report(city_patterns(site), more, city.id, city.name)
+    # Whole addresses, as the reports' other links are: copies of them are passed on.
+    corners = kind_corners(site, city, f"{city_report.SITE}/{city.id}/")
+    numbers = {x["id"]: x.get("place") for x in held["entries"]}  # a place can hold two of them
+    places: dict[what_helps.Place, str] = {
+        (k["name"], (float(k["lat"]), float(k["lon"]))): str(place)
+        for k in held.get("crash_kinds") or []
+        if (place := numbers.get(k.get("entry")))
+    }
+    told = city_patterns(site), city.id, city.name
+    held["helps"] = {
+        "staff": what_helps.report(*told, corners, places, table=bool(held["compared"])),
+        "residents": what_helps.report(*told, corners, places, residents=True),
+        "briefing": what_helps.briefing(*told),
+    }
     # A plan not yet adopted (``draft: true`` in plan_sources.yaml) is called a draft in
     # all three reports, whether or not saved items of its edition were matched: an
     # unverified edition is never taken as adopted.

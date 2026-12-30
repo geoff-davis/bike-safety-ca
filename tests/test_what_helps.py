@@ -1,6 +1,7 @@
 """What could help in a city: which patterns are said, in what order, and the words. Every
 crash here is made up."""
 
+import re
 from typing import Any
 
 from bike_safety_ca.report import codes, movement
@@ -186,6 +187,70 @@ def test_falls_point_to_the_pavement_and_a_kind_with_no_answer_is_not_said() -> 
     assert said.evidence() == "No other person or vehicle was involved in all 2 bike crashes."
     assert what_helps.corner("A / B", "x", "car or truck parked", _at(fell)) is None
     assert patterns.WHO[False] == "bike"
+
+
+RIGHT_TURN = "car or truck right turn"
+TURNED = f"cyclist going straight; {RIGHT_TURN}, same direction"
+
+
+def _said() -> tuple[dict[str, dict[bool, City]], str, str]:
+    here = _city({"right": 40, "dark": 45, DOOR: 30}, {"right": 20, "dark": 45, DOOR: 5})
+    usual = _city({"right": 10, "dark": 20, DOOR: 5}, {"right": 5, "dark": 20, DOOR: 1})
+    return _cities(here, usual), "here", "Here"
+
+
+def test_a_report_says_what_the_city_s_page_says_and_points_to_its_table() -> None:
+    corner = what_helps.corner("Elm / Main", "https://x.org/elm", RIGHT_TURN, _at(*[TURNED] * 6))
+    assert corner is not None
+    page = what_helps.section(*_said(), [corner])
+    corner = corner._replace(at=(37.1, -122.1))
+    places: dict[what_helps.Place, str] = {("Elm / Main", (37.1, -122.1)): "3"}
+    staff = what_helps.report(*_said(), [corner], places, table=True)
+    # Another of the same name, somewhere else, is not the place listed (RH-02).
+    other = corner._replace(at=(37.2, -122.2))
+    assert what_helps.report(*_said(), [corner, other], places).count("(place 3)") == 1
+    lines = re.findall(r"<li>.*?</li>", page.replace("’", "'"))
+    assert len(lines) == 4
+    assert lines == re.findall(r"<li>.*?</li>", staff.replace(" (place 3)", ""))
+    assert '<a href="https://x.org/elm">Elm / Main</a> (place 3).' in staff
+    table = patterns.report(_said()[0], {}, "here", "Here")
+    assert f'href="#{patterns.TABLE}"' in staff and f'id="{patterns.TABLE}"' in table
+    # The residents' report has no table to point to.
+    own = what_helps.report(*_said(), [corner], residents=True)
+    # Nor has a report without one, such as of the first few cities (RH-03).
+    assert patterns.TABLE not in what_helps.report(*_said(), [corner])
+    assert what_helps.LEAD_RESIDENTS in own and patterns.TABLE not in own
+    assert "’" not in staff + own
+
+
+def test_the_briefing_has_the_first_line_of_each_way_of_getting_about() -> None:
+    said = what_helps.briefing(*_said())
+    first = what_helps.choose(*_said()[:2], False)[0]
+    assert said.count("<li>") == 1 and "<strong>Biking: " in said
+    assert first.action[1:] in said and "bikesafetyca.org" in said
+    # A line common everywhere has no typical city's figure, so what one is goes unsaid.
+    common = what_helps.briefing(
+        _cities(_city({"right": 45}), _city({"right": 45})), "here", "Here"
+    )
+    assert "<strong>Biking: " in common and "typical city" not in common
+
+
+def test_a_biking_report_has_biking_first_whatever_leads_the_page() -> None:
+    cities, *_ = _said()
+    both = {id: {False: ways[False], True: ways[False]} for id, ways in cities.items()}
+    page = what_helps.section(both, "here", "Here", walking_first=True)
+    assert page.index("<h3>Walking") < page.index("<h3>Biking")
+    for said in (
+        what_helps.report(both, "here", "Here"),
+        what_helps.briefing(both, "here", "Here"),
+    ):
+        assert -1 < said.index("Biking") < said.index("Walking")
+
+
+def test_no_section_in_a_report_with_nothing_to_say() -> None:
+    same = _city({"right": 10})
+    held = (_cities(same, same), "here", "Here")
+    assert what_helps.report(*held) == what_helps.briefing(*held) == ""
 
 
 def test_an_intersection_s_total_is_of_the_crashes_it_names() -> None:

@@ -383,6 +383,7 @@ def body(
         f"{cr._headline(facts)}</div>{cr.draft_note(draft)}{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
         + cr.on_line_count(facts)
+        + held.get("helps", {}).get("residents", "")
         + cr.places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
@@ -390,7 +391,7 @@ def body(
         f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
         f" to the crash map there.{cr.site_numbers_said(facts)}</p>"
         f'{cr._plan_para(facts)}<ol class="corners">{listed}</ol>'
-        f"{cr._patterns(facts)}{cr._risk(facts, names)}"
+        f"{cr._risk(facts, names)}"
         # Corners the city has rebuilt and still watches, as the staff report and the
         # city page name them.
         f"{cr._findings(facts, spots)}{cr._changed_watching(held)}{cr._limits(facts, steps=False)}"

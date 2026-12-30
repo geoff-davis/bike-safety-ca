@@ -57,6 +57,22 @@ LANES = Source(
     "FHWA, Proven Safety Countermeasures booklet",
     _FHWA + "sites/fhwa.dot.gov/files/Proven%20Safety%20Countermeasures%20Booklet.pdf",
 )
+# Read 2026-12-29. "Turning Movements": a signal phase of its own takes bicyclists out of the
+# way of turning drivers, and a short weave makes them turn slowly. "Forms of Separation": a
+# buffer of 3 feet or more "to allow for the opening of doors".
+_LANE_GUIDE = (
+    "https://www.fhwa.dot.gov/environment/bicycle_pedestrian/publications/separated_bikelane_pdg/"
+)
+TURNS = Source(
+    "FHWA",
+    "FHWA, Separated Bike Lane Planning and Design Guide: turning movements",
+    _LANE_GUIDE + "page10.cfm",
+)
+DOORS = Source(
+    "FHWA",
+    "FHWA, Separated Bike Lane Planning and Design Guide: forms of separation",
+    _LANE_GUIDE + "page08.cfm",
+)
 PARKING = Source(
     "state parking rule",
     "California Driver’s Handbook",

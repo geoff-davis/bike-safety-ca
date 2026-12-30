@@ -1494,7 +1494,11 @@ city itself, in the years its corners are ranked on, at intersections and betwee
   has done any of this already, such as a head start at its signals, which the records do not
   hold.
 
-A city's report has the full table, said or not: all crashes and the serious ones, with who
+The full report and the residents' report have the same section straight after the opening
+(`what_helps.report`). The briefing has the first line for biking and for walking
+(`what_helps.briefing`), but only where it still prints on two pages with every part it had.
+
+At its end a city's full report has the whole table, said or not: all crashes and the serious ones, with who
 police put at fault, hit-and-runs and the three commonest violations of each side. The
 hit-and-runs and drivers' ages are not on the maps. They come from `site/city_totals.json`,
 counts only, made again with
