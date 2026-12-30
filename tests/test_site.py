@@ -237,16 +237,16 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # are folded.
     assert "Highest predicted risk" not in city
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
-        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street'
+        '<span class="sub">A main road meets a connecting street. Recorded in the years used:'
+        " 3 bike crashes"
+        ' and 6 car-only crashes.</span> <a class="sub corner-page"'
+        ' href="corner/oak-avenue-main-street/index.html">Page for this'
         " intersection</a></td>" in city
     )
-    # The table holds every top corner, more than the list above it, and says so.
-    assert re.search(r"<h3>The top \d+, and why</h3>", city)
-    # The road words in the reasons are said under them, once (#227).
-    why = city[city.index("and why</h3>") :]
-    why = why[: why.index("</details>")]
-    assert f'<p class="caveat">{ranking.ROADS_GLOSS}</p>' in why
+    # What the model saw is said in the list, once, and the road words under it (#227).
+    assert "and why</h3>" not in city
+    assert f'<p class="caveat">{ranking.ROADS_GLOSS}</p>' in city
     assert city.count(ranking.ROADS_GLOSS) == 1
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
@@ -259,7 +259,13 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     nav = city.index('<nav class="on-page" id="sections"')
     assert city.index('class="deck-card"') < nav < at[0]  # both ahead of the lists
     buttons = city[nav : city.index("</nav>", nav)]
-    assert re.findall(r'href="#([^"]+)"', buttons) == ["crashes", "routes", "hospital", "meeting"]
+    assert re.findall(r'href="#([^"]+)"', buttons) == [
+        "model",
+        "crashes",
+        "routes",
+        "hospital",
+        "meeting",
+    ]
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and '<span class="draft">Draft</span>' in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
@@ -1697,13 +1703,14 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     )
     oak_page = page_of.format("oak-avenue-main-street")
     elm_page = page_of.format("elm-street-main-street")
-    # In the table and in the table of what the model saw, and the page says so.
-    assert (
-        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak} {oak_page}</td>'
-        in city
-    )
-    assert f"<tr><td class='n'>1</td><td>{to_oak} {oak_page}</td>" in city
-    assert f"<tr><td class='n'>2</td><td>{to_elm} {elm_page}</td>" in city
+    # In the list, with the roads and crashes the model saw, and the page says so.
+    saw = r'<span class="sub">A main road meets [^<]*: \d bike crashes and \d car-only crashes\.</span>'
+    for rank, to, own in ((1, to_oak, oak_page), (2, to_elm, elm_page)):
+        assert re.search(
+            f'<tr><td class="n" data-label="Rank">{rank}</td><td data-label="Intersection">'
+            f"{re.escape(to)}{saw} {re.escape(own)}</td>",
+            city,
+        )
     assert "risky intersections on the map</a>. An intersection's name opens it on the map." in city
     # The corners with unusually many crashes open the map's view of those.
     assert (
@@ -1736,10 +1743,10 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     ):
         old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
         assert "corner=" not in old and "name opens it" not in old
-        assert (
-            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
-            '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
-            " intersection</a></td>" in old
+        assert re.search(
+            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">'
+            f"Oak Avenue / Main Street{saw} {re.escape(oak_page)}</td>",
+            old,
         )
         assert "See these intersections on the map</a>." in old
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
@@ -1770,10 +1777,10 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         {"y": "2019–2020", "c": [{**stands, "c": 4}]},
     )
     assert "corner=" not in moved and "name opens it" not in moved
-    assert (
-        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
-        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
-        " intersection</a></td>" in moved
+    assert re.search(
+        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">'
+        f"Oak Avenue / Main Street{saw} {re.escape(oak_page)}</td>",
+        moved,
     )
     assert "See the risky intersections on the map</a>" in moved
     # A map that says nothing usable about where a corner is gives no link either.
@@ -1837,13 +1844,17 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert city.index(
         "<b>More crashes than similar intersections (“Stand-out” for short):</b>"
     ) > city.index('<h2 id="unusual"')
-    # The counts cover two years and the estimates ten, so the table has only the estimate.
-    assert "Recorded" not in city[city.index('<h2 id="model"') :].split("</table>")[0]
+    # The counts cover two years and the estimates ten, so a row says its count's years, and
+    # the count has no column beside the estimate's.
+    risky = city[city.index('<h2 id="model"') :].split("</table>")[0]
+    assert (
+        risky.count("Recorded in 2019–2020: 3 bike crashes") == 2 and "Recorded</th>" not in risky
+    )
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no crash map to read, its row still says why it is listed.
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">'
-        'Also a <a href="#model">risky intersection</a> (#2)</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td>'
+        'Also second on the <a href="#model">risky list</a>.</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td>'
         '<td class="why" data-label="Why here"><b>Why here:</b> 3 bike crashes, where similar corners average about 0.2.</td></tr></tbody>'
     ) in city
     assert "Worth looking at:" not in city and "Where nothing is suggested, start" in city
@@ -1899,13 +1910,12 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert said in page
     assert (
         '<td data-label="Intersection">unnamed<span class="sub">'
-        'Also a <a href="#model">risky intersection</a> (#2)</span>' in page
+        'Also second on the <a href="#model">risky list</a>.</span>' in page
     )
-    # In the risky intersections' table (its cells labelled for a phone) and in the
-    # table of reasons.
-    assert said in page and page.count("<td>unnamed</td>") == 1
-    assert page.count('<td data-label="Intersection">unnamed</td>') == 1
-    assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
+    # In the risky list too (its cells labelled for a phone).
+    assert said in page
+    assert page.count('<td data-label="Intersection">unnamed<span class="sub">') == 2
+    assert page.count("unnamed") == 2 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
@@ -2857,12 +2867,10 @@ def test_the_credits_page_lists_sources_the_studies_share_once(tmp_path: Path) -
         in credits
     )
     assert "Only the shared sources" not in credits
-    # A city's page still lists each study's sources in full.
+    # A city's page still lists its studies' sources in full, each once.
     city = (out / "exampleton" / "index.html").read_text()
-    assert city.count(shared) >= 2 and local in city and "Rail map" in city
-    # The schools study's export lists the shared source twice: its city card counts it
-    # once, as the credits page does, so both say 2 (#228).
-    assert "<summary>Sources for this study (2)</summary>" in city
+    assert city.count(f"<li>{shared}</li>") == 1 and local in city and "Rail map" in city
+    assert "<summary>Sources for these studies (3)</summary>" in city
     # A study with only the shared sources is named, not left out.
     stations["credits"] = [shared]
     (second / "site.json").write_text(json.dumps(stations))
@@ -4887,8 +4895,8 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     assert "A bike safety map of Exampleton that may be useful" in city
     assert '<a class="share-staff-here" href="mailto:?subject=' in city
     assert share.STAFF_SLOT not in city
-    # In both risky tables (the list, what the model saw) and the stand-out table.
-    assert city.count('href="corner/elm-street-main-street/index.html"') == 3
+    # In the risky list and the stand-out one.
+    assert city.count('href="corner/elm-street-main-street/index.html"') == 2
     assert 'href="corner/oak-avenue-main-street/index.html"' in city
 
 

@@ -269,10 +269,19 @@ def _fold(count: int, said: Iterable[tuple[bool, Line]]) -> str:
     )
 
 
-def section(cities: Cities, id: str, name: str, corners: Sequence[Corner] = ()) -> str:
-    """The section of the city's page; nothing where there is nothing to say. The two
+def section(
+    cities: Cities,
+    id: str,
+    name: str,
+    corners: Sequence[Corner] = (),
+    walking_first: bool = False,
+) -> str:
+    """The section of the city's page, biking first or, with ``walking_first``, walking;
+    nothing where there is nothing to say. The two
     sections it replaced were linked to, at ``#patterns`` and ``#kinds``."""
-    held = [(walking, choose(cities, id, walking)) for walking in (False, True)]
+    held = [
+        (walking, choose(cities, id, walking)) for walking in (walking_first, not walking_first)
+    ]
     parts = [
         f"<h3>{'Walking' if walking else 'Biking'}</h3><ul>"
         + "".join(

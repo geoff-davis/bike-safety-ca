@@ -7,8 +7,10 @@ import shutil
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import pandas as pd
 import pytest
 from test_few_crashes import CORNERS, _city, _outputs, _ranking
 from test_walking_map import LISTED, _opened
@@ -233,8 +235,9 @@ def test_the_switch_offers_only_lists_that_are_there() -> None:
         return re.findall(r'data-list="(\w+)"', site._top_lists(*args))
 
     assert buttons("S", "R", False) == ["unusual", "model"]
-    assert buttons("S", "R", False, "W") == ["unusual", "model", "walking"]
-    assert buttons("S", "R", True, "W") == ["model", "walking"]
+    assert buttons("S", "R", False, "W") == ["unusual", "walking", "model"]
+    assert buttons("S", "R", False, "W", True) == ["walking", "unusual", "model"]
+    assert buttons("S", "R", True, "W") == ["walking", "model"]
     assert buttons("S", "R", True) == buttons("", "", False, "W") == []
     # The one line of an empty biking list stays, whichever list is chosen.
     assert "S" in site._top_lists("S", "R", True, "W").split("</div>")[1]
@@ -363,7 +366,7 @@ def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> Non
     assert "<b>13</b> bike injury crashes" in page and "13 serious" in page
     assert "They recorded <b>5</b> pedestrian injury crashes, 1 fatal." in page
     assert site.IN_BOTH in page
-    assert page.index('id="list-model"') < page.index('id="list-walking"')
+    assert page.index('id="list-walking"') < page.index('id="list-model"')
     assert "Biking: risky intersections" in page
     assert "walking" in _Page(page).ids
     assert (built / site.WALKING_MAP).is_file()
@@ -541,3 +544,59 @@ def test_a_corner_only_the_walking_ranking_has_is_found_once_published(tmp_path:
     tag = corner_pages._at(37.02, -122.02)
     assert found[f"oak-street-main-street-{tag}"]["name"] == "Oak Street / Main Street"
     assert found["elm-street-main-street"]["lat"] == 37.5
+
+
+def test_a_corner_on_more_than_one_list_says_so_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    def corner(n: int, name: str, lat: float) -> Any:
+        return SimpleNamespace(number=n, name=name, lat=lat, lon=-122.0, few=False)
+
+    # The stand-outs: A and B in the table, C in the fold.
+    names = {"A / B": 37.1, "B / C": 37.2, "C / D": 37.3}
+    table = pd.DataFrame(
+        {"n": [1, 2, 3], "streets": list(names), "latitude": list(names.values())}
+    ).assign(longitude=-122.0)
+    monkeypatch.setattr(site, "standout_page", lambda city: (table[:2], table[2:]))
+    monkeypatch.setattr(site, "numbered", lambda held: [(int(r.n), r) for _, r in held.iterrows()])
+    monkeypatch.setattr(site, "risky_reach", lambda city: 20)
+    risky = [{"c": 1, "n": "A / B", "lat": 37.1, "lon": -122.0}]
+    risky += [{"c": n, "n": f"{n} / X", "lat": 38 + n / 100, "lon": -122.0} for n in range(2, 12)]
+    risky.append({"c": 12, "n": "B / C", "lat": 37.2, "lon": -122.0})
+    monkeypatch.setattr(site, "corners", lambda city, n=5: risky)
+    foot = SimpleNamespace(corners=[corner(1, "C / D", 37.3), corner(2, "A / B", 37.1)])
+    monkeypatch.setattr(site, "on_foot", lambda city: foot)
+
+    def said(walking_first: bool) -> dict[tuple[str, int], str]:
+        found = site._other_lists(CITY, walking_first)
+        return {at: re.sub("<[^>]+>", "", note) for at, note in found.items()}
+
+    assert said(False) == {
+        ("unusual", 1): "Also second for walking and first on the risky list.",
+        ("unusual", 2): "Also 12th on the risky list.",
+        # In the biking list's fold, but in the walking list's table: said there.
+        ("walking", 1): "Also third for biking.",
+    }
+    assert said(True)["walking", 2] == "Also first for biking and first on the risky list."
+    # The same streets somewhere else are another intersection.
+    risky[0]["lat"] = 37.4
+    assert said(False)["unusual", 1] == "Also second for walking."
+    assert [site._nth(n) for n in (10, 11, 21, 22, 113)] == [
+        "tenth",
+        "11th",
+        "21st",
+        "22nd",
+        "113th",
+    ]
+
+
+def test_the_mode_with_more_fatal_and_serious_crashes_leads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (page := tmp_path / "map.html").write_text("")
+    monkeypatch.setattr(site, "found", lambda city, name: page)
+    monkeypatch.setattr(walking_corners, "severities", lambda text: (90, 1, 5))
+    for fatal, serious, leads in ((0, 6, False), (3, 4, True), (0, 0, False)):
+        foot = SimpleNamespace(fatal=fatal, serious=serious)
+        monkeypatch.setattr(site, "on_foot", lambda city, foot=foot: foot)
+        assert site.walking_leads(CITY) is leads
+    monkeypatch.setattr(site, "on_foot", lambda city: None)
+    assert not site.walking_leads(CITY)

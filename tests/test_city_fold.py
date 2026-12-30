@@ -284,8 +284,10 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
     )
     assert (
         '<h2 id="streets">Streets to study</h2><p>The 3 streets to look at'
-        ' first for bike crashes:</p><ol class="streets"><li>Alder Street</li>'
-        "<li>Birch Street</li><li>Cedar Street</li></ol>"
+        " first for bike crashes, by how many the crash model expects. The counts are the"
+        ' crashes police recorded from 2019 to 2020.</p><ol class="streets">'
+        "<li>Alder Street: 3 bike crashes</li><li>Birch Street: 3 bike crashes</li>"
+        "<li>Cedar Street: 3 bike crashes</li></ol>"
         '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
         " map</a>.</p>" in page
     )
@@ -317,14 +319,14 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
     # One part fell back on recorded crashes: ranked, with no model credited and no reason.
     page, _ = _town(tmp_path, CORNERS, streets=streets, methods=("past crashes", "model"))
-    assert "The 3 streets to look at first for bike crashes:</p>" in page
+    assert "The 3 streets to look at first for bike crashes. The counts are" in page
     assert "street model" not in page and "too few" not in page.split("Streets to study</h2>")[1]
     # Both parts did: the streets with the most recorded crashes.
     page, _ = _town(tmp_path / "past", CORNERS, streets=streets, methods=("past crashes",) * 2)
-    assert "The 3 streets with the most recorded bike crashes:</p>" in page
+    assert "The 3 streets with the most recorded bike crashes. The counts are" in page
     # No record of how they were made: said neutrally.
     page, _ = _town(tmp_path / "old", CORNERS, streets=streets, methods=None)
-    assert "The 3 streets to look at first for bike crashes:</p>" in page
+    assert "The 3 streets to look at first for bike crashes. The counts are" in page
     assert "street model" not in page
 
 
@@ -383,8 +385,8 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
     assert 'id="model"' not in page
     assert (
         '<h2 id="streets">Streets to study</h2>'
-        "<p>The street to look at first for bike crashes:</p>"
-        '<ol class="streets"><li>Elm Street</li></ol>' in page
+        "<p>The street to look at first for bike crashes. The counts are the crashes police"
+        ' recorded.</p><ol class="streets"><li>Elm Street: 3 bike crashes</li></ol>' in page
     )
     assert 'href="crash-map.html?view=streets">See the streets to study' in page
 
@@ -408,8 +410,10 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     nav = page[page.index('id="sections"') : page.index("</nav>", page.index('id="sections"'))]
     links = re.findall(r'href="#([^"]+)"', nav)
     assert links == [
-        "crashes",
         "what-could-help",
+        "unusual",
+        "model",
+        "crashes",
         "streets",
         "routes",
         "watching",
@@ -418,9 +422,10 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     ]
     model = page.index('<h2 id="model"')
     section = page.index('<h2 id="unusual"')
-    # The two lists come first on the page (Geoff, 2026-12-22): the stand-out one, then the
-    # risky one, under a row of links to the page's other sections (Geoff, 2026-12-28).
-    assert page.index('id="sections"') < section < model < page.index('<h2 id="crashes"')
+    # What could help comes first, then the stand-out list and the risky one, under a row of
+    # links to the page's sections, in the page's order (Geoff, 2026-12-29).
+    assert page.index('id="sections"') < page.index('id="what-could-help"') < section
+    assert section < model < page.index('<h2 id="crashes"')
     order = [
         page.index(said, section)
         for said in (
@@ -430,7 +435,6 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
             "<p>In a test on the later",
             '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<p class="caveat">',
-            '<h2 id="what-could-help">What could help in Exampleton</h2>',
             '<h2 id="streets">Streets to study</h2>',
             '<h2 id="routes"',
             '<h2 id="watching">Changed, still watching</h2>',
@@ -518,7 +522,7 @@ def test_a_street_to_study_opens_the_map_at_it_only_where_the_map_knows_it(
     page, _ = _town(tmp_path, CORNERS, script=script, streets=["Elm Street", "Route 9"])
     assert '<a href="crash-map.html?view=streets&amp;find=Elm%20Street">Elm Street</a>' in page
     # "Route 90" is not "Route 9": the map's search would only offer a guess.
-    assert "<li>Route 9</li>" in page
+    assert "<li>Route 9: " in page
 
 
 def test_a_street_the_map_names_with_a_compass_word_is_linked_by_that_name(
@@ -535,4 +539,4 @@ def test_a_street_the_map_names_with_a_compass_word_is_linked_by_that_name(
         '<a href="crash-map.html?view=streets&amp;find=West%20Elm%20Street">Elm Street</a>' in page
     )
     # The map has Oak Street in two parts, and a link to one would leave the other out.
-    assert "<li>Oak Street</li>" in page
+    assert "<li>Oak Street: " in page
