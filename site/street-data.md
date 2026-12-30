@@ -1,51 +1,47 @@
 # Improve the street data
 
-This page is for city staff, and for residents and advocates who want to help. The maps on this site are only as good as the records and street maps they are made from. A city can make them better in two ways: by publishing its own street data where anyone can use it, and by helping keep OpenStreetMap, the free map of the world that this site's streets come from, up to date.
+This page is for city staff, and for residents and advocates who want to help. The maps on this site are only as good as the records and street maps they are made from. A city can make them better in three ways: by sending the state complete crash reports, by sharing its own street data where anyone can use it, and by helping keep OpenStreetMap, the free map of the world that this site's streets come from, up to date. What we ask of a city is listed with the most useful first.
 
-## What this site is made from
+## What a city can do
 
-- **Crash records.** Police reports of injury crashes, from two public sources: TIMS, from the Safe Transportation Research and Education Center at UC Berkeley, and CCRS, from the California Highway Patrol on data.ca.gov. The credit the site gives them is: Crash records: Transportation Injury Mapping System (TIMS), Safe Transportation Research and Education Center, University of California, Berkeley; and California Crash Reporting System (CCRS), California Highway Patrol, via data.ca.gov. [How the crash map is made](../methods/crashes.html) says more.
-- **Hospital counts.** Emergency visits and admissions for bicycle injuries, from the California Department of Public Health's EpiCenter. [How the hospital figures are made](../methods/hospital.html) says more.
-- **OpenStreetMap.** The streets and intersections on every crash map, and the ones the crash model ranks, are today's OpenStreetMap. [The risky intersections method](../methods/risky-intersections.html) explains what the model takes from it.
-- **Route studies.** The walking and cycling route maps come from a separate model, walkbike-routes. It builds its network from OpenStreetMap too: streets and paths, sidewalks, bike lanes, crossings, signals and posted speeds. It adds traffic counts from the federal Highway Performance Monitoring System, where people live from the Census, and hills from US Geological Survey elevation. Where a city publishes its own sidewalk, signal, speed or bikeway layers, a study can use them in place of OpenStreetMap's.
+### 1. Send complete crash reports to the state
 
-Where OpenStreetMap is missing a bike lane, a crosswalk or a signal, and the study has no city layer that shows it, the route maps miss it too, and so does anything built on them.
+The crash maps and intersection lists on this site rest on the crash reports that police departments send to the state. When reports are missing or late, a dangerous intersection can look safe. In some cities the recent records look far short of what earlier years and neighboring cities would suggest. Many reports also lack a driver's age, some of them because the driver left the scene. Where too many are missing, we can't say much about who was driving.
 
-## Why it matters: a crosswalk that was mapped
+A city can help by checking that every injury crash report reaches the state's crash system promptly and with every field filled in, and by sending again any that did not arrive, for example after a change of records software.
 
-In Los Altos, a route study flagged the crossing of Cuesta Drive at Fordham Way with "no marked crosswalk on the map". There are painted ladder crosswalks across Cuesta on both sides of the junction, and they have been in OpenStreetMap since 2021.
+### 2. Send us your finished projects
 
-The map was right; the check was wrong. It looked for crossing details only on the point where the two streets meet, and OpenStreetMap puts crosswalks where they are painted, a few meters along each street. The same mistake turned up at South San Antonio Road and Whitney Street. It is [written up on GitHub](https://github.com/geoff-davis/walkbike-routes/issues/178) to be fixed.
-
-The mistake could be caught because someone had mapped those crosswalks carefully, with how they are painted. Where a crossing is not on the map at all, no check can tell "no crosswalk" from "nobody has mapped it". Complete, well-tagged map data is what lets mistakes like this be found.
-
-## What a city can publish
-
-These are the layers that would help most. Each is useful as a simple file, such as a spreadsheet with coordinates, a GeoJSON file or a shapefile, on the city's open data portal or its website.
-
-| Layer | What to include |
-| --- | --- |
-| **Bikeways** | Every bike facility: its type (path, lane, buffered lane, separated or protected lane, bike route or boulevard), which side of the street, which direction it runs, and the buffer or barrier between it and traffic |
-| **Crosswalks and crossings** | Each marked crosswalk and how it is painted, and each crossing with a signal, a beacon, a raised crossing or a refuge island |
-| **Signals** | The location of every traffic signal, and any pedestrian or bicycle signals |
-| **Speed limits** | The posted speed on each street |
-| **Counts** | Traffic counts, and bicycle and pedestrian counts, with where and when each was taken |
-| **Street changes** | Each change to a street: what changed, where, and when it opened, such as a new bike lane, a road diet, a rebuilt crossing or a retimed signal |
-
-Dated street changes tell us which intersections a city has already worked on. When the crash map has dated bike crashes at a ranked or stand-out intersection, the intersection's pop-up has a timeline of them, month by month. A change at that intersection, with its date and a link to where anyone can check it, can be marked on the timeline once we have checked the source. The timeline shows the dates and the source; it does not judge what a change did. A city that publishes its project dates, or simply tells us about them, lets the timelines show them.
-
-### Send us your finished projects
-
-The most useful single thing a city can send is a list of the street projects it has finished. For each one:
+The most useful list a city can send us is one of the street projects it has finished. For each one:
 
 - what was built;
 - where: the street, and its cross streets or the stretch it covers;
-- the month and year it was finished;
-- the kind of change, for example a separated bike lane, a new signal, a road diet, or paint only.
+- the month and year it was finished and open to use;
+- the kind of change, for example a new or separated bike lane, a road diet, a rebuilt crossing, a new or retimed signal, or paint only.
 
 A spreadsheet is fine, and so is a link to a page that already lists them. Send it to [info@bikesafetyca.org](mailto:info@bikesafetyca.org).
 
 This lets us mark the intersections that have already been changed. An intersection physically rebuilt leaves the “More crashes than similar intersections” list for four years. After that, its crashes since the change alone decide whether it comes back. Paint alone does not take an intersection off. The month matters: when a source gives only the year, we can't tell which crashes came before the change and which came after, so we have to leave that project out.
+
+Dated street changes tell us which intersections a city has already worked on. When the crash map has dated bike crashes at a ranked or stand-out intersection, the intersection's pop-up has a timeline of them, month by month. A change at that intersection, with its date and a link to where anyone can check it, can be marked on the timeline once we have checked the source. The timeline shows the dates and the source; it does not judge what a change did. A city that publishes its project dates, or simply tells us about them, lets the timelines show them.
+
+### 3. Publish these street layers
+
+These are the layers that would help most, with the most useful first. Our route studies already use the first five kinds, mostly from OpenStreetMap and federal traffic counts, and a city's own records can fill the gaps. The rest would mostly help answer new questions. Each is useful as a simple file, such as a spreadsheet with coordinates, a GeoJSON file or a shapefile, on the city's open data portal or its website.
+
+| Layer | What to include, and what it makes possible |
+| --- | --- |
+| **Signals** | A complete list of every traffic signal, and any pedestrian or bicycle signals. For each one: whether left turns have their own arrow (protected), whether right turns on red are banned, whether pedestrians get a head start, and the date it was installed or last retimed. *Would show whether a common fix for crashes with turning drivers is already in place. A complete list would also let us say where there is no signal, which we can't do now.* |
+| **Crosswalks and crossings** | Each marked crosswalk and how it is painted, and each crossing with a signal, a beacon, a raised crossing or a refuge island. *Lets a route study tell a crossing with no crosswalk from one that nobody has mapped.* |
+| **Bikeways** | Every bike facility: its type (path, lane, buffered lane, separated or protected lane, bike route or boulevard), which side of the street, which direction it runs, and the buffer or barrier between it and traffic. *Helps a route study judge how stressful each street is to ride, and where a protected lane would help.* |
+| **Counts** | Traffic counts, and bicycle and pedestrian counts, with where and when each was taken. *Traffic counts show a route study how busy a street is. Bicycle and pedestrian counts would help tell a dangerous intersection from one that many people use.* |
+| **Speed limits** | The posted speed on each street. *Lets a route study use the real limit, not a typical one for that kind of street, to judge how stressful the street is to ride and how hard it is to cross.* |
+| **Stop signs and banned turns** | Every stop sign and which approaches it controls, and every banned turn, with the hours it applies. *Would show how each intersection is controlled, and whether crashes involve turns that are already banned.* |
+| **Planned projects** | A spreadsheet of planned street projects: what will be built, the street and its cross streets, and the expected dates. Plans are often only in long PDF documents. *Lets us note planned work at an intersection, and lets anyone compare the city's plans with where crashes happen.* |
+| **Streetlights** | The location of each streetlight and, if known, its type and brightness and whether it is working. *Would help check whether crashes after dark happen where lighting is poor.* |
+| **Curb parking** | Where parking is allowed along each curb, above all beside bike lanes, and during which hours. *Would help explain crashes where a cyclist hits an opening car door, and show where a bike lane runs beside parked cars.* |
+
+Publish each layer with a clear license that allows reuse: some of the city signal lists we looked at state none. [Licensing](#licensing-let-openstreetmap-use-it) says which licenses work for OpenStreetMap.
 
 ## Licensing: let OpenStreetMap use it
 
@@ -119,3 +115,20 @@ What happens to a street change you send:
 - Other finished changes get a dated note, and the intersection stays on its lists. Paint alone is one example, and a project that ends at the intersection is another. Biking and walking are judged separately, so a change can count for one and not the other.
 - A planned change gets a dated note only. The intersection stays on its lists until the work is finished.
 - We don't publish who sent it.
+
+## What this site is made from
+
+- **Crash records.** Police reports of injury crashes, from two public sources: TIMS, from the Safe Transportation Research and Education Center at UC Berkeley, and CCRS, from the California Highway Patrol on data.ca.gov. The credit the site gives them is: Crash records: Transportation Injury Mapping System (TIMS), Safe Transportation Research and Education Center, University of California, Berkeley; and California Crash Reporting System (CCRS), California Highway Patrol, via data.ca.gov. [How the crash map is made](../methods/crashes.html) says more.
+- **Hospital counts.** Emergency visits and admissions for bicycle injuries, from the California Department of Public Health's EpiCenter. [How the hospital figures are made](../methods/hospital.html) says more.
+- **OpenStreetMap.** The streets and intersections on every crash map, and the ones the crash model ranks, are today's OpenStreetMap. [The risky intersections method](../methods/risky-intersections.html) explains what the model takes from it.
+- **Route studies.** The walking and cycling route maps come from a separate model, walkbike-routes. It builds its network from OpenStreetMap too: streets and paths, sidewalks, bike lanes, crossings, signals and posted speeds. It adds traffic counts from the federal Highway Performance Monitoring System, where people live from the Census, and hills from US Geological Survey elevation. Where a city publishes its own sidewalk, signal, speed or bikeway layers, a study can use them in place of OpenStreetMap's.
+
+Where OpenStreetMap is missing a bike lane, a crosswalk or a signal, and the study has no city layer that shows it, the route maps miss it too, and so does anything built on them.
+
+## Why it matters: a crosswalk that was mapped
+
+In Los Altos, a route study flagged the crossing of Cuesta Drive at Fordham Way with "no marked crosswalk on the map". There are painted ladder crosswalks across Cuesta on both sides of the junction, and they have been in OpenStreetMap since 2021.
+
+The map was right; the check was wrong. It looked for crossing details only on the point where the two streets meet, and OpenStreetMap puts crosswalks where they are painted, a few meters along each street. The same mistake turned up at South San Antonio Road and Whitney Street. It is [written up on GitHub](https://github.com/geoff-davis/walkbike-routes/issues/178) to be fixed.
+
+The mistake could be caught because someone had mapped those crosswalks carefully, with how they are painted. Where a crossing is not on the map at all, no check can tell "no crosswalk" from "nobody has mapped it". Complete, well-tagged map data is what lets mistakes like this be found.

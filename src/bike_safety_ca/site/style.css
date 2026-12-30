@@ -70,6 +70,10 @@ th, td { border-bottom: 1px solid var(--hair); padding: .35rem .5rem; text-align
 .wide { overflow-x: auto; }
 th { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
      color: var(--muted); border-bottom-color: var(--line); }
+/* A second thing said in a cell (the street data page: what a layer makes possible),
+   on a line of its own, so a phone needs no third column. */
+.wide td > em:last-child { display: block; margin-top: .35rem; font-style: normal;
+                           color: var(--muted); }
 .n { text-align: right; width: 3rem; }
 /* The home page: what the site is and a search, a map of the cities with three figures,
    then four tasks and the index. */
