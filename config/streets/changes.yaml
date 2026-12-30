@@ -58,7 +58,7 @@
   streets: [Foothill Expressway, West Edith Avenue]
   what: >-
     Santa Clara County upgraded the signal at Foothill Expressway and West Edith
-    Avenue.
+    Avenue, and the city later added school-route striping and signs on Edith Avenue.
   at: [37.3813, -122.1213]
   changes:
     - month: 2021-03
@@ -71,6 +71,17 @@
         mast arms and replacement traffic cameras, in work scheduled for December
         2020 to March 2021; the county called the work complete by September 2022.
       source: https://countyroads.sccgov.org/foothill-expressway-pedestrian-sensors-and-mast-arms-installation-project
+    - month: 2023-11
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Edith Ave school-route striping and signs, by Nov 2023
+      label: >-
+        Edith Avenue (Cypress Drive to 4th Street): high-visibility striping and
+        signs on the way to Gardner Bullis school, in the resurfacing project
+        awarded in October 2022, which the city reported complete by November 14,
+        2023.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-a55392285efa4a4d8810b5cebcd8e78d.pdf#page=56
 # Homestead Road / Sweet Oak Street (Fallen Leaf Lane on the north side) has no
 # dated change to count around, so it gets notes only. Searched December 2026:
 # no source dates its painted bike lanes. Los Altos's Homestead Road Safety
@@ -243,3 +254,256 @@
       to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
       crosswalks and accessible signals; finished by October 6, 2025.
     source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+# From the city council's own packets (read December 2026). Each month here is the
+# latest the work can have been finished, not an opening date. Entries are at the
+# corners on the city's risky and stand-out lists, biking and walking, that lie on a
+# changed stretch, and at four corners on neither list that got a new stop or beacon.
+# Bike lanes with plastic posts (Class II with delineators): the June 9, 2026 packet,
+# page 163, lists them under "Bicycle lane installation", apart from a list of beacons
+# "pending install". The council was asked on October 13, 2026 to accept the 2024-25
+# street project as complete
+# (https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=11039,plainText=false%29#page=132),
+# whose report says posts "have been installed along Springer Road"; it does not mention
+# posts on Grant Road, which was resurfaced in the same project. 905 Springer Road is
+# north of Covington Road. Springer and Grant roads end at the Foothill Expressway and
+# Homestead Road corners. South El Monte Avenue (Cuesta Drive to Clark Avenue) got the
+# same lanes; no corner there is on a list.
+- city: los-altos
+  streets: [Covington Road, South Springer Road]
+  what: The city put in bike lanes with plastic posts on Springer Road.
+  at: [37.365089, -122.096097]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      kind: bike_lane
+      map_label: Springer Rd bike lanes with plastic posts, by June 2026
+      label: >-
+        Springer Road (Fremont Avenue to 905 Springer Road): repaved, with bike
+        lanes with plastic posts, listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+- city: los-altos
+  streets: [Foothill Expressway, Magdalena Avenue, South Springer Road]
+  what: The city put in bike lanes with plastic posts on Springer Road.
+  at: [37.35999, -122.097005]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      note_only: ends_here
+      kind: bike_lane
+      map_label: Springer Rd bike lanes with plastic posts, by June 2026
+      label: >-
+        Springer Road (Fremont Avenue to 905 Springer Road): repaved, with bike
+        lanes with plastic posts, listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+# Grant Road runs beside Foothill Expressway here and crosses Arboretum Drive within
+# this intersection.
+- city: los-altos
+  streets: [Arboretum Drive, Foothill Expressway, Grant Road]
+  what: The city put in bike lanes with plastic posts on Grant Road.
+  at: [37.34137, -122.072509]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      kind: bike_lane
+      map_label: Grant Rd bike lanes with plastic posts, by June 2026
+      label: >-
+        Grant Road (Foothill Expressway to Homestead Road): bike lanes with plastic
+        posts, listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+- city: los-altos
+  streets: [Foothill Expressway, Grant Road, Homestead Road]
+  what: The city put in bike lanes with plastic posts on Grant Road.
+  at: [37.338151, -122.068416]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      note_only: ends_here
+      kind: bike_lane
+      map_label: Grant Rd bike lanes with plastic posts, by June 2026
+      label: >-
+        Grant Road (Foothill Expressway to Homestead Road): bike lanes with plastic
+        posts, listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+# Main Street, from the same June 2026 list.
+- city: los-altos
+  streets: [1st Street, Foothill Expressway, Main Street]
+  what: The city made Main Street a shared-lane bike route.
+  at: [37.377669, -122.118086]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Main St made a shared-lane bike route, by June 2026
+      label: >-
+        Main Street (Foothill Expressway to State Street): a shared-lane bike route
+        (Class III), listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+- city: los-altos
+  streets: [2nd Street, Main Street]
+  what: The city made Main Street a shared-lane bike route.
+  at: [37.378342, -122.116726]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Main St made a shared-lane bike route, by June 2026
+      label: >-
+        Main Street (Foothill Expressway to State Street): a shared-lane bike route
+        (Class III), listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+- city: los-altos
+  streets: [3rd Street, Main Street]
+  what: The city made Main Street a shared-lane bike route.
+  at: [37.378858, -122.1157]
+  changes:
+    - month: 2026-06
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Main St made a shared-lane bike route, by June 2026
+      label: >-
+        Main Street (Foothill Expressway to State Street): a shared-lane bike route
+        (Class III), listed as installed by the city by June 9, 2026.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8833,plainText=false%29#page=163
+# Fremont Avenue Pavement Rehabilitation (TS-01056): the June 28, 2022 packet, pages
+# 22-24.
+- city: los-altos
+  streets: [Fremont Avenue, Truman Avenue]
+  what: The city repaved Fremont Avenue with buffered green bike lanes.
+  at: [37.352127, -122.068718]
+  changes:
+    - month: 2022-03
+      cutoff: confirmed
+      note_only: paint_only
+      from: 2021-10
+      kind: buffered_bike_lane
+      map_label: Fremont Ave repaved with buffered green bike lanes, done by Mar 2022
+      label: >-
+        Fremont Avenue (Grant Road to the city limit near Stevens Creek): repaved,
+        with buffered green bike lanes and crosswalks added, in work from October
+        2021 to March 2022.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=425,plainText=false%29#page=22
+# Annual Street Resurfacing and City Alley Resurfacing project: the streets and spot
+# improvements are in the award report (`source`, pages 55-56). The November 14, 2023
+# packet (pages 134-144:
+# https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-5d778c71bf5a40a88293c325bd99808f.pdf#page=134)
+# says construction was completed to the plans, without naming the streets again. The
+# Edith Avenue part is under Foothill Expressway / West Edith Avenue, above, too.
+- city: los-altos
+  streets: [Covington Road, Miramonte Avenue]
+  what: The city added school-route striping and signs on Covington Road.
+  at: [37.36504, -122.087032]
+  changes:
+    - month: 2023-11
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Covington Rd school-route striping and signs, by Nov 2023
+      label: >-
+        Covington Road (Miramonte Avenue to Grant Road): high-visibility striping
+        and signs on the way to Blach school, in the resurfacing project awarded in
+        October 2022, which the city reported complete by November 14, 2023.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-a55392285efa4a4d8810b5cebcd8e78d.pdf#page=56
+- city: los-altos
+  streets: [1st Street, Los Altos Avenue, West Edith Avenue]
+  what: The city added school-route striping and signs on Edith Avenue.
+  at: [37.381244, -122.120422]
+  changes:
+    - month: 2023-11
+      cutoff: confirmed
+      note_only: paint_only
+      kind: other
+      map_label: Edith Ave school-route striping and signs, by Nov 2023
+      label: >-
+        Edith Avenue (Cypress Drive to 4th Street): high-visibility striping and
+        signs on the way to Gardner Bullis school, in the resurfacing project
+        awarded in October 2022, which the city reported complete by November 14,
+        2023.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-a55392285efa4a4d8810b5cebcd8e78d.pdf#page=56
+- city: los-altos
+  streets: [Berry Avenue, Miramonte Avenue]
+  what: The city made this corner an all-way stop.
+  at: [37.361461, -122.087039]
+  changes:
+    - month: 2023-11
+      cutoff: confirmed
+      kind: other
+      map_label: New all-way stop, by Nov 2023
+      label: >-
+        Miramonte Avenue at Berry Avenue: an all-way stop, in the resurfacing
+        project awarded in October 2022, which the city reported complete by
+        November 14, 2023.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-a55392285efa4a4d8810b5cebcd8e78d.pdf#page=56
+- city: los-altos
+  streets: [East Portola Avenue, Jordan Avenue]
+  what: The city made this corner an all-way stop.
+  at: [37.395751, -122.110251]
+  changes:
+    - month: 2023-11
+      cutoff: confirmed
+      kind: other
+      map_label: New all-way stop, by Nov 2023
+      label: >-
+        Jordan Avenue at East Portola Avenue: an all-way stop, in the resurfacing
+        project awarded in October 2022, which the city reported complete by
+        November 14, 2023.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-a55392285efa4a4d8810b5cebcd8e78d.pdf#page=56
+# El Monte Avenue Sidewalk Gap Closure (TS-01038): the August 23, 2022 packet, pages
+# 10-13.
+- city: los-altos
+  streets: [North El Monte Avenue, South Clark Avenue]
+  what: The city made this corner an all-way stop.
+  at: [37.381353, -122.100683]
+  changes:
+    - month: 2022-05
+      cutoff: confirmed
+      kind: other
+      map_label: New all-way stop, done by May 2022
+      label: >-
+        El Monte Avenue at South Clark Avenue: an all-way stop, in the El Monte
+        Avenue sidewalk project, mostly built by September 2021 and finished in May
+        2022.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-6878489d4cd64ccba05423b0d605b95c.pdf#page=12
+- city: los-altos
+  streets: [Mills Avenue, North El Monte Avenue]
+  what: The city added a flashing beacon, a walking path and curbed bike lanes on El Monte Avenue.
+  at: [37.382675, -122.099432]
+  changes:
+    - month: 2022-05
+      cutoff: confirmed
+      kind: crossing
+      map_label: New flashing beacon, walking path and curbed bike lanes, done by May 2022
+      label: >-
+        El Monte Avenue at Mills Avenue: a flashing beacon, with a walking path on
+        the west side of El Monte Avenue and buffered bike lanes with low rubber
+        curbs (Almond Avenue to South Clark Avenue), mostly built by September 2021
+        and finished in May 2022.
+      source: https://mccmeetings.blob.core.usgovcloudapi.net/losaltosca-pubu/MEET-Packet-6878489d4cd64ccba05423b0d605b95c.pdf#page=12
+# Intersection Access Barrier Removal (TS-01058): four curb ramps, curb and gutter,
+# signs and striping. The June 23, 2026 packet, pages 37-39, accepts it as complete
+# without naming the streets; the August 2024 grant form
+# (https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=394,plainText=false%29#page=59)
+# puts the work where the Hetch Hetchy path meets Los Altos Avenue and Estrellita Way,
+# and Geoff confirmed the Los Altos Avenue crossing is at Margarita Court (December 30,
+# 2026). No source gives the month it was finished: the contract is dated May 1, 2025,
+# and a commissioner had used the path "after the improvement made by the City" by the
+# October 29, 2025 Complete Streets Commission meeting
+# (https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=3405,plainText=false%29).
+# The grant form also planned crosswalks and advance yield lines; the acceptance does
+# not mention them.
+- city: los-altos
+  streets: [Los Altos Avenue, Margarita Court]
+  what: The city rebuilt the crossing where the Hetch Hetchy path meets Los Altos Avenue.
+  at: [37.401329, -122.121317]
+  changes:
+    - month: 2025-10
+      cutoff: confirmed
+      kind: crossing
+      map_label: Path crossing rebuilt with new curb ramps, in use by Oct 2025
+      label: >-
+        Los Altos Avenue at Margarita Court: the city rebuilt the Hetch Hetchy path
+        crossing, with new curb ramps, curbs, signs and striping; in use by October
+        2025.
+      source: https://losaltosca.api.civicclerk.com/v1/Meetings/GetMeetingFileStream%28fileId=8855,plainText=false%29#page=37
