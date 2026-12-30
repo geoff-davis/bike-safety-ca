@@ -1610,6 +1610,15 @@ const uncover=()=>{const el=openPop&&openPop.getElement&&openPop.getElement(),r=
   for(const c of byId("map").querySelectorAll(".leaflet-top .leaflet-control")){const q=r&&!c.contains(document.activeElement)&&c.getBoundingClientRect();
     c.classList.toggle("covered",!!q&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top);}};
 map.on("popupopen",e=>{openPop=e.popup;uncover();}).on("popupclose",e=>{if(e.popup===openPop)openPop=null;uncover();}).on("moveend zoomend resize",uncover);
+// The key lies over the map's lower left, and a pop-up opened from a mark near it would lie under it. The pop-up steps to the key's
+// right with its tip still on its mark, and the map slides only by what is left over. The key itself is never folded for it. A
+// corner's card sees to this itself (seatCard); on a narrow map, or with no room beside the key, the pop-up stays where it opened.
+const pastKey=(r,k,W,reach)=>{const need=Math.ceil(k.right+8-r.left);if(need<=0||r.right<=k.left||r.top>=k.bottom||r.bottom<=k.top||k.right+8+r.width>W)return null;const dx=Math.max(0,Math.min(need,reach));return [dx,need-dx];};
+function clearKey(p){const el=p.getElement&&p.getElement(),box=el&&el.querySelector(".leaflet-popup-content-wrapper");if(!box||p!==openPop||p.options.card||p.spot||innerWidth<=760)return; // p.spot: fitPop has placed it, and the list must not change under the pointer
+  const m=byId("map").getBoundingClientRect(),by=pastKey(box.getBoundingClientRect(),lg.getContainer().getBoundingClientRect(),m.right-4,el.offsetWidth/2-24);if(!by)return;
+  if(p.off0===undefined)p.off0=p.options.offset;shift(p,el,by[0],L_.point(p.off0).y);if(by[1])map.panBy([-by[1],0],{animate:false});}
+map.on("popupopen",e=>{const p=e.popup;if(map._panAnim&&map._panAnim._inProgress)map.once("moveend",()=>clearKey(p));else clearKey(p);})
+  .on("popupclose",e=>{const p=e.popup,el=p.off0!==undefined&&p.getElement();if(p.off0===undefined)return;p.options.offset=p.off0;delete p.off0;const t=el&&el.querySelector(".leaflet-popup-tip-container");if(t)t.style.marginLeft="";});
 document.addEventListener("focusin",uncover);
 function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of}).setLatLng([s.lat,s.lon]);p.zoom=map.getZoom();p.spot=s; // where it is and the zoom it was placed at: one crash's is placed again at another (see draw)
   p.again=()=>{const q=listPopup(p.spot,p.html,corner,of);q.zoom=p.zoom;return q;};return fitPop(p,html);}
