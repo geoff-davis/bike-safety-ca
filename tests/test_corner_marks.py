@@ -431,12 +431,15 @@ def test_a_link_to_a_crash_drawn_with_others_or_not_drawn_opens_at_their_mark() 
 
 
 def test_the_key_says_what_a_number_and_a_dashed_box_are() -> None:
-    # In the compact key, two short sentences; the pictures and the reasons are behind
-    # "How to read a diagram", with the other glyphs.
+    # In the compact key, each mark's picture and its few words, in sight at once; the
+    # reasons are behind "How to read a diagram", with the other glyphs.
     key = _page([hook()], "T_.view(18);console.log(JSON.stringify(T_.key()));")
     assert (
-        "A number on a dot: that many crashes alike, drawn as one. A dashed box: crashes "
-        "not drawn. How to read a diagram" in key
+        "Marks on a diagram +4 dashed box: crashes not drawn 3 number on a dot: crashes drawn "
+        "as one thin dashed line past the crash: the rest of a turn dashed arrow: backing "
+        "dot on the tail: at fault ring round the dot: after dark dotted cyclist: cyclist facing "
+        "traffic, from the directions only Arrows show each movement before the crash. "
+        "How to read a diagram" in key
     )
     for row in (
         "number on a dot: that many crashes with the same reported directions and movements, "

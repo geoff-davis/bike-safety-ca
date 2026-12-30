@@ -773,6 +773,9 @@ is a numbered circle with the kinds of crash that repeat written beside it.
 Under the mouse the dashed box says how many crashes it counts and why they are
 not drawn, and the words "+N more" beside a circle say what they count, at once
 and in the box of a term's meaning (`pin`'s `tip` and `data-tip` in the page's script).
+Zoomed in to the diagrams, the key shows each of these marks with its picture, under
+"Marks on a diagram"; "How to read a diagram" there explains them at length. A print
+carries that long list where it fits the sheet, and otherwise the short one.
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
 such as a cyclist going straight and a car turning right the same way. On a

@@ -87,6 +87,7 @@ main{flex:1;display:flex;min-height:0}
 .legend .kb{overflow-y:auto}
 .legend.near .kb{max-width:330px;width:min(330px,calc(100vw - 72px))}.legend .row{display:flex;flex-wrap:wrap;gap:2px 12px}.legend .row>span{white-space:nowrap}
 .legend .mut{color:#5d646c;margin-top:4px}.legend .lk{background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
+.marks{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;line-height:1.3}.marks>span{display:flex;align-items:center;min-width:0}.marks>.w{grid-column:1/-1}.marks svg{flex:none}
 .legend .grp{display:none}.legend.grouped .grp{display:block}.legend .howto{margin-top:4px}.legend .kx{display:none}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .legend svg{vertical-align:middle;margin-right:4px}
@@ -233,7 +234,7 @@ body.printing #pside h2{font-size:11.5pt;margin:0 0 4px}body.printing #ppats tab
 body.printing #ppats td{border-bottom:1px solid #999;padding:2px 0;vertical-align:top}body.printing #ppats td.n{font-weight:700;text-align:right;padding-right:6px;width:1.6em}
 body.printing #pkey{display:block;margin-bottom:10px}body.printing #pkey .sevdot{box-shadow:0 0 0 1px #111}
 body.printing #pkey b{display:block;margin-top:3px;break-after:avoid}body.printing #pkey svg{vertical-align:middle;margin-right:3px}
-body.printing #pkey .howto{display:block!important}body.printing #pkey .lk{display:none}body.printing #pkey .row{display:flex;flex-wrap:wrap;gap:0 8px}
+body.printing #pkey .howto{display:block!important}body.printing #pkey .lk{display:none}body.printing #pkey .marks:has(~.howto){display:none}body.printing #pkey .row{display:flex;flex-wrap:wrap;gap:0 8px}
 body.printing #pkey .sw{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}
 span[data-tip]{border-bottom:1px dotted var(--muted);cursor:help}
 #tip{position:fixed;z-index:2000;max-width:20rem;background:var(--fg);color:var(--bg);padding:.4rem .6rem;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
@@ -2294,40 +2295,51 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=l
   box.classList.toggle("near",lv===2); // the compact, wider key is the diagrams' only: a model key keeps its own width
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
   if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}
-  if(lv==="streets"){box.querySelector(".k1").innerHTML="";d.innerHTML=streetsLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
+  if(lv==="streets"){box.querySelector(".k1").innerHTML="";d.innerHTML=streetsLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22" aria-hidden="true">${inner}</svg>`,c=css("--other");
   // The key lists only what is drawn at this zoom: after dark is marked on collision diagrams, a child's outline on dots.
   const party=Object.entries(COL).map(([k,v])=>`<span><span class="sw" style="background:${css(v)}"></span>${/*?own*/ROADUSERS[k]||/*/own*/k}</span>`);
   box.querySelector(".k1").innerHTML=lv===2?"Arrows: "+party.join(" "):""; // shown while the key is closed
   const child=where=>`<div>${a(`<circle r="5.5" fill="${sevc("4")}" stroke="${css("--child")}" stroke-width="2"/>`)}outlined dot: cyclist /*CHILD*/${where}</div>`;
 /*?ages*/  const childKey=()=>`<div>${a(`<circle r="5" fill="${sevc("3")}" stroke="#fff"/><circle r="7.5" fill="none" stroke="${css("--child")}" stroke-width="2"/>`)}ring: at least one of its crashes involved a cyclist /*CHILD*/</div>`+child(" (a crash away from an intersection)");
-/*/ages*/  // At collision-diagram zoom the key is compact: who was moving, the worst injury and one sentence. The movement glyphs and the
+/*/ages*/  // At collision-diagram zoom the key is compact: who was moving, the worst injury and the marks. The movement glyphs and the
   // long explanation open behind "How to read a diagram"; on paper they are printed.
   if(lv===2){
-/*?directions*/    d.innerHTML=MISSED+"<b>Who was moving</b>"+`<div class="row">${party.join("")}</div>`+
+/*?directions*/    // The marks' pictures, each in the compact key and again in the long explanation.
+    const G={box:a(`<rect x="-11" y="-8" width="22" height="16" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="3.8" text-anchor="middle" font-size="10" font-weight="700" fill="#333">+4</text>`),
+      alike:a(`<circle r="8" fill="${sevc("3")}" stroke="${edge("3")}" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a">3</text>`),
+      rest:a(`<path d="M-1,4 C8,4 9,0 9,-9" stroke="${c}" stroke-width="2.2" fill="none" stroke-dasharray="4 3"/><path d="M-13,4 L-6,4" stroke="${c}" stroke-width="3.4"/><path d="M-7,-1 L1,4 L-7,9 Z" fill="${c}"/>`),
+      back:a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`),
+      dotted:a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`),
+      dark:a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)/*?fault*/,
+      fault:a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)/*/fault*/};
+    // A mark's name is for a reader who does not see its picture.
+    const mk=(pic,name,says,wide)=>`<span${wide?' class="w"':""}>${pic}<span><span class="vh">${name}: </span>${says}</span></span>`;
+    d.innerHTML=MISSED+"<b>Who was moving</b>"+`<div class="row">${party.join("")}</div>`+
     /*?worst*/tip("<b>Worst injury, at the arrowhead</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).sort(([a],[b])=>(a==="0")-(b==="0")).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
-    `<div class="mut">Arrows show each movement before the crash. A thin dashed line past the crash: the rest of a turn. /*?fault*/A dot on the tail: at fault. /*/fault*/Dotted cyclist: drawn riding toward oncoming traffic. A ring round the /*?worst*/injury /*/worst*/dot: after dark. A number on a dot: that many crashes alike, drawn as one. A dashed box: crashes not drawn. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
+    "<b>Marks on a diagram</b>"+`<div class="marks">${mk(G.box,"dashed box","crashes not drawn")}${mk(G.alike,"number on a dot","crashes drawn as one")}${mk(G.rest,"thin dashed line past the crash","the rest of a turn")}${mk(G.back,"dashed arrow","backing")}/*?fault*/${mk(G.fault,"dot on the tail","at fault")}/*/fault*/${mk(G.dark,"ring round the dot","after dark")}${mk(G.dotted,"dotted cyclist","cyclist facing traffic, from the directions only",true)}</div>`+
+    `<div class="mut">Arrows show each movement before the crash. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
     `<div class="howto" id="howtobox" hidden>`+
-    `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
+    `<div>${G.dark}ring: after dark</div>`+
   tip("<b>Movement before the crash</b>",TIPS.movement)+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}going straight</div>`+
   `<div>${a(`<path d="M-9,6 L-2,6 Q4,6 4,0" stroke="${c}" stroke-width="2.4" fill="none"/><path d="M-1,0 L4,-9 L9,0 Z" fill="${c}"/>`)}turning (left or right)</div>`+
   `<div>${a(`<path d="M-9,0 L0,0 M8,-8 Q-2,-2 0,0 Q-2,2 8,8" stroke="${c}" stroke-width="2.4" fill="none"/>`)}turning, side not recorded</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4"/><rect x="5" y="-5" width="3" height="10" fill="${c}"/>`)}movement not stated</div>`+
   `<div>${a(`<path d="M-9,0 L2,0" stroke="${c}" stroke-width="2.4"/><rect x="2" y="-6" width="5" height="12" rx="1" fill="${c}"/>`)}stopped or parked</div>`+
-  `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}backing</div>`+
-  `<div>${a(`<path d="M-1,4 C8,4 9,0 9,-9" stroke="${c}" stroke-width="2.2" fill="none" stroke-dasharray="4 3"/><path d="M-13,4 L-6,4" stroke="${c}" stroke-width="3.4"/><path d="M-7,-1 L1,4 L-7,9 Z" fill="${c}"/>`)}thin dashed line past the crash: the rest of a turn, as reported. Drawn where the crash came too early in the turn for the arrow to show it</div>`+
+  `<div>${G.back}backing</div>`+
+  `<div>${G.rest}thin dashed line past the crash: the rest of a turn, as reported. Drawn where the crash came too early in the turn for the arrow to show it</div>`+
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
-/*?fault*/  `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
-/*/fault*/  `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn riding toward oncoming traffic, because the reported paths meet only that way</div>`+
-  `<div>${a(`<circle r="8" fill="${sevc("3")}" stroke="${edge("3")}" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a">3</text>`)}number on a dot: that many crashes with the same reported directions and movements, drawn once with heavier arrows</div>`+
-  `<div>${a(`<rect x="-11" y="-8" width="22" height="16" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="3.8" text-anchor="middle" font-size="10" font-weight="700" fill="#333">+4</text>`)}dashed box: crashes not drawn. A + means some were left out for room: an intersection with more than ${FOLD} different diagrams shows only those that repeat most, ${FOLDED} at most. The others have no direction recorded for the cyclist, or movements that do not meet</div>`+
+/*?fault*/  `<div>${G.fault}dot on the tail: at fault</div>`+
+/*/fault*/  `<div>${G.dotted}dotted cyclist: drawn riding toward oncoming traffic, because the reported paths meet only that way</div>`+
+  `<div>${G.alike}number on a dot: that many crashes with the same reported directions and movements, drawn once with heavier arrows</div>`+
+  `<div>${G.box}dashed box: crashes not drawn. A + means some were left out for room: an intersection with more than ${FOLD} different diagrams shows only those that repeat most, ${FOLDED} at most. The others have no direction recorded for the cyclist, or movements that do not meet</div>`+
   `<div>${a(`<circle r="8" fill="${sevc("4")}" stroke="${edge("4")}" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a">8</text>`)}numbered circle with no arrows: an intersection with more diagrams than fit at this zoom. Zoom in</div>`+
   "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping /*?left*/left/*/left*//*!left*/right/*/left*/, a cyclist near the curb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where the report says so (traveling the wrong way, or crossed into the opposing lane/*?cited*/, or a cyclist at fault with the cause wrong side of road/*/cited*/), or where the reported directions put a cyclist there. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's /*?eight*/eight compass points/*/eight*//*!eight*/N/S/E/W/*/eight*//*?usual*/. Each road user is drawn on the street the report names for them; if it names none, on the street this police agency usually describes with that direction; if that settles nothing, on the nearest street, one with a name first unless they were backing, parking or entering traffic. The choice of street can be wrong, and an arrow can start where the map has no street. A turning party's direction is taken/*/usual*//*!usual*/, turned to the nearest street; a turning party's is taken/*/usual*/ as its heading before the turn.</div>"+
   `<div><a href="/*CRASH_DOC*/#a-worked-example" target="_blank" rel="noopener">A worked example: one crash, from its report to its diagram</a></div>`+"</div>";
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};/*/directions*//*!directions*/    box.querySelector(".k1").innerHTML="";
     d.innerHTML=MISSED+/*?worst*/tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
-    `<div class="mut">Each dot is a crash. A numbered circle is an intersection with that many crashes; beside it, each kind of crash that happened there more than once, with its count. A ring round a dot: after dark.</div>`/*?ages*/+child("")/*/ages*/;/*/directions*/
+    `<div class="mut">Each dot is a crash. A numbered circle is an intersection with that many crashes; beside it, each kind of crash that happened there more than once, with its count, and +2 more for 2 crashes of other kinds. A ring round a dot: after dark.</div>`/*?ages*/+child("")/*/ages*/;/*/directions*/
     return;}
   d.innerHTML=MISSED+/*?worst*/tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${dotR(1).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${dotR(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
