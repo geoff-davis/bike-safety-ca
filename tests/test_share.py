@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import pytest
 
-from bike_safety_ca.site import share
+from bike_safety_ca.site import build, share
 
 
 def test_the_control_offers_a_link_an_email_and_a_qr_code() -> None:
@@ -128,8 +128,6 @@ def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> No
 
 def test_the_build_fills_a_page_with_only_the_link_to_the_message(tmp_path: Path) -> None:
     # ET-02: a page with the on-page link's slot and no Share slot is still filled.
-    from bike_safety_ca.site import build
-
     page = tmp_path / "a" / "index.html"
     page.parent.mkdir()
     said = share.letter_tag("Two corners.")
@@ -139,3 +137,31 @@ def test_the_build_fills_a_page_with_only_the_link_to_the_message(tmp_path: Path
     build.add_share(tmp_path, "https://example.org")
     text = page.read_text()
     assert share.STAFF_SLOT not in text and 'class="share-staff-here"' in text
+
+
+def test_a_report_has_no_share_control_and_no_public_address(tmp_path: Path) -> None:
+    """Reports are private: an address on the site for one would open nothing."""
+    text = (
+        '<html><head><title>T</title><meta property="og:title" content="T"></head>'
+        f"<body>{share.SLOT}{share.STAFF_SLOT}</body></html>"
+    )
+    reports = [
+        f"town/report/{x}"
+        for x in ("index.html", "advocate.html", "briefing.html", "slides/index.html")
+    ]
+    public = ["town/index.html", "town/deck/index.html", "report/index.html"]
+    for rel in reports + public:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    build.add_share(tmp_path, "https://example.org")
+    build.add_addresses(tmp_path, "https://example.org")
+    listed = build.sitemap(tmp_path, "https://example.org")
+    for rel in reports:
+        page = (tmp_path / rel).read_text()
+        assert "example.org" not in page and "share" not in page
+    assert "/town/report" not in listed
+    # Every other page keeps its control and its address, one named "report" too.
+    for rel in public:
+        page = (tmp_path / rel).read_text()
+        assert 'class="share-it"' in page and 'rel="canonical"' in page
+        assert build.address("https://example.org", rel) in listed

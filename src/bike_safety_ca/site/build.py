@@ -39,7 +39,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any, TypeGuard
 from urllib.parse import quote, unquote
@@ -6454,11 +6454,11 @@ def address(url: str, rel: str) -> str:
 
 def sitemap(out: Path, url: str) -> str:
     """The site's pages for search engines (sitemaps.org): each page's address, as
-    ``add_addresses`` names it, but not the page for a missing address."""
+    ``add_addresses`` names it, but not the page for a missing address or a report's."""
     pages = sorted(
         address(url, rel)
         for rel in (page.relative_to(out).as_posix() for page in out.rglob("*.html"))
-        if rel != "404.html"
+        if rel != "404.html" and not private_page(rel)
     )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -6468,17 +6468,25 @@ def sitemap(out: Path, url: str) -> str:
     )
 
 
+def private_page(rel: str) -> bool:
+    """Whether the page at ``rel`` is a city's report (``<city>/report/``: the report, the
+    residents' version, the briefing and the slides). Reports are made for a local build
+    only and are never on the public site, so no page gives an address there for one."""
+    return PurePosixPath(rel).parts[1:2] == ("report",)
+
+
 def add_addresses(out: Path, url: str) -> None:
     """Give every page a ``<link rel="canonical">`` naming its address under ``url``,
     and a page with share tags (``share_tags``) its ``og:url``.
 
     The link goes first in the page's head, or straight after ``<html>`` on a page
     that leaves the head's tags out, where a browser still reads it as part of the
-    head.  The page for a missing address is served at any address, so it gets none.
+    head.  The page for a missing address is served at any address, so it gets none, and
+    a report has no address on the site (``private_page``).
     """
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
-        if rel == "404.html":
+        if rel == "404.html" or private_page(rel):
             continue
         text = page.read_text()
         if CANONICAL.search(text):
@@ -6501,15 +6509,16 @@ def _told(said: str, text: str, subject: str = "") -> str:
 def add_share(out: Path, url: str) -> None:
     """Put the share control (``share``) in every page that leaves a slot for it, with
     the page's address under ``url`` for its QR code. The page for a missing address is
-    served at any address, so it gets no control."""
+    served at any address, so it gets no control, and a report has no public address to
+    share (``private_page``), so it gets none either."""
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
         text = page.read_text()
         # A page may hold the on-page link to the message to city staff alone (ET-02).
         if share.SLOT not in text and share.STAFF_SLOT not in text:
             continue
-        if rel == "404.html":
-            filled = text.replace(share.SLOT, "")
+        if rel == "404.html" or private_page(rel):
+            filled = text.replace(share.SLOT, "").replace(share.STAFF_SLOT, "")
         else:
             filled = share.fill(text, address(url, rel) if url else "")
         page.write_text(filled)
@@ -6533,9 +6542,9 @@ def city_report_page(
     the site, so the pictures show the map alone. With it, the residents' version and
     its counts (``site/advocate_report.py``) by their names in the report's folder, for
     a city ``config/reports/advocate.yaml`` lists."""
+    from bike_safety_ca.actions import changes_on, report_edits
     from bike_safety_ca.actions import facts as action_facts
     from bike_safety_ca.actions import narrative as nv
-    from bike_safety_ca.actions import report_edits
     from bike_safety_ca.site import advocate_report, city_report, findings_deck
 
     held = action_facts.facts(
@@ -6560,6 +6569,10 @@ def city_report_page(
         "residents": what_helps.report(*told, corners, places, residents=True),
         "briefing": what_helps.briefing(*told),
     }
+    # Every list the city's changed corners come from, not ``changes.yaml`` alone.
+    if site.repo:
+        lists = change_files.of(city.name, site.repo / change_files.STREETS)
+        changes_on.attach(held, [x for x in change_files.items(lists) if x.get("city") == city.id])
     # A plan not yet adopted (``draft: true`` in plan_sources.yaml) is called a draft in
     # all three reports, whether or not saved items of its edition were matched: an
     # unverified edition is never taken as adopted.
