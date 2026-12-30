@@ -5358,28 +5358,33 @@ def test_a_route_study_s_old_and_new_reasons_read_alike(own: bool, kind: str) ->
     assert site._route_words(old, study) == site._route_words(new, study) == site._plain(new)
 
 
-def test_a_study_says_the_trips_its_lists_count_where_its_map_opens_on_shorter(
+def test_a_study_says_how_long_the_trips_its_lists_count_are(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from bike_safety_ca.actions import facts
 
-    def said(walk: float, bike: float, mode: str, limit: float | None) -> str:
+    def said(walk: float | None, bike: float | None, *modes: str) -> str:
         runs = [
             {"id": "w", "summary": {"time_cap_min": walk}},
             {"id": "b", "summary": {"time_cap_min": bike}},
         ]
-        data = {"runs": runs, "start": {"mode": mode, "limit": limit}}
+        data = {"runs": runs, "start": {"mode": "bike", "limit": 10.0}}
         monkeypatch.setattr(facts, "map_data", lambda study: data)
         monkeypatch.setattr(facts, "first_runs", lambda study: {"walk": "w", "bike": "b"})
-        return site._trip_lengths({"priority": [{}], "_folder": Path()})
+        places = [{"mode": m} for m in modes or ("bike", "walk")]
+        return site._trip_lengths({"priority": places, "_folder": Path()})
 
-    line = said(20.0, 20.0, "bike", 10.0)
-    assert "These lists count trips of up to 20 minutes." in line
-    assert "opens on cycling trips of up to 10 minutes" in line
-    both = said(20.0, 15.0, "walk", 10.0)
-    assert "walking trips of up to 20 minutes and cycling trips of up to 15 minutes" in both
-    assert said(15.0, 15.0, "walk", 20.0) == ""  # opens on longer trips
-    assert said(20.0, 15.0, "walk", 20.0) == "" and said(20.0, 20.0, "bike", None) == ""
+    # The length alone: never what the route map opens on.
+    assert said(20.0, 20.0) == (
+        '<p class="sub trips">These lists count trips of up to 20 minutes.</p>'
+    )
+    assert "count trips of up to 15 minutes." in said(15.0, 15.0)
+    both = "count walking trips of up to 20 minutes and cycling trips of up to 15 minutes."
+    assert both in said(20.0, 15.0)
+    # Only the ways of travel that are listed, and only the lengths on record.
+    assert "count trips of up to 15 minutes." in said(20.0, 15.0, "bike")
+    assert "count walking trips of up to 20 minutes." in said(20.0, None)
+    assert said(None, None) == ""
 
 
 def test_the_contents_line_has_three_groups_named_as_the_headings_are() -> None:

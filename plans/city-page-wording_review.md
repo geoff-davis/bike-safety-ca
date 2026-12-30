@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete, accepted in round 2
+- Status: complete, accepted in round 3
 - Base commit: `b0f56dcde094c28c359886df07f895e88a0611eb` (branch `city-pattern-places`, pull request 625, accepted; stacked on 624 and 623); snapshot: `/tmp/bsc-review/city-page-wording-r1/`
 - Decisions needed from the user: none for the review. Merging waits for Geoff's word.
 
@@ -59,4 +59,20 @@
 - CPW-01 resolved. Synthetic pages without a biking ranking omitted the meeting requests for both an unranked walking map and an empty ranked walking list. The unranked explanation remained, and a walking list with one intersection restored the requests.
 - CPW-02 resolved. For both walking and cycling priorities capped at 15 minutes, the trip note appeared at a 10-minute opening limit and stayed absent at 15 and 20 minutes.
 - No new findings. The staged diff passed the reverse application check and all 86 selected tests passed. I did not rebuild real city pages or rerun the full suite.
+- Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `6fc74220072deb655cddf37ea500084244988477`; snapshot: `/tmp/bsc-review/city-page-wording-r3/` (`round3.diff`: what changed since the accepted round 2; `staged.diff`: the whole change)
+- One change to the brief, for the trip-length line alone. The route maps are about to open at the full trip length, so the line gives the length its lists count and says nothing of what the map opens on. This replaces CPW-02's rule.
+- `_trip_lengths` now covers only the ways of travel the study lists, and names them where their lengths differ or one is not on record. The line now also shows for studies it was silent on.
+- On the 14 real studies: schools say 20 minutes, the two downtowns 15, and the two station studies "walking trips of up to 20 minutes and cycling trips of up to 15 minutes".
+- Checks: `make lint`, `make typecheck`, the eight changed test files (315 passed). The full check runs before the commit.
+
+## Verdict, city-page-wording-1, round 3
+
+- Reviewer: bsc-reviewer-2
+- Tree: 6fc74220072deb655cddf37ea500084244988477
+- No findings under the revised trip-length brief, which supersedes CPW-02. I checked a synthetic route export with a limited run followed by full walking and cycling runs. The sentence reported the full lengths regardless of the map’s opening limit, used only listed modes and disappeared when the only listed mode lacked a length.
+- Both diffs passed the reverse application check. All 26 selected tests passed, including the CPW-01 regression test. I did not inspect real route exports or rerun the full suite.
 - Verdict: accepted

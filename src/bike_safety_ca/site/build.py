@@ -3573,34 +3573,29 @@ def _study_to(study: dict[str, Any]) -> str:
 
 
 def _trip_lengths(study: dict[str, Any]) -> str:
-    """The longest trips a study's priorities count, where its map opens on shorter ones:
-    the priorities are each way of travel's first full-length run (``facts.first_runs``)."""
+    """The longest trips a study's priorities count, for each way of travel it lists: that
+    of its first full-length run (``facts.first_runs``)."""
     from bike_safety_ca.actions import facts  # it imports this module
 
-    if not study.get("priority") or "_folder" not in study:
+    listed = {p.get("mode") for p in study.get("priority") or ()}
+    if not listed or "_folder" not in study:
         return ""
-    data = facts.map_data(study) or {}
-    start = data.get("start") or {}
-    runs = {str(r.get("id")): r for r in facts._map_runs(data)}
+    runs = {str(r.get("id")): r for r in facts._map_runs(facts.map_data(study))}
     caps = {
         mode: cap
         for mode, id_ in facts.first_runs(study).items()
-        if (cap := (runs.get(id_, {}).get("summary") or {}).get("time_cap_min"))
+        if mode in listed and (cap := (runs.get(id_, {}).get("summary") or {}).get("time_cap_min"))
     }
-    opens, limit = start.get("mode"), start.get("limit")
-    if opens not in caps or not limit or limit >= caps[opens]:
+    if not caps:
         return ""
-    words = {"walk": "walking", "bike": "cycling"}
-    if len(set(caps.values())) == 1:
-        longest = f"trips of up to {caps[opens]:g} minutes"
+    if len(set(caps.values())) == 1 and listed == {*caps}:
+        longest = f"trips of up to {next(iter(caps.values())):g} minutes"
     else:
+        words = {"walk": "walking", "bike": "cycling"}
         longest = _sentence(
             [f"{words[m]} trips of up to {cap:g} minutes" for m, cap in caps.items()]
         )
-    return (
-        f'<p class="sub trips">These lists count {longest}. The route map opens on'
-        f" {words[opens]} trips of up to {limit:g} minutes, so what it shows first can differ.</p>"
-    )
+    return f'<p class="sub trips">These lists count {longest}.</p>'
 
 
 def _study(
