@@ -598,8 +598,8 @@ briefing, residents', slides and findings addresses return 404.
 Published on 2026-12-30 at 18:37 UTC, from main `a2c9b05`: deployment `caa01be8`;
 the one before it, `7d7aac0f`, is the rollback. The biking maps' key shows a picture and
 its meaning for each mark on a crash diagram, in place of one gray sentence, and the
-walking maps' key says what "+2 more" counts (PR 619); "How to use this site" says so
-too. Both maps are remade for all 22 cities with that key (PR 621): the crashes, the
+walking maps' key says what "+2 more" counts (PR 619). "How to use this site" explains
+the dashed "+4" box and points to the key. Both maps are remade for all 22 cities with that key (PR 621): the crashes, the
 rankings and the lists are the same as before. 1,098 pages, 749 of them corners;
 `site/published-corners.txt` is unchanged. Built from the files of the merged main and
 checked before the upload: no report, briefing or findings files (`site/publishable.py`);
