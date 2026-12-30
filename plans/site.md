@@ -576,6 +576,25 @@ pages of the sitemap and 429 other files match the build, apart from what Cloudf
 or hides (email addresses, its scripts); 139 old and short addresses lead to a page; and
 154 report, briefing, residents', slides and findings addresses return 404.
 
+Published on 2026-12-30 at 16:51 UTC, from main `1c515b4`: deployment `7d7aac0f`;
+the one before it, `4b57ed43`, is the rollback. Los Altos has 16 more street changes
+from the city council's packets (PR 616), and its maps are redrawn with them (PR 617):
+Los Altos Avenue / Margarita Court leaves the biking stand-outs, now seven, for
+"Changed, still watching", and the five below it move up one. The first
+intersection a tour deck names is one it shows (PR 614). PRs 612 and 615, also on main,
+change only the private reports. 1,098 pages, 749 of them corners;
+`site/published-corners.txt` is unchanged. Built with the command of `make site` (no
+`--reports`) from a clean worktree at that commit, with `--root` at the main checkout,
+and checked before the upload: no report, briefing or findings files
+(`site/publishable.py`); `noindex` in `_headers`; all 749 corner addresses published
+before and all 1,097 addresses of the live sitemap present. Set beside the live site,
+16 pages differed in more than the style sheet's name: 12 of Los Altos, and the home,
+region, Cupertino and overall deck pages. Uploaded once, with the `upload` and
+`wrangler` commands of `make publish`. Checked live: the 1,097 pages of the sitemap and
+429 other files match the build, apart from what Cloudflare adds or hides (email
+addresses, its scripts); 139 old and short addresses lead to a page; and 154 report,
+briefing, residents', slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
