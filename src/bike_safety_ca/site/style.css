@@ -599,6 +599,13 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report .routes { color: var(--muted); }
 .report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
 .report :is(ul.patterns, ul.findings, ol.risk) { padding-left: 20px; }
+/* The city beside a typical one: words in the first column, so it fits a phone. */
+.report table.compared { margin: 4px 0 14px; }
+.report table.compared th, .report table.compared td { padding: 4px 6px; vertical-align: top; }
+.report table.compared tbody th { font-weight: 400; text-transform: none; letter-spacing: normal;
+  font-size: 1em; color: inherit; text-align: left; }
+.report table.compared td.n { width: auto; }
+.report table.compared small { color: var(--muted); display: block; }
 .report ul.since { padding-left: 18px; margin: 2px 0 4px; }
 .report .risk .how { color: var(--muted); }
 .report .findings h3 { font-size: 1rem; margin: 10px 0 2px; }

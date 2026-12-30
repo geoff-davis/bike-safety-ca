@@ -1454,6 +1454,38 @@ phone Share opens the phone's own share sheet instead of the menu. A corner's
 own page has no such message: one about a single corner can read as a
 complaint.
 
+### Patterns across the city
+
+A city's page says what sets its crashes apart from the other cities on the site
+(`site/patterns.py`), biking and walking separately, at most three lines each. The counts
+come from the crash maps: crashes in the city itself, in the years its corners are ranked
+on, at intersections and between them.
+
+- **What is compared**: drivers turning left or right, of the crashes of one driver and
+  one person where the report says how the driver was moving; drivers going straight, and
+  crashes after dark, among those that killed or seriously hurt someone; and each violation
+  with who committed it, of the crashes with a driver.
+- **A typical city** is the median of the other cities' shares, each on at least 20
+  crashes and over at least 5 cities.
+- **What is said**: only a share on at least 10 crashes, at least 5 points and a quarter
+  above the typical one, with a chance under 1 in 1,000 (one-sided binomial test) of so
+  many at the typical share. Some 800 shares are looked at, so less than one line is
+  expected by luck. A lower share is never said.
+- **What is left out**: pedestrians' violations; a driver "not yielding to a pedestrian" in
+  a bike crash, which is how some departments code a cyclist in a crosswalk; an improper
+  turn where a left or right turn is already said; and anything about signals, which the
+  records do not hold. Bike crashes with no driver are given for each city by itself, with
+  no ranking.
+
+A city's report has the full table, said or not: all crashes and the serious ones, with who
+police put at fault, hit-and-runs and the three commonest violations of each side. The
+hit-and-runs and drivers' ages are not on the maps. They come from `site/city_totals.json`,
+counts only, made again with
+`python -m bike_safety_ca.checks.city_totals --root <folder with data/ and output/>` when
+the crash tables change. Drivers aged 65 or older are said only where at least 75% of the
+drivers' ages are on record, beside the drivers not at fault in the city's two-car crashes
+at the same hours.
+
 ### The tour decks
 
 Each city has a short slide deck at `<city>/deck/` and the site has one of its

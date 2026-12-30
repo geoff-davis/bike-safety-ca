@@ -1,0 +1,794 @@
+{
+ "alameda": {
+  "bike": {
+   "hit_run": {
+    "has": 40,
+    "total": 305
+   },
+   "hit_run_serious": {
+    "has": 3,
+    "total": 25
+   },
+   "older": {
+    "drivers": 243,
+    "has": 45,
+    "known": 210,
+    "matched": 209,
+    "usual": 0.1233
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 59,
+    "total": 330
+   },
+   "hit_run_serious": {
+    "has": 4,
+    "total": 30
+   },
+   "older": {
+    "drivers": 328,
+    "has": 63,
+    "known": 274,
+    "matched": 273,
+    "usual": 0.1226
+   }
+  }
+ },
+ "berkeley": {
+  "bike": {
+   "hit_run": {
+    "has": 148,
+    "total": 1332
+   },
+   "hit_run_serious": {
+    "has": 15,
+    "total": 173
+   },
+   "older": {
+    "drivers": 1031,
+    "has": 182,
+    "known": 878,
+    "matched": 878,
+    "usual": 0.104
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 209,
+    "total": 1162
+   },
+   "hit_run_serious": {
+    "has": 35,
+    "total": 184
+   },
+   "older": {
+    "drivers": 1149,
+    "has": 262,
+    "known": 966,
+    "matched": 964,
+    "usual": 0.1008
+   }
+  }
+ },
+ "concord": {
+  "bike": {
+   "hit_run": {
+    "has": 54,
+    "total": 381
+   },
+   "hit_run_serious": {
+    "has": 10,
+    "total": 49
+   },
+   "older": {
+    "drivers": 361,
+    "has": 43,
+    "known": 303,
+    "matched": 303,
+    "usual": 0.1027
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 81,
+    "total": 523
+   },
+   "hit_run_serious": {
+    "has": 17,
+    "total": 132
+   },
+   "older": {
+    "drivers": 538,
+    "has": 91,
+    "known": 466,
+    "matched": 465,
+    "usual": 0.0946
+   }
+  }
+ },
+ "cupertino": {
+  "bike": {
+   "hit_run": {
+    "has": 19,
+    "total": 303
+   },
+   "hit_run_serious": {
+    "has": 1,
+    "total": 36
+   },
+   "older": {
+    "drivers": 231,
+    "has": 34,
+    "known": 209,
+    "matched": 209,
+    "usual": 0.0928
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 6,
+    "total": 126
+   },
+   "hit_run_serious": {
+    "has": 1,
+    "total": 23
+   },
+   "older": {
+    "drivers": 126,
+    "has": 28,
+    "known": 120,
+    "matched": 120,
+    "usual": 0.0983
+   }
+  }
+ },
+ "fairfield": {
+  "bike": {
+   "hit_run": {
+    "has": 74,
+    "total": 347
+   },
+   "hit_run_serious": {
+    "has": 16,
+    "total": 45
+   },
+   "older": {
+    "drivers": 342,
+    "has": 34,
+    "known": 271,
+    "matched": 271,
+    "usual": 0.0922
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 124,
+    "total": 503
+   },
+   "hit_run_serious": {
+    "has": 32,
+    "total": 133
+   },
+   "older": {
+    "drivers": 520,
+    "has": 66,
+    "known": 409,
+    "matched": 409,
+    "usual": 0.0849
+   }
+  }
+ },
+ "fremont": {
+  "bike": {
+   "hit_run": {
+    "has": 66,
+    "total": 577
+   },
+   "hit_run_serious": {
+    "has": 11,
+    "total": 57
+   },
+   "older": {
+    "drivers": 514,
+    "has": 67,
+    "known": 455,
+    "matched": 455,
+    "usual": 0.0702
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 94,
+    "total": 580
+   },
+   "hit_run_serious": {
+    "has": 29,
+    "total": 117
+   },
+   "older": {
+    "drivers": 601,
+    "has": 75,
+    "known": 524,
+    "matched": 524,
+    "usual": 0.0673
+   }
+  }
+ },
+ "hayward": {
+  "bike": {
+   "hit_run": {
+    "has": 37,
+    "total": 275
+   },
+   "hit_run_serious": {
+    "has": 5,
+    "total": 37
+   },
+   "older": {
+    "drivers": 273,
+    "has": 28,
+    "known": 231,
+    "matched": 230,
+    "usual": 0.0743
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 110,
+    "total": 562
+   },
+   "hit_run_serious": {
+    "has": 31,
+    "total": 130
+   },
+   "older": {
+    "drivers": 585,
+    "has": 65,
+    "known": 484,
+    "matched": 484,
+    "usual": 0.0713
+   }
+  }
+ },
+ "los-altos": {
+  "bike": {
+   "hit_run": {
+    "has": 13,
+    "total": 174
+   },
+   "hit_run_serious": {
+    "has": 1,
+    "total": 21
+   },
+   "older": {
+    "drivers": 123,
+    "has": 26,
+    "known": 105,
+    "matched": 105,
+    "usual": 0.1068
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 4,
+    "total": 47
+   },
+   "hit_run_serious": {
+    "has": 0,
+    "total": 6
+   },
+   "older": {
+    "drivers": 44,
+    "has": 12,
+    "known": 41,
+    "matched": 41,
+    "usual": 0.112
+   }
+  }
+ },
+ "menlo-park": {
+  "bike": {
+   "hit_run": {
+    "has": 30,
+    "total": 344
+   },
+   "hit_run_serious": {
+    "has": 5,
+    "total": 27
+   },
+   "older": {
+    "drivers": 279,
+    "has": 41,
+    "known": 252,
+    "matched": 251,
+    "usual": 0.0678
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 24,
+    "total": 129
+   },
+   "hit_run_serious": {
+    "has": 2,
+    "total": 16
+   },
+   "older": {
+    "drivers": 127,
+    "has": 30,
+    "known": 107,
+    "matched": 107,
+    "usual": 0.0736
+   }
+  }
+ },
+ "mountain-view": {
+  "bike": {
+   "hit_run": {
+    "has": 48,
+    "total": 517
+   },
+   "hit_run_serious": {
+    "has": 5,
+    "total": 43
+   },
+   "older": {
+    "drivers": 477,
+    "has": 50,
+    "known": 423,
+    "matched": 419,
+    "usual": 0.0579
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 42,
+    "total": 293
+   },
+   "hit_run_serious": {
+    "has": 9,
+    "total": 63
+   },
+   "older": {
+    "drivers": 296,
+    "has": 50,
+    "known": 250,
+    "matched": 247,
+    "usual": 0.0582
+   }
+  }
+ },
+ "napa": {
+  "bike": {
+   "hit_run": {
+    "has": 50,
+    "total": 279
+   },
+   "hit_run_serious": {
+    "has": 4,
+    "total": 24
+   },
+   "older": {
+    "drivers": 268,
+    "has": 50,
+    "known": 219,
+    "matched": 219,
+    "usual": 0.1218
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 51,
+    "total": 287
+   },
+   "hit_run_serious": {
+    "has": 9,
+    "total": 60
+   },
+   "older": {
+    "drivers": 292,
+    "has": 56,
+    "known": 249,
+    "matched": 249,
+    "usual": 0.1115
+   }
+  }
+ },
+ "oakland": {
+  "bike": {
+   "hit_run": {
+    "has": 475,
+    "total": 1719
+   },
+   "hit_run_serious": {
+    "has": 49,
+    "total": 162
+   },
+   "older": {
+    "drivers": 1629,
+    "has": 162,
+    "known": 1118,
+    "matched": 1118,
+    "usual": 0.0744
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 1185,
+    "total": 3205
+   },
+   "hit_run_serious": {
+    "has": 255,
+    "total": 569
+   },
+   "older": {
+    "drivers": 3297,
+    "has": 319,
+    "known": 2087,
+    "matched": 2086,
+    "usual": 0.0709
+   }
+  }
+ },
+ "palo-alto": {
+  "bike": {
+   "hit_run": {
+    "has": 48,
+    "total": 581
+   },
+   "hit_run_serious": {
+    "has": 5,
+    "total": 32
+   },
+   "older": {
+    "drivers": 506,
+    "has": 92,
+    "known": 467,
+    "matched": 467,
+    "usual": 0.0843
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 23,
+    "total": 215
+   },
+   "hit_run_serious": {
+    "has": 4,
+    "total": 33
+   },
+   "older": {
+    "drivers": 211,
+    "has": 47,
+    "known": 197,
+    "matched": 197,
+    "usual": 0.08
+   }
+  }
+ },
+ "pleasanton": {
+  "bike": {
+   "hit_run": {
+    "has": 20,
+    "total": 344
+   },
+   "hit_run_serious": {
+    "has": 0,
+    "total": 37
+   },
+   "older": {
+    "drivers": 262,
+    "has": 36,
+    "known": 245,
+    "matched": 245,
+    "usual": 0.0769
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 13,
+    "total": 141
+   },
+   "hit_run_serious": {
+    "has": 4,
+    "total": 30
+   },
+   "older": {
+    "drivers": 142,
+    "has": 23,
+    "known": 124,
+    "matched": 124,
+    "usual": 0.0727
+   }
+  }
+ },
+ "redwood-city": {
+  "bike": {
+   "hit_run": {
+    "has": 46,
+    "total": 457
+   },
+   "hit_run_serious": {
+    "has": 10,
+    "total": 43
+   },
+   "older": {
+    "drivers": 400,
+    "has": 57,
+    "known": 349,
+    "matched": 349,
+    "usual": 0.0776
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 61,
+    "total": 372
+   },
+   "hit_run_serious": {
+    "has": 10,
+    "total": 62
+   },
+   "older": {
+    "drivers": 374,
+    "has": 55,
+    "known": 311,
+    "matched": 309,
+    "usual": 0.0767
+   }
+  }
+ },
+ "richmond": {
+  "bike": {
+   "hit_run": {
+    "has": 69,
+    "total": 273
+   },
+   "hit_run_serious": {
+    "has": 13,
+    "total": 42
+   },
+   "older": {
+    "drivers": 254,
+    "has": 21,
+    "known": 184,
+    "matched": 184,
+    "usual": 0.0838
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 155,
+    "total": 500
+   },
+   "hit_run_serious": {
+    "has": 51,
+    "total": 130
+   },
+   "older": {
+    "drivers": 507,
+    "has": 46,
+    "known": 376,
+    "matched": 376,
+    "usual": 0.0748
+   }
+  }
+ },
+ "san-francisco": {
+  "bike": {
+   "hit_run": {
+    "has": 915,
+    "total": 5921
+   },
+   "hit_run_serious": {
+    "has": 98,
+    "total": 613
+   },
+   "older": {
+    "drivers": 4604,
+    "has": 390,
+    "known": 3569,
+    "matched": 3564,
+    "usual": 0.0722
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 1914,
+    "total": 8270
+   },
+   "hit_run_serious": {
+    "has": 385,
+    "total": 1303
+   },
+   "older": {
+    "drivers": 8126,
+    "has": 931,
+    "known": 6075,
+    "matched": 6060,
+    "usual": 0.07
+   }
+  }
+ },
+ "san-mateo": {
+  "bike": {
+   "hit_run": {
+    "has": 29,
+    "total": 249
+   },
+   "hit_run_serious": {
+    "has": 3,
+    "total": 22
+   },
+   "older": {
+    "drivers": 215,
+    "has": 25,
+    "known": 181,
+    "matched": 181,
+    "usual": 0.0892
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 58,
+    "total": 382
+   },
+   "hit_run_serious": {
+    "has": 13,
+    "total": 54
+   },
+   "older": {
+    "drivers": 382,
+    "has": 77,
+    "known": 332,
+    "matched": 332,
+    "usual": 0.087
+   }
+  }
+ },
+ "san-rafael": {
+  "bike": {
+   "hit_run": {
+    "has": 24,
+    "total": 388
+   },
+   "hit_run_serious": {
+    "has": 0,
+    "total": 47
+   },
+   "older": {
+    "drivers": 330,
+    "has": 60,
+    "known": 297,
+    "matched": 296,
+    "usual": 0.1412
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 75,
+    "total": 487
+   },
+   "hit_run_serious": {
+    "has": 18,
+    "total": 71
+   },
+   "older": {
+    "drivers": 491,
+    "has": 133,
+    "known": 425,
+    "matched": 421,
+    "usual": 0.1335
+   }
+  }
+ },
+ "santa-clara": {
+  "bike": {
+   "hit_run": {
+    "has": 35,
+    "total": 331
+   },
+   "hit_run_serious": {
+    "has": 3,
+    "total": 27
+   },
+   "older": {
+    "drivers": 324,
+    "has": 38,
+    "known": 287,
+    "matched": 287,
+    "usual": 0.0745
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 57,
+    "total": 340
+   },
+   "hit_run_serious": {
+    "has": 13,
+    "total": 62
+   },
+   "older": {
+    "drivers": 345,
+    "has": 39,
+    "known": 297,
+    "matched": 297,
+    "usual": 0.072
+   }
+  }
+ },
+ "santa-rosa": {
+  "bike": {
+   "hit_run": {
+    "has": 86,
+    "total": 520
+   },
+   "hit_run_serious": {
+    "has": 13,
+    "total": 68
+   },
+   "older": {
+    "drivers": 483,
+    "has": 71,
+    "known": 415,
+    "matched": 415,
+    "usual": 0.1138
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 138,
+    "total": 583
+   },
+   "hit_run_serious": {
+    "has": 39,
+    "total": 143
+   },
+   "older": {
+    "drivers": 590,
+    "has": 115,
+    "known": 487,
+    "matched": 487,
+    "usual": 0.1052
+   }
+  }
+ },
+ "sunnyvale": {
+  "bike": {
+   "hit_run": {
+    "has": 53,
+    "total": 556
+   },
+   "hit_run_serious": {
+    "has": 4,
+    "total": 40
+   },
+   "older": {
+    "drivers": 530,
+    "has": 78,
+    "known": 485,
+    "matched": 485,
+    "usual": 0.0748
+   }
+  },
+  "walk": {
+   "hit_run": {
+    "has": 58,
+    "total": 396
+   },
+   "hit_run_serious": {
+    "has": 8,
+    "total": 84
+   },
+   "older": {
+    "drivers": 399,
+    "has": 73,
+    "known": 353,
+    "matched": 352,
+    "usual": 0.0685
+   }
+  }
+ }
+}
