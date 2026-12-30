@@ -846,12 +846,15 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # risky intersections if it has one; and it leads to the crashes themselves.
     # (It gave these in one run of sentences before the card.)
     assert popup.startswith(
-        "A / B Stand-out, 1 of 2 3 bike crashes since 2019. None serious or fatal."
+        "A / B Stand-out, #1 of 2 Rank 1 of 2 3 bike crashes since 2019. None serious or fatal."
         " This corner 3 Similar corners less than 1"
         f" Most common: {conflict_clause(RIGHT_TURN)} (3 of 3). See the 3 crashes"
     )
     assert "About these numbers 3 bike crashes recorded, where a similar intersection" in popup
-    assert other.startswith("C / D Stand-out, 2 of 2 ") and "Also on the Risky list, 1 of" in other
+    assert (
+        other.startswith("C / D Stand-out, #2 of 2 Rank 2 of 2 ")
+        and "Also on the Risky list, #1 of" in other
+    )
     # The panel lists them in the list's order, and the key says what the circles mean.
     assert "More crashes than similar intersections: 2" in seen["panel"]
     assert (
@@ -2353,14 +2356,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04",
             "",
             [34.06, -118.04, 16],
-            "C / D Risky, 1 of 3 1 bike crash since 2019.",
+            "C / D Risky, #1 of 3 Rank 1 of 3 1 bike crash since 2019.",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         (
             "?view=unusual&corner=34.05,-118.05",
             "",
             [34.05, -118.05, 16],
-            "A / B Stand-out, 1 of 1 2 bike crashes since 2019.",
+            "A / B Stand-out, #1 of 1 Rank 1 of 1 2 bike crashes since 2019.",
             f"?view=unusual&{HERE}",
         ),
         # A ranked corner with no estimate and no crash; and one a few feet from another.
@@ -2368,14 +2371,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.07,-118.03",
             "",
             [34.07, -118.03, 16],
-            "E / F Risky, 2 of 3 No bike crash at this intersection is on this map.",
+            "E / F Risky, #2 of 3 Rank 2 of 3 No bike crash at this intersection is on this map.",
             "?view=risk&corner=34.07000,-118.03000",
         ),
         (
             "?view=risk&corner=34.06001,-118.04001",
             "",
             [34.06001, -118.04001, 16],
-            "G / H Risky, 3 of 3",
+            "G / H Risky, #3 of 3 Rank 3 of 3",
             "?view=risk&corner=34.06001,-118.04001",
         ),
         # With a place of its own, the address keeps it, and the pop-up is opened there.
@@ -2384,7 +2387,7 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04&open=1",
             "#34.058,-118.042,15",
             [34.058, -118.042, 15],
-            "C / D Risky, 1 of 3",
+            "C / D Risky, #1 of 3 Rank 1 of 3",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         # Among the recorded crashes a corner alone is a place come to for its crashes:
@@ -2549,7 +2552,7 @@ PRINTED = {
         "",
         "row('rk',1,1);",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "a risky corner in the address": (
@@ -2557,7 +2560,7 @@ PRINTED = {
         "#34.062,-118.042,16",
         "",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "a corner the risky view has not": (
@@ -2573,7 +2576,7 @@ PRINTED = {
         "",
         "row('un',1,1);",
         (34.05, -118.05),
-        "A / B Stand-out, 1 of 1",
+        "A / B Stand-out, #1 of 1 Rank 1 of 1",
         HERE,
     ),
     "a risky corner's row, at a place": (
@@ -2581,7 +2584,7 @@ PRINTED = {
         "#34.06,-118.04,15",
         "row('rk',1,1);",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "an unusual corner's row, at a place": (
@@ -2589,7 +2592,7 @@ PRINTED = {
         "#34.05,-118.05,15",
         "row('un',1,1);",
         (34.05, -118.05),
-        "A / B Stand-out, 1 of 1",
+        "A / B Stand-out, #1 of 1 Rank 1 of 1",
         HERE,
     ),
 }
@@ -2855,7 +2858,7 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
     assert found["none"] == [
         True,
         True,
-        "A / B No bike crash here matches the filters. More crashes than similar intersections, number 1: 3 bike crashes recorded.",
+        "A / B No bike crash here matches the filters. More crashes than similar intersections, #1 Rank 1 : 3 bike crashes recorded.",
     ]
     assert found["back"] == [False, True]
     assert found["crash"] == [True, True, True] and found["gone"] == [False, True, True]
@@ -3004,7 +3007,7 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
     assert found["none"] == (
-        "E / F Risky, 2 of 3 No bike crash at this intersection is on this map. About these numbers why not"
+        "E / F Risky, #2 of 3 Rank 2 of 3 No bike crash at this intersection is on this map. About these numbers why not"
         " The estimate is for comparing corners. It is not a forecast or the risk of one trip."
     )
 
@@ -3393,7 +3396,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "main / oak",
             [34.05, -118.05, 16],
-            "Main Street / Oak Road Risky, 1 of 2 ",
+            "Main Street / Oak Road Risky, #1 of 2 Rank 1 of 2 ",
         ),
         (
             "risk",
@@ -3405,7 +3408,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "unusual",
             "main and oak",
             [34.05, -118.05, 16],
-            "Main Street / Oak Road Stand-out, 1 of 1 ",
+            "Main Street / Oak Road Stand-out, #1 of 1 Rank 1 of 1 ",
         ),
         (
             "unusual",
@@ -6530,7 +6533,25 @@ def test_a_rank_with_no_estimate_gives_the_rank_alone() -> None:
     given = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": 2.0}]), says)
     assert "Our estimate for this intersection: about 2.0 bike crashes" in given
     none = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": None}]), says)
-    assert "Risky intersection, rank 1." in none and "estimate" not in none
+    # "#1" to the eye, "Rank 1" to a screen reader.
+    rank = '<span aria-hidden="true">#1</span><span class="vh">Rank 1</span>'
+    assert f"Risky intersection, {rank}." in none and "estimate" not in none
+
+
+def test_a_change_of_years_keeps_the_buttons_the_site_added_to_an_open_card() -> None:
+    """The years rewrite a card's crash buttons; the route studies' (``site/route_links.py``,
+    class ``rl``) beside them stay, once each, also when no crash is left there."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY | {"y": 2021}], ranked=RANKED),
+        "const box=(key,rl)=>({dataset:{go:key},all:rl,set innerHTML(h){this.own=h;this.all=[];},"
+        "querySelectorAll(){return this.all;},append(...a){this.all.push(...a);}});"
+        "const key=(w=>at(w[0],w[1]))(where(DATA[0])),g=[box(key,['route']),box('0.00000,0.00000',['a','b']),box(key,[])];"
+        "T_.ids.seg.listeners.click.forEach(f=>f({target:{closest:()=>({dataset:{v:'risk'}})}}));"
+        "document.querySelectorAll=q=>q==='[data-go]'?g:[];yrSay();yrSay();"
+        "console.log(JSON.stringify(g.map(b=>[b.own===yrGo(b.dataset.go),b.all])));",
+    )
+    assert found == [[True, ["route"]], [True, ["a", "b"]], [True, []]]
 
 
 def test_a_changed_corner_on_the_risky_list_says_what_was_changed() -> None:
@@ -6760,7 +6781,7 @@ def test_two_listed_corners_at_one_place_each_have_a_circle() -> None:
     )
     circles, risky, odd, first = found
     assert [c[:2] for c in circles] == [[list(p), True] for p in at]
-    assert ["Risky, 1 of 2" in circles[0][2], "Risky, 2 of 2" in circles[1][2]] == [True, True]
+    assert ["#1 of 2" in circles[0][2], "#2 of 2" in circles[1][2]] == [True, True]
     assert (risky, odd, first) == (2, 2, True)
 
 

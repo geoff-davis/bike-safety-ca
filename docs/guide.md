@@ -1065,6 +1065,11 @@ The map shows individual crash records and carries the TIMS and CCRS
 credits; it, its PDFs and the summary tables may be shared or published (see
 "Crash records").
 
+On the site, a pop-up of an intersection that has a page of its own, on either crash map,
+links to it: "See this corner's page" (`site/corner_links.py`). The site build writes the
+addresses in from the list the pages are made from (`corner_pages.every`), so no map is
+drawn again when a page comes or goes, and a map on its own, as in a report, has no link.
+
 #### When someone tells us of a change
 
 City pages, intersection pages and the crash map's cards ask "Know of a change here,

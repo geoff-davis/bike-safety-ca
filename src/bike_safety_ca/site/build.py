@@ -59,6 +59,7 @@ from bike_safety_ca.report.movement import SCRIPT_SAFE
 from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import (
     change_tips,
+    corner_links,
     patterns,
     route_links,
     route_popups,
@@ -7038,6 +7039,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
         rules = tell_root(site, "../")
         change_tips.add(out / city.id / "crash-map.html", site.contact, city.name, rules)
+        # And its corners' pop-ups to the corners' own pages, on both maps.
+        own_pages = corner_links.table(
+            corner_pages.every(site, city, on_foot(city)), corner_pages.FOLDER
+        )
+        corner_links.add(out / city.id / "crash-map.html", own_pages)
         if walks:
             add_bar(
                 out / city.id / WALKING_MAP,
@@ -7051,6 +7057,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             dress_crash_map(out / city.id / WALKING_MAP, site, city.name, "pedestrian")
             route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
             change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, rules)
+            corner_links.add(out / city.id / WALKING_MAP, own_pages)
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
