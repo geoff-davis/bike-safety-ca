@@ -300,9 +300,9 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         '<p class="big">300</p>',
         "1 in 3",
         "(100 of 300)",
-        "Risky corners: where the most bike crashes are expected",
-        "Stand-out corners: more bike crashes than similar corners",
-        "Click any corner: Oak Avenue / Main Street",
+        "Risky intersections: where the most bike crashes are expected",
+        "Stand-out intersections: more bike crashes than similar ones",
+        "Click any intersection: Oak Avenue / Main Street",
         "<b>0.8</b> usual",
         "<b>under 0.1</b> usual",
         '<p class="big">5</p>',
@@ -403,8 +403,8 @@ def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) ->
     # Each example from a city not used yet while one is left, then any city.
     assert [(label, d.city.id) for label, d, _ in picked] == [
         ("The crash map", "exampleton"),
-        ("Risky corners", "plainville"),
-        ("Stand-out corners", "exampleton"),
+        ("Risky intersections", "plainville"),
+        ("Stand-out intersections", "exampleton"),
         ("One intersection up close", "exampleton"),
         ("Bike injuries treated in hospital", "exampleton"),
     ]
@@ -519,7 +519,8 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     bare = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under")
     last = deck.slides(s, city, bare, [])[-1]
     assert (
-        "1 question it helps answer for Exampleton" in last and "Which corners first?" not in last
+        "1 question it helps answer for Exampleton" in last
+        and "Which intersections first?" not in last
     )
     # Nothing to ask: the slide still says where the evidence goes.
     last = deck.slides(s, city, deck.Facts("Exampleton"), [])[-1]
