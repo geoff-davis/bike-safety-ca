@@ -3563,6 +3563,7 @@ def body(
         f'{_plan_para(facts)}<ol class="corners">{listed}</ol>'
         f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{left_line}"
+        f"{held.get('compared', '')}"
         f"{_risk(facts, names)}"
         f"{_kinds(facts, names)}"
         f"{_street_list(facts)}"
