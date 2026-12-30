@@ -58,6 +58,7 @@ from bike_safety_ca.report.movement import SCRIPT_SAFE
 from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import (
     change_tips,
+    patterns,
     route_links,
     route_popups,
     share,
@@ -2822,6 +2823,33 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
     )
 
 
+@functools.lru_cache(maxsize=128)
+def _city_counts(
+    page: Path, years: tuple[int, int] | None, walking: bool, _mtime: int, _size: int
+) -> patterns.City:
+    from bike_safety_ca.site import corner_history, corner_pages  # they import this module
+
+    rows = corner_history.map_data(page.read_text(), ("DATA",)).get("DATA") or []
+    return patterns.city(corner_pages._within(rows, years), walking)
+
+
+def city_patterns(site: Site) -> dict[str, dict[bool, patterns.City]]:
+    """Every city's crash patterns, biking and walking, in the years its corners are ranked
+    on; nothing for a site of too few cities to compare one with the others."""
+    if len(site.cities) <= patterns.CITIES:
+        return {}
+    held: dict[str, dict[bool, patterns.City]] = {}
+    for city in site.cities:
+        for walking, name in ((False, "crash-map.html"), (True, WALKING_MAP)):
+            page = found(city, name)
+            if page is not None:
+                now = page.stat()
+                held.setdefault(city.id, {})[walking] = _city_counts(
+                    page, ranked_years(city), walking, now.st_mtime_ns, now.st_size
+                )
+    return held
+
+
 def city_page(
     site: Site,
     city: City,
@@ -3025,6 +3053,11 @@ def city_page(
     # The crash map's other views stand on their own inputs, ranked corners or not.
     if views := _other_views(city):
         parts.append(views + BACK)
+    across = patterns.section(
+        city_patterns(site), city.id, city.name, reporting_caution(city) or ""
+    )
+    if across:
+        parts.append(across + BACK)
     if top:
         places = map_places(city)["risk"]
         pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
@@ -3247,6 +3280,7 @@ def city_page(
             for section, name in (
                 ("reports", "Reports"),
                 ("crashes", "Crash map"),
+                ("patterns", "Patterns"),
                 ("streets", "Streets to study"),
                 ("routes", "Routes"),
                 ("watching", "Changed"),
@@ -6345,6 +6379,8 @@ def city_report_page(
         local=action_facts.local_facilities(site.local, city.id),
     )
     held["plan_lines"] = plan_lines(site, city, held)
+    more = patterns.totals(site.repo / patterns.TOTALS) if site.repo else {}
+    held["compared"] = patterns.report(city_patterns(site), more, city.id, city.name)
     # A plan not yet adopted (``draft: true`` in plan_sources.yaml) is called a draft in
     # all three reports, whether or not saved items of its edition were matched: an
     # unverified edition is never taken as adopted.
