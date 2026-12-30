@@ -1378,7 +1378,10 @@ and a QR code of the page's address. The QR code is drawn when the site is
 built, from the address under `url` (a build without `url` has none), so the
 page fetches nothing from another site. The link and the email take the
 address in the browser, so a map shared from the menu keeps its view. The
-button is hidden in print.
+button is hidden in print. A city's reports (`<city>/report/`, made only by a
+local build with `--reports`) are private, so they have no Share button, no
+canonical link and no address on the site: the code printed on them opens the
+city's page.
 
 Each corner a city page lists, on its two biking lists or its walking list, also has
 one page of its own for both at a short address, `<city>/corner/<streets>/` (for example
