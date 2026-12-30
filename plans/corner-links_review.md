@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: accepted (loop `corner-links-2`, round 1)
-- Next action: open the pull request; no merge without the user
-- Base commit: `bfc76b42a5258b9f6399415edb9da7f50b5e99b5`; snapshot: `/tmp/bsc-review/corner-links-r4/`
+- Status: accepted (loop `corner-links-3`, round 1)
+- Next action: merge once the user says so
+- Base commit: `bfc76b42a5258b9f6399415edb9da7f50b5e99b5`; snapshot: `/tmp/bsc-review/corner-links-r5/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -96,4 +96,18 @@
 - Tree: ec1dcb43136b99c7d579334fc08e75cb9ff9aded
 - CL-04 resolved. I reran the collision example using the template's siteBy through SIX initialization. The moved diamond, card and both ring variants linked to C / D with or without a page for the neighbor. All four stayed unlinked when only the neighbor had a page. No open findings.
 - Verification: 471 focused tests passed across test_corner_links, test_corner_card, test_movement_page, test_walking_map and test_map_languages. Checked the rank markup and preservation of route buttons on year changes. The text diff reverse-check and both PNG hashes passed. I relied on the implementer's browser sweeps for generated maps.
+- Verdict: accepted
+
+## Handoff, corner-links-3, round 1
+
+- Main brought into the accepted change, by the user's word (2026-12-30: "Yes, bring main into 627 and the other crash map pull requests in this batch"). Same implementer and reviewer (`bsc-reviewer`). Expires (UTC): `2026-12-30T22:17:37Z`. Snapshot: `/tmp/bsc-review/corner-links-r5/`; its `staged.diff` is the pull request against main (adfa0f9).
+- Tree: ef608d598916a23eb67c1e3d8e905f1fdaa55574
+- What to check: that the merge (08d6f3c, of the accepted 0012a48 and main adfa0f9) lost nothing of either side. The one conflict was the import list in `site/build.py`: main's `city_streets`, `list_notes` and `pattern_places`, and this change's `corner_links`, are all kept, in order. The lines added and removed against main are the same as in the accepted change. The change itself was accepted in `corner-links-2` and is not up for review again.
+- Verification: `make lint`, `make typecheck`; `test_corner_links`, `test_site`, `test_movement_page`, `test_corner_card`, `test_walking_map`: 647 passed; the push hook ran every test but the slow ones.
+
+## Verdict, corner-links-3, round 1
+
+- Tree: ef608d598916a23eb67c1e3d8e905f1fdaa55574
+- Merge only. No findings. The build.py conflict resolution retains city_streets, list_notes and pattern_places and their uses. The diff against main adds only the corner_links import, shared page lookup and both map hooks in that file.
+- Verification: All 14 snapshot files matched their diff blob IDs, the text reverse-check passed and 88 tests passed across the four modules involved. The snapshot supplied only the diff against main, so I could not independently compare both parent trees byte for byte.
 - Verdict: accepted
