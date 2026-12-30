@@ -275,7 +275,6 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         child_label="18 or under",
         risky=7,
         ranked_years=(2015, 2024),
-        stand_out=12,
         corners=corners,
         close=corners[1],
         alike=corners[0],
@@ -386,7 +385,6 @@ def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) ->
             cyclist=300,
             risky=7,
             ranked_years=(2015, 2024),
-            stand_out=12,
             corners=corners,
             close=corners[1],
             alike=corners[0],
@@ -542,7 +540,13 @@ def test_a_card_goes_by_its_data_and_its_picture_only_where_taken(tmp_path: Path
         deck.held_corners(MAP)[1], pattern=(3, 5, "car or truck right turn")
     )
     found = deck.Facts(
-        "Exampleton", cyclist=300, child=100, child_label="18 or under", close=close, alike=close
+        "Exampleton",
+        cyclist=300,
+        child=100,
+        child_label="18 or under",
+        close=close,
+        alike=close,
+        corners=[close],
     )
     last = deck.slides(s, s.cities[0], found, [])[-1]
     assert "3 questions it helps answer" in last and 'class="thumb"' not in last
