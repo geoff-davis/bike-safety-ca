@@ -43,6 +43,18 @@ These are the layers that would help most, with the most useful first. Our route
 
 Publish each layer with a clear license that allows reuse: some of the city signal lists we looked at state none. [Licensing](#licensing-let-openstreetmap-use-it) says which licenses work for OpenStreetMap.
 
+## How to ask about police reports
+
+The maps show what a crash report's codes say. The full report, with the officer's account and a drawing, often says more about how a crash happened.
+
+State law limits who can have a full report, mostly to the people in the crash and those acting for them. So if you are a resident, ask the city to read the reports for you:
+
+1. Write to the city's traffic engineer or public works department. Name the intersection and link to its page on this site, which shows the crashes we have on record there.
+2. Ask them to get the collision reports there from the police department and look for what the crashes have in common.
+3. Ask what they found, without names or other personal details, and whether they will visit the place.
+
+City staff can ask their own police department. For a road the city does not run, start with whoever does: Caltrans for a state highway, the county for a county road.
+
 ## Licensing: let OpenStreetMap use it
 
 Publishing data is not enough for OpenStreetMap to use it: the license has to allow it. "Open data" does not always mean OpenStreetMap can use it. The OpenStreetMap Foundation's [license compatibility page](https://osmfoundation.org/wiki/Licence/Licence_Compatibility) is the authority; in short:

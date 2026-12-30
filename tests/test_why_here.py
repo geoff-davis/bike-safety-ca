@@ -205,7 +205,10 @@ def test_every_listed_corner_says_why_and_every_link_leads_somewhere(
     page = (folder / "index.html").read_text()
     part = _section(folder)
     rows = [r for r in re.findall(r"<tr>(.*?)</tr>", part, re.S) if 'data-label="Rank"' in r]
-    stand_out = [r for r in rows if "<b>Why here:</b>" in r]
+    stand_out = [r for r in rows if "where similar corners average" in r]
+    # The risky rows below them say why in the same form, from the model's own note.
+    risky = [r for r in rows if r not in stand_out]
+    assert all("<b>Why here:</b>" in r for r in rows)
     assert len(stand_out) == listed
     assert part.count("where similar corners average") == listed
     for row in stand_out:
@@ -215,7 +218,7 @@ def test_every_listed_corner_says_why_and_every_link_leads_somewhere(
     few = [r for r in stand_out if "<b>Why here:</b> 2 bike crashes" in r]
     assert not any("Worth looking at" in r or "too few" in r for r in few)
     # The sentence for corners with no suggestion is there exactly when one has none.
-    bare = any("Worth looking at:" not in r for r in stand_out)
+    bare = any("Worth looking at:" not in r for r in stand_out + risky)
     assert (why_here.UNSUGGESTED in part) is bare
     # No heading without its table, no empty cell.
     assert not re.search(r"<td[^>]*>\s*</td>|<p[^>]*>\s*</p>|<tbody>\s*</tbody>", part)
