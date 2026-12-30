@@ -51,6 +51,21 @@ class Corner:
 
 
 @dataclass(frozen=True)
+class Risky:
+    """An intersection of the walking map's risky list, where the walking model expects the
+    most pedestrian crashes."""
+
+    number: int  # its place in the walking map's risky list
+    site: int | None  # the intersection's number, which the city's bike ranking has too
+    name: str
+    lat: float
+    lon: float
+    crashes: int
+    words: str  # the map's own sentences: the roads, the record and the estimate
+    change: str = ""  # the map's dated note on a street change here
+
+
+@dataclass(frozen=True)
 class Walking:
     years: tuple[int, int] | None  # those the list is of; None without a list
     crashes: int | None = 0  # inside the city; None where the map's crashes cannot be read
@@ -58,6 +73,7 @@ class Walking:
     serious: int = 0
     corners: tuple[Corner, ...] = ()
     notes: tuple[str, ...] = ()  # what the map tells its reader first
+    risky: tuple[Risky, ...] = ()  # none where the city has too few crashes for the model
 
     @property
     def ranked(self) -> bool:
@@ -65,7 +81,8 @@ class Walking:
         return self.years is not None
 
 
-def _held(page: str, name: str) -> Any:
+def held(page: str, name: str) -> Any:
+    """What a crash map's script holds under ``name``; None without it."""
     at = re.search(rf"\bconst\s+{name}\s*=\s*", page)
     if at is None:
         return None
@@ -86,11 +103,11 @@ def severities(page: str) -> tuple[int, int, int]:
     the city's summary: recorded in the city and placed inside its outline, where the map
     shows it. A map drawn
     before it did is counted, without the crashes it marks as just outside (``eg``)."""
-    town = _held(page, "TOWN")
+    town = held(page, "TOWN")
     if isinstance(town, dict):
         return sum(town.values()), town.get("1", 0), town.get("2", 0)
-    held = _held(page, "DATA") or []
-    inside = [c["sv"] for c in held if c.get("la") and not c.get("eg")]
+    crashes = held(page, "DATA") or []
+    inside = [c["sv"] for c in crashes if c.get("la") and not c.get("eg")]
     return len(inside), inside.count("1"), inside.count("2")
 
 
@@ -102,9 +119,9 @@ def how_bad(fatal: int, serious: int) -> str:
 
 def read(page: str) -> Walking:
     """What a walking map holds. Its list's figures are taken as the map gives them."""
-    crashes: list[Mapping[str, Any]] = _held(page, "DATA") or []
-    held = _held(page, "UNUSUAL")
-    listed = held if isinstance(held, dict) else {}
+    crashes: list[Mapping[str, Any]] = held(page, "DATA") or []
+    unusual = held(page, "UNUSUAL")
+    listed = unusual if isinstance(unusual, dict) else {}
     years = _span(listed.get("y"))
     by: dict[int, list[Mapping[str, Any]]] = defaultdict(list)
     for crash in crashes:
@@ -113,8 +130,24 @@ def read(page: str) -> Walking:
         ):
             by[crash["si"]].append(crash)
     noted = {
-        (c["lat"], c["lon"], c["n"]) for c in _held(page, "CHANGED") or [] if c.get("s") == "noted"
+        (c["lat"], c["lon"], c["n"]) for c in held(page, "CHANGED") or [] if c.get("s") == "noted"
     }
+    changes = {
+        (c["lat"], c["lon"], c["n"]): str(c.get("t") or "") for c in held(page, "CHANGED") or []
+    }
+    risky = tuple(
+        Risky(
+            number=c["c"],
+            site=c.get("si"),
+            name=c["n"],
+            lat=c["lat"],
+            lon=c["lon"],
+            crashes=c["o"],
+            words=c["w"],
+            change=changes.get((c["lat"], c["lon"], c["n"]), ""),
+        )
+        for c in held(page, "RANKED") or []
+    )
     corners = []
     for c in listed.get("c") or []:
         usual = _USUAL.search(c["w"])
@@ -143,11 +176,12 @@ def read(page: str) -> Walking:
     inside, fatal, serious = severities(page)
     return Walking(
         years=years,
-        crashes=inside if isinstance(_held(page, "DATA"), list) else None,
+        crashes=inside if isinstance(held(page, "DATA"), list) else None,
         fatal=fatal,
         serious=serious,
         corners=tuple(corners),
-        notes=tuple(n for n in _held(page, "REPORTING") or [] if isinstance(n, str)),
+        notes=tuple(n for n in held(page, "REPORTING") or [] if isinstance(n, str)),
+        risky=risky,
     )
 
 

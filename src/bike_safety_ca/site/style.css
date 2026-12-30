@@ -901,6 +901,12 @@ p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00;
   font: inherit; font-weight: 600; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .seg button:focus-visible { outline: 3px solid #a85400; outline-offset: -4px; }
+/* Four choices are two rows of two on a phone: in one row they are wider than the page. */
+@media (max-width: 640px) {
+  .seg:not([hidden]):has(button:nth-of-type(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .seg button:nth-of-type(3):nth-last-of-type(2) { border-left: 0; }
+  .seg button:nth-of-type(n+3):nth-last-of-type(-n+2) { border-top: 1px solid var(--accent); }
+}
 .toplist .beside { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem;
   align-items: start; }
 .toplist .beside.alone { grid-template-columns: minmax(0, 1fr); }

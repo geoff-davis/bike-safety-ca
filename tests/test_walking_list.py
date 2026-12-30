@@ -562,7 +562,7 @@ def test_a_corner_on_more_than_one_list_says_so_once(monkeypatch: pytest.MonkeyP
     risky += [{"c": n, "n": f"{n} / X", "lat": 38 + n / 100, "lon": -122.0} for n in range(2, 12)]
     risky.append({"c": 12, "n": "B / C", "lat": 37.2, "lon": -122.0})
     monkeypatch.setattr(site, "corners", lambda city, n=5: risky)
-    foot = SimpleNamespace(corners=[corner(1, "C / D", 37.3), corner(2, "A / B", 37.1)])
+    foot = SimpleNamespace(corners=[corner(1, "C / D", 37.3), corner(2, "A / B", 37.1)], risky=())
     monkeypatch.setattr(site, "on_foot", lambda city: foot)
 
     def said(walking_first: bool) -> dict[tuple[str, int], str]:
@@ -600,3 +600,45 @@ def test_the_mode_with_more_fatal_and_serious_crashes_leads(
         assert site.walking_leads(CITY) is leads
     monkeypatch.setattr(site, "on_foot", lambda city: None)
     assert not site.walking_leads(CITY)
+
+
+def _risky(number: int) -> dict[str, Any]:
+    return {
+        "c": number,
+        "n": f"{number}th Street / Main Street",
+        "lat": 37.1 + number / 1000,
+        "lon": -122.1,
+        "o": 9,
+        "w": "Major roads meet. Recorded in 2015–2026: 9 pedestrian crashes and 5 car-only"
+        " crashes. Our estimate for this intersection: about 7.5 pedestrian crashes per 10 years.",
+    }
+
+
+def test_the_walking_risky_list_has_the_biking_lists_form() -> None:
+    ranked = [_risky(n) for n in range(1, 8)]
+    page = _map([], []) + f"const RANKED={json.dumps(ranked)};"
+    changed = {k: ranked[1][k] for k in ("lat", "lon", "n")} | {"s": "noted", "t": "Changed: X."}
+    page = page.replace("const CHANGED=[]", f"const CHANGED={json.dumps([changed])}")
+    held = walking_corners.read(page)
+    at = (ranked[0]["lat"], ranked[0]["lon"])
+    schooled = {at: {True: "On foot.", False: "By bike."}}
+    part = site._walking_risky(SITE, CITY, held, False, dict, {}, schooled)
+    first, rest = part.split('<details class="fold">')
+    assert first.count("about&nbsp;7.5") == site.TOP and rest.count("about&nbsp;7.5") == 2
+    assert "Show ranks 6 to 7" in rest
+    # The model's estimate is in its own column, and a mode's own students are said.
+    assert "Our estimate" not in part and "9 pedestrian crashes and 5 car-only" in first
+    assert "On foot." in first and "By bike." not in part
+    assert first.count("Changed: X.") == 1
+    assert "view=risk&amp;corner=37.101000,-122.100000" in first
+    assert "bike" not in re.sub("<[^>]+>", "", part)
+
+
+def test_the_risky_lists_go_in_the_stand_outs_order() -> None:
+    def order(**more: Any) -> list[str]:
+        return re.findall(r'data-list="([\w-]+)"', site._top_lists("S", "R", False, "W", **more))
+
+    assert order(risky_walking="Q") == ["unusual", "walking", "model", "model-walking"]
+    assert order(walking_first=True, risky_walking="Q") == [
+        "walking", "unusual", "model-walking", "model",
+    ]  # fmt: skip

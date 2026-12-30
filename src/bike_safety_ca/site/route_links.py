@@ -137,10 +137,15 @@ COUNT = "up to about {n:,} students a school day"
 def count(students: float) -> str:
     """A figure as the site says it (``COUNT``), or "" under ``facts.SHOWN_TRIPS``.
     From 100 it is rounded to tens and from 1,000 to hundreds: the model is no finer."""
-    n = round(students)
-    if n < facts.SHOWN_TRIPS:
+    if round(students) < facts.SHOWN_TRIPS:
         return ""
-    return COUNT.format(n=round(n, -2 if n >= 1000 else -1 if n >= 100 else 0))
+    return COUNT.format(n=rounded(students))
+
+
+def rounded(students: float) -> int:
+    """A figure as finely as the model can say it (``count``)."""
+    n = round(students)
+    return round(n, -2 if n >= 1000 else -1 if n >= 100 else 0)
 
 
 def button(study: Mapping[str, Any]) -> str:
