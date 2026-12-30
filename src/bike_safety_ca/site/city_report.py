@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextvars
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from html import escape as e
 from typing import Any
@@ -67,7 +67,7 @@ SIMILAR = "A similar intersection is one with the same kinds of streets, traffic
 # The site's names for its two lists (``ranking.UNUSUAL``, the risky intersections), in the
 # reports' headings, so a reader can find the same list on the city page and the crash map.
 LIST_NAME = ranking.UNUSUAL[:1].lower() + ranking.UNUSUAL[1:]
-LIST_HEADING = f"Places to start: {LIST_NAME}"
+LIST_HEADING = f"Places to start for biking: {LIST_NAME}"
 RISK_NAME = "Risky intersections"
 RISK_HEADING = f"{RISK_NAME}: where the model expects the most bike crashes"
 FEET_PER_M = 3.28084
@@ -782,8 +782,8 @@ def _figures(
     written: str = "",
     slots: Sequence[str] | None = None,
 ) -> str:
-    """The counts, said and drawn once (``_bars``), then what the crashes share and how
-    sure the record is. A written passage is not repeated: what the crashes share is left out where the passage
+    """The counts, said and drawn once (``_bars``), then what the crashes share and whether
+    they are too few to be sure. A written passage is not repeated: what the crashes share is left out where the passage
     says it, read from its slots (``slots``) or, in an older one, from its words."""
     many = len(entry["corners"]) if entry["kind"] == "corridor" else 1
     where = f"at these {many} intersections" if many > 1 else "here"
@@ -794,10 +794,9 @@ def _figures(
     if shared:
         # "Of the bike crashes here": the sentence before it is about a similar intersection.
         line = f"In {facts.text(shared['crashes'])} of the bike crashes {where}, {kind}."
-    # How sure, in the site's words, after the counts it is about; for a group's corners
-    # on too few crashes, that they are too few to be sure (a single corner's is a tag).
-    # Both plain text (a corner's cross street among them): escaped here.
-    sure = " ".join(e(x) for x in (card_few(entry), _chance(entry)) if x)
+    # For a group's corners on too few crashes, that they are too few to be sure (a single
+    # corner's is a tag). Plain text, a corner's cross street in it: escaped here.
+    sure = e(card_few(entry))
     line = f"{line} {sure}".strip()
     if written:
         parts = []
@@ -2012,19 +2011,23 @@ def _per_ten(facts: Facts, r: Mapping[str, Any]) -> str:
     return f"{facts.text(per)} {e(str(r['per']))}"
 
 
-def _risk_estimate(facts: Facts, r: Mapping[str, Any], brief: bool = False) -> str:
-    """ "The model's estimate for this intersection is about 9.6 over these years (about
-    8.0 per 10 years, as the site's risky list gives it).": the estimate over the
-    record's years, beside the count recorded in them, and the site's figure
-    (``_per_ten``); "" without an estimate. ``brief``: the estimate alone, for the
-    briefing, whose list says once why the site's figures differ (``_brief_risk``)."""
+def _risk_estimate(facts: Facts, r: Mapping[str, Any]) -> str:
+    """ "The model's estimate for this intersection is about 9.6.": over the record's years, as
+    the count beside it. Why the site's figures differ is said once for the list
+    (``_per_said``); "" without an estimate."""
     if r.get("typical_crashes") is None:
         return ""
-    line = f" The model's estimate for this intersection is {facts.text(r['typical_crashes'])}"
-    site = "" if brief else _per_ten(facts, r)
-    if site:
-        return f"{line} over these years ({site}, as the site's risky list gives it)."
-    return f"{line}."
+    return f" The model's estimate for this intersection is {facts.text(r['typical_crashes'])}."
+
+
+def _per_said(facts: Facts, risky: Iterable[Mapping[str, Any]]) -> str:
+    """Why the site's risky list has other figures than this one, where it has."""
+    if not any(_per_ten(facts, r) for r in risky):
+        return ""
+    return (
+        " Each figure covers the same years as the count beside it. The site's risky list"
+        f" gives them per {ranking.PER} years instead."
+    )
 
 
 def _risk(facts: Facts, names: Mapping[str, str]) -> str:
@@ -2083,7 +2086,7 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         " estimate comes from the kind of intersection it is and from its own crash record."
         " This is a different question from the main list above, which shows where there"
         " have been more bike crashes than at similar intersections."
-        f" {_also(risky, names)} {_covers(facts)}</p>"
+        f" {_also(risky, names)} {_covers(facts)}{_per_said(facts, risky)}</p>"
         + (_plan_para(facts) if not all(r["listed"] for r in risky) else "")
         + f'<ol class="risk">{"".join(rows)}</ol>'
         f'<p class="how">How the model works: <a href="{e(method)}">'
@@ -2669,8 +2672,9 @@ def step_heading(facts: Facts) -> str:
     return "Next step" if step_shared(facts) else "First step"
 
 
-def _shared_said(facts: Facts, entries: Sequence[Mapping[str, Any]]) -> str:
-    """The step most places share, said once above the table of ``entries``."""
+def _shared_said(facts: Facts, entries: Sequence[Mapping[str, Any]], detail: bool) -> str:
+    """The step most places share, said once above the table of ``entries``. ``detail``: the
+    report's, whose cards and not the table have each place's next step."""
     if not step_shared(facts):
         return ""
     starts = sum(first_step(facts, x)[0] == SHARED_STEP for x in entries)
@@ -2679,7 +2683,8 @@ def _shared_said(facts: Facts, entries: Sequence[Mapping[str, Any]]) -> str:
     many = f"{starts} of the {len(entries)} places" if starts < len(entries) else "every place"
     return (
         f'<p class="sub shared-step">At {many} below, the first step is to review the police'
-        " reports of the serious or fatal crashes there; the table shows what to do next.</p>"
+        " reports of the serious or fatal crashes there;"
+        f" {'each entry' if detail else 'the table'} shows what to do next.</p>"
     )
 
 
@@ -2729,10 +2734,11 @@ def places_table(
     plans: bool = True,
 ) -> str:
     """The report's opening table (Geoff, 2026-12-22): every place in ``entries`` with its
-    number, name, crashes, students a day, city plan page and first step (``shown_step``). A
-    column with nothing in it is left out. On a phone each row is a stack of labeled lines
-    (``style.css``). ``detail``: names link to the place's entry on this page, else to the
-    crash map, and the row also has what the card had said that no column does: what the
+    number, name and crashes, and in the briefing, which has no card for each place, students
+    a day, city plan page and first step (``shown_step``). A column with nothing in it is
+    left out. On a phone each row is a stack of labeled lines (``style.css``). ``detail``:
+    the report's table, whose names link to the place's card on this page. The briefing's
+    names link to the crash map, and its rows also have what a card would say: what the
     crashes share, a dated change note and a map number that differs. ``plans``: with
     where the city's plan names each place."""
     if not entries:
@@ -2756,15 +2762,15 @@ def places_table(
     rows = [
         (
             x,
-            _students(facts, x),
-            _plan_cell(facts, x, PLAN_CAP if detail else BRIEF_REFS) if plans else "",
-            shown_step(facts, x)[1] if detail else SHORT_STEPS.get(shown_step(facts, x)[0], ""),
+            # On the report's own card for the place, right after the table.
+            "" if detail else _students(facts, x),
+            _plan_cell(facts, x, BRIEF_REFS) if plans and not detail else "",
+            "" if detail else SHORT_STEPS.get(shown_step(facts, x)[0], ""),
         )
         for x in entries
     ]
-    # The briefing's key says what its shorter heading leaves out.
-    kids = "Students a day on school routes (modeled)" if detail else "Students a day"
-    heads = (kids, "City plan", step_heading(facts))
+    # The key says the students are modeled.
+    heads = ("Students a day", "City plan", step_heading(facts))
     used = [any(row[i + 1] for row in rows) for i in range(3)]
     head = "".join(
         f'<th scope="col" class="{k}">{h}</th>'
@@ -2801,7 +2807,7 @@ def places_table(
         " a similar intersection would have."
     )
     return (
-        _shared_said(facts, entries)
+        _shared_said(facts, entries, detail)
         + '<table class="places"><thead><tr><th scope="col">No.</th><th scope="col">Place</th>'
         f'<th scope="col">Bike crashes</th>{head}</tr></thead><tbody>{"".join(out)}</tbody>'
         f'</table><p class="sub places-key">{key}{"" if detail else brief_key}</p>'
@@ -3512,14 +3518,16 @@ def body(
             pictures,
         )
         + f"{draft_note(draft)}{short}"
-        + _key(summary + on_line_count(facts) + plan_summary(facts))
+        + _key(summary + on_line_count(facts) + children_said(facts) + plan_summary(facts))
         + held.get("helps", {}).get("staff", "")
+        + _after_heading(_steps(facts, names), told.get("next_steps", []), plans)
+        # Its heading says biking: the section above is on walking too.
+        + f"<h2>{LIST_HEADING}</h2>"
         + places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"
         f" {_methods(e(METHODS.removeprefix('https://')))}</p>"
-        f"<h2>{LIST_HEADING}</h2>"
         f'<details class="how"><summary>How this list was made</summary>'
         f"<p>{_listed_rule(facts, said)}"
         # The opening names the model where it gives its figure; the methods link is
@@ -3537,7 +3545,6 @@ def body(
         f"{_street_list(facts)}"
         f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
         f"{_changed_watching(held)}"
-        f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}{scoring(facts, spots)}"
         # Reference for ``what_helps.report``, which points to it.
         f"{held.get('compared', '')}"
@@ -3584,6 +3591,40 @@ def _left_line(held: Mapping[str, Any]) -> str:
             f" {'it' if few == 1 else 'them'}."
         )
     return f'<p class="sub">{said.strip()}</p>' if said else ""
+
+
+def children_said(facts: Facts) -> str:
+    """How many of the listed places' crashes had a child cyclist, where that is a third or
+    more, and which places are ones for the schools' Safe Routes to School team: by number,
+    as the residents' report has no list of next steps and a long one here is counted."""
+    entries = facts.held["entries"]
+    figures = [x["figures"] for x in entries]
+    total = sum(int(facts.value(f["bike_crashes"])) for f in figures)
+    child = sum(int(facts.value(f["child_crashes"])) for f in figures)
+    if not total or 3 * child < total:
+        return ""
+    for_team = {
+        k
+        for s in facts.held.get("next_steps") or []
+        if s.get("step") == "srts_funding"
+        for k in s["for"]
+    }
+    places = [str(x["place"]) for x in entries if x["id"] in for_team]
+    team = ""
+    if len(places) == 1:
+        team = (
+            f" Place {places[0]} is on an estimated busy school route: bring it to the schools'"
+            " Safe Routes to School team."
+        )
+    elif places:
+        team = (
+            f" Places {_and(_runs(places))} are on estimated busy school routes: bring them to"
+            " the schools' Safe Routes to School team."
+        )
+    return (
+        f"<p>A child was cycling in {child:,} of the {total:,} bike crashes at these"
+        f" intersections ({round(100 * child / total)}%).{team}</p>"
+    )
 
 
 def _key(text: str) -> str:
@@ -3713,7 +3754,7 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
             # Not "above": past BRIEF_PLACES the place is in the full report only.
             line += f" (place {e(names[str(r['entry'])])})"
         line += f": police recorded {_crashes(facts, r['bike_crashes'])}."
-        line += _risk_estimate(facts, r, brief=True)
+        line += _risk_estimate(facts, r)
         if (r["listed"] or r["standout"]) and not numbered:
             line += " It also had more bike crashes than similar intersections."
         if r.get("city_line"):  # BF-02: as the full report says it
@@ -3724,12 +3765,7 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
         rows.append(f"<li>{line}</li>")
     # The site's list gives its figures per ten years: said once, not at each line, to
     # keep the two pages.
-    per = (
-        " Each figure covers the same years as the count beside it. The site's risky list"
-        f" gives them per {ranking.PER} years instead."
-        if any(_per_ten(facts, r) for r in risky)
-        else ""
-    )
+    per = _per_said(facts, risky)
     return (
         f'<section class="risk"><h2>{_label("names", RISK_HEADING, RISK_HEADING_BEFORE)}</h2>'
         "<p>These are the intersections where the model expects the most bike crashes. Its"

@@ -1483,7 +1483,8 @@ def patterns(
                 at.setdefault(trait, set()).add(f"{key}:{int(corner.row.intersection)}")
                 crashes[trait] += 1
     found = []
-    ranked = sorted(at, key=lambda t: (-len(at[t]), -crashes[t], t))
+    # A time of day points to no change; the dark, which lighting answers, is a trait of its own.
+    ranked = sorted((t for t in at if t[0] != "hour"), key=lambda t: (-len(at[t]), -crashes[t], t))
     for n, trait in enumerate((t for t in ranked if len(at[t]) >= max(least, 1)), start=1):
         kind, label = trait
         key = f"pattern.{n}"

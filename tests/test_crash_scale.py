@@ -98,7 +98,10 @@ def test_the_table_holds_25_places_and_the_map_numbers_ten() -> None:
     facts = _facts(entries, next_steps=steps)
     page = cr.places_table(facts, entries)
     assert page.count("<tr>") == 26 and 'href="#corner.25"' in page
+    # The report's cards say the rest (students, plan, next step), so its table does not.
+    assert page.count("data-label=") == 25
     # Every figure names itself on a phone, where the headings are hidden.
+    page = cr.places_table(facts, entries, detail=False)
     assert page.count('data-label="Crashes"') == 25 and page.count('data-label="First step"') == 25
     # A column with nothing in it is left out.
     assert "City plan" not in page and "Students" not in page
@@ -113,8 +116,8 @@ def test_the_plan_column_says_each_project_table_once() -> None:
     lines = {"plan": plan, "entries": {"corner.1": rows, "corner.2": []}, "street": {}}
     entries = [_corner(1, 4), _corner(2, 4)]
     facts = _facts(entries, plan_lines=lines)
-    page = cr.places_table(facts, entries)
-    assert "proposed projects, ID 0, 1 and 2</a> and 1 more" in page
+    page = cr.places_table(facts, entries, detail=False)
+    assert "proposed projects, ID 0</a> and 3 more" in page  # the briefing has room for one
     assert "Not named" in page
     # Held back while a city's plan pages are checked.
     assert "City plan" not in cr.places_table(facts, entries, detail=False, plans=False)
@@ -249,12 +252,13 @@ def test_a_first_step_most_places_share_is_said_once() -> None:
     for detail in (True, False):
         page = cr.places_table(facts, entries, detail=detail)
         assert page.count(said) == 1 and page.index(said) < page.index("<table")
-        assert 'data-label="Next step"' in page and "First step" not in page
-    page = cr.places_table(facts, entries)
+        assert ('data-label="Next step"' in page) == (not detail) and "First step" not in page
+        assert ("each entry shows what to do next" in page) == detail
+    page = cr.places_table(facts, entries, detail=False)
     # The two with no other step keep it, the first shows its study.
-    assert page.count("Review the police reports") == 2
-    assert page.count("Ask for a traffic safety study") == 1
-    assert "Include its difficult crossings" in page
+    assert page.count(">Crash reports</td>") == 2
+    assert page.count(">Safety study</td>") == 1
+    assert page.count(">Walk audit</td>") == 1
     for x in (*entries[:3], entries[4]):  # the fourth was given no step
         shown = cr._entry(facts, x, {})
         assert "Next step" in shown and "First step" not in shown
@@ -267,9 +271,9 @@ def test_a_first_step_most_places_share_is_said_once() -> None:
 @pytest.mark.parametrize(("starts", "places"), [(2, 4), (1, 1), (0, 3)])
 def test_a_first_step_half_or_fewer_share_stays_in_the_table(starts: int, places: int) -> None:
     facts = _stepped(starts, places)
-    page = cr.places_table(facts, facts.held["entries"])
+    page = cr.places_table(facts, facts.held["entries"], detail=False)
     assert "shared-step" not in page and "Next step" not in page
-    assert page.count("Review the police reports") == starts
+    assert page.count(">Crash reports</td>") == starts
 
 
 def test_only_the_police_reports_are_said_once() -> None:
@@ -277,6 +281,37 @@ def test_only_the_police_reports_are_said_once() -> None:
     entries = [_corner(n, 4) for n in (1, 2, 3)]
     ids = [x["id"] for x in entries]
     steps = [{"step": "srts_funding", "for": ids}, {"step": "few_recheck", "for": ids}]
-    page = cr.places_table(_facts(entries, next_steps=steps), entries)
+    page = cr.places_table(_facts(entries, next_steps=steps), entries, detail=False)
     assert "shared-step" not in page
-    assert page.count("Bring it to the Safe Routes to School team") == 3
+    assert page.count(">Safe Routes</td>") == 3
+
+
+@pytest.mark.parametrize("kids", [(1, 1, 1), (3, 0, 0), (0, 0, 3)])
+def test_a_third_of_the_crashes_with_a_child_is_said_wherever_they_were(
+    kids: tuple[int, ...],
+) -> None:
+    # RO-01: exactly a third counts, spread over the places or all at one of them.
+    entries = [_corner(n, 3) for n in (1, 2, 3)]
+    for entry, n in zip(entries, kids, strict=True):
+        entry["figures"]["child_crashes"] = f"n.{n}"
+    said = "<p>A child was cycling in 3 of the 9 bike crashes at these intersections (33%).</p>"
+    assert cr.children_said(_facts(entries)) == said
+    entries[1]["figures"]["bike_crashes"] = "n.4"
+    assert cr.children_said(_facts(entries)) == ""
+    assert cr.children_said(_facts([])) == ""
+
+
+def test_the_line_on_children_names_the_places_for_the_schools_team() -> None:
+    # RO-02: the residents' report has no steps, and a long one here is counted.
+    entries = [_corner(n, 3) for n in range(1, 6)]
+    for entry in entries:
+        entry["figures"]["child_crashes"] = "n.2"
+    steps = [{"step": "pattern_review", "for": ["corner.1"]}]
+    for ids, said in (
+        (["corner.2"], "Place 2 is on an estimated busy school route: bring it to"),
+        (["corner.1", "corner.3"], "Places 1 and 3 are on estimated busy school routes: bring"),
+        ([f"corner.{n}" for n in (1, 3, 4, 5)], "Places 1 and 3 to 5 are on"),
+    ):
+        held = [*steps, {"step": "srts_funding", "for": ids}]
+        assert said in cr.children_said(_facts(entries, next_steps=held))
+    assert "School team" not in cr.children_said(_facts(entries, next_steps=steps))

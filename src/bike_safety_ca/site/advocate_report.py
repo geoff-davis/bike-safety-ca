@@ -51,6 +51,10 @@ COLUMNS = (
 )
 
 
+# Over the table of places: the section above it is on walking too.
+PLACES = "Places to ask about, for biking"
+
+
 def _on_line(place: Mapping[str, Any]) -> str:
     """A place's corners on the city line, for the counts file: "with <neighbour>" for
     each (or "yes" with no neighbour named), "; " between a group's, "no" for none."""
@@ -383,7 +387,9 @@ def body(
         f"{cr._headline(facts)}</div>{cr.draft_note(draft)}{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
         + cr.on_line_count(facts)
+        + cr.children_said(facts)
         + held.get("helps", {}).get("residents", "")
+        + (f"<h2>{PLACES}</h2>" if entries else "")
         + cr.places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
