@@ -14,7 +14,15 @@ from test_deck import MAP, _site
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.corner_clues import Shared
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import corner_pages, deck, deck_both, patterns, walking_corners, what_helps
+from bike_safety_ca.site import (
+    corner_pages,
+    corner_parts,
+    deck,
+    deck_both,
+    patterns,
+    walking_corners,
+    what_helps,
+)
 
 LEFT_WALK = corner_pages.Point(
     "left", "The driver was turning left", 7, 13, 16, "how drivers turn left", 0.31
@@ -154,10 +162,23 @@ def test_a_deck_shows_walking_beside_biking(
     assert "Up close: Oak Avenue / Main Street" in close and close.count("Open its page") == 1
     assert '<p class="big">17</p><p class="what">pedestrian crashes, where about 5 is' in close
     assert "turning left: 7 of 13 where that is on record." in close
-    assert "<b>54%</b> here" in close and "<b>31%</b> at Exampleton’s other intersections" in close
+    assert (
+        "<b>54%</b> turning left here" in close
+        and "<b>31%</b> at Exampleton’s other intersections" in close
+    )
     assert "Sight lines near the intersection." in close
     # No picture bears the biking words out, so its share is drawn.
-    assert deck.DIAGRAMS not in close and "<b>60%</b> of them" in close
+    assert deck.DIAGRAMS not in close and "<b>60%</b> turning left<" in close
+    # Each bar follows the words it draws, and comes before what to look at.
+    assert (
+        re.findall(r"In common|bars share|Worth looking at", close)
+        == [
+            "In common",
+            "bars share",
+            "Worth looking at",
+        ]
+        * 2
+    )
     # Each route picture opens its own mode.
     routes = slide(slides, "Routes")
     assert "map.html#walking" in routes and "map.html#biking" in routes
@@ -167,6 +188,16 @@ def test_a_deck_shows_walking_beside_biking(
         r"Police reports|police reports", "", text
     )
     assert "walking and biking maps" in page
+
+
+def test_a_bar_names_what_it_counts_for_every_pattern() -> None:
+    for words in corner_parts.WORDS.values():
+        for key, label in words.items():
+            point = corner_pages.Point(key, label, 12, 20, 24, "sight lines")
+            bar = deck_both.common_bars(point, "Exampleton")
+            assert f"<b>60%</b> {deck_both.COUNTED[key]}</span>" in bar
+            # In the words of the line above it, but for its first few.
+            assert deck_both.COUNTED[key].split()[-1].lower() in label.lower()
 
 
 def test_a_city_with_no_walking_ranking_says_so(

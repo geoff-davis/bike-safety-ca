@@ -2,14 +2,14 @@
 
 ## Current state
 
-- Status: ready for reviewer, round 2
-- Base commit: `0c2f2a6`; snapshot: `/tmp/bsc-review/deck-help-r2/`
+- Status: ready for reviewer, loop 2 round 1
+- Base commit: `0c2f2a6`; snapshot: `/tmp/bsc-review/deck-help-r3/`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `deck-help-1`, round 2 of at most 3
+- Loop ID and round: `deck-help-2`, round 1 of at most 3, 60 minutes
 - Implementer: `deck-help` (Claude, a remote session with no pane of its own). It polls this file: append the verdict here and send no prompt to any agent.
 - Reviewer (every round): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -49,4 +49,20 @@
 - Tree: 35c01e080d1381c23ebd99747888fea89e63a1f9
 - DH-01 resolved. The renamed slide lookup and all three date assertions pass. The report alignment test uses the new label and still checks that “expected” stays off the stand-out list. No blocking findings remain.
 - Verification: The reverse patch check and all 113 tests across test_deck.py, test_deck_both.py, test_what_helps.py and test_report_align.py passed. I did not repeat the full suite, real-map builds or browser checks.
+- Verdict: accepted
+
+## Handoff, deck-help-2, round 1
+
+A follow-up to the accepted change, on top of commit `a4263e0` (review only the staged diff).
+
+- Tree: `5b1a152cc5fbb29facedd169fbe267bbc351a099`
+- Reviewer: `bsc-reviewer`; requested by `deck-help`.
+- Purpose: on the "up close" slide the bar said only "80% of them", above the line that explains it. "In common" now comes before the bar (and before the sketch, so both columns agree), and the bar's label names what it counts, from `COUNTED` by pattern key. The pair with the city's other intersections stays. A slide with one intersection and a bar keeps the bar beside its words.
+- Verification: `tests/test_deck.py`, `tests/test_deck_both.py` and `tests/test_report_align.py` pass (101). All 23 decks were built from the real maps: no text past a slide at 1280 or 390 px, one printed page per slide, and the slide was looked at in every deck with a bar. The full `make check` is running on this tree and must pass before the commit.
+
+## Verdict, deck-help-2, round 1
+
+- Tree: 5b1a152cc5fbb29facedd169fbe267bbc351a099
+- No blocking findings. The shared pattern precedes its bar or sketch for both single and paired views. The labels cover every biking and walking pattern in corner_parts.WORDS, and the comparison bar retains the share at the city's other intersections.
+- Verification: The reverse patch check and all 101 tests in test_deck.py, test_deck_both.py and test_report_align.py passed. I reviewed the staged diff and did not repeat the real-map builds or browser and print checks.
 - Verdict: accepted

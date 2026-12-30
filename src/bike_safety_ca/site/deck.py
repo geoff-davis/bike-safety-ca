@@ -1376,13 +1376,13 @@ border:1px solid var(--line);border-radius:.8cqw;padding:1.2cqw 2cqw}
 .slide .close .col figure{margin:0 0 .8cqw}.slide .close .col figure img{aspect-ratio:2.5/1}
 .slide .close.lone{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none;align-items:center}
 .slide .close.lone .col figure img{aspect-ratio:3/2}
-.close .share{margin:.4cqw 0 1.2cqw}.close .share .track{background:#dbe3dd;border-radius:.3cqw}.tell{font-size:1.45cqw;line-height:1.35;margin:0 0 .7cqw}
+.close .share{margin:.4cqw 0 1.2cqw}.close .share .bar{grid-template-columns:1fr 22cqw}.close .share .track{background:#dbe3dd;border-radius:.3cqw}.tell{font-size:1.45cqw;line-height:1.35;margin:0 0 .7cqw}
 .tell b{color:var(--dark)}
 .q .part-of{background:var(--soft);aspect-ratio:16/7;border-radius:.5cqw;padding:1cqw 1.4cqw;
 text-decoration:none;color:var(--accent);display:flex;flex-direction:column;justify-content:center}
 .part-of strong{font-size:4.6cqw;line-height:1}
 @media STACKED{
-  .caution,.tell{font-size:14px;margin-bottom:8px}.caution{padding:10px 12px;border-left-width:4px}
+  .caution,.tell{font-size:14px;margin-bottom:8px}.close .share .bar{grid-template-columns:1fr 160px}.caution{padding:10px 12px;border-left-width:4px}
   .inner:has(.caution),.inner:has(.helps),.inner:has(.close){padding:28px 20px;gap:18px}
   .helps{gap:14px}.help{grid-template-columns:1fr;gap:12px;padding:14px}
   .help .big{font-size:40px}.help .mode{font-size:14px;padding:3px 10px;margin-bottom:8px}

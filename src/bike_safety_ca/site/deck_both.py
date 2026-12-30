@@ -103,11 +103,27 @@ def looked_at(point: corner_pages.Point) -> str:
     return e(said[0].upper() + said[1:])
 
 
+# What a share counts, short enough for the label of its bar: the line above it says whose
+# turn, light or age (``corner_parts.WORDS``).
+COUNTED = {
+    "dark": "after dark",
+    "left": "turning left",
+    "right": "turning right",
+    "turn": "turning",
+    "straight": "going straight",
+    "same": "going the same way",
+    "cross": "from the left or right",
+    "signal": "ran a light or stop sign",
+    "child": "with someone 18 or under",
+}
+
+
 def common_bars(point: corner_pages.Point, name: str) -> str:
     """The share drawn, beside the city's other intersections where it is well above them."""
-    rows = [("seen", point.has / point.known, "of them")]
+    counted = COUNTED[point.key]
+    rows = [("seen", point.has / point.known, counted)]
     if point.elsewhere is not None:
-        rows = [("seen", point.has / point.known, "here")]
+        rows = [("seen", point.has / point.known, f"{counted} here")]
         rows.append(("usual", point.elsewhere, f"at {name}’s other intersections"))
     return (
         '<div class="bars share">'
@@ -297,12 +313,19 @@ def slides(
                 f" crash{'' if side.seen == 1 else 'es'}, where"
                 f" {deck.about(whole(side.usual))} is usual</p></div>"
             )
-            tell = (
-                f'<p class="tell"><b>In common:</b> {in_common(side.point)}.</p>'
-                f'<p class="tell"><b>Worth looking at:</b> {looked_at(side.point)}.</p>'
-                + ("" if close.one else deck._open(to(side.page), "Open its page"))
+            # A bar follows the words it draws.
+            common = f'<p class="tell"><b>In common:</b> {in_common(side.point)}.</p>'
+            look = f'<p class="tell"><b>Worth looking at:</b> {looked_at(side.point)}.</p>' + (
+                "" if close.one else deck._open(to(side.page), "Open its page")
             )
-            cols += [f"{head}{visual}{tell}"] if len(shown) == 2 else [head + tell, visual]
+            if len(shown) == 2:
+                cols.append(f"{head}{common}{visual}{look}")
+            else:
+                cols += (
+                    [f"{head}{common}{look}", visual]
+                    if drawn
+                    else [head, f"{common}{visual}{look}"]
+                )
         first = shown[0][0]
         title = (
             "Two intersections up close"
