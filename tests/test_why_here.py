@@ -43,7 +43,9 @@ def test_the_rule_the_pages_and_the_reports_share() -> None:
     sight = "sight lines, such as cars parked near the corner"
     for control in ("", "signal", "stops"):
         assert said["dark", control] == "lighting at the intersection"
-        assert said["right", control] == "separating cyclists from right-turning drivers"
+        # At a signal, its own phase comes first (Geoff, 2026-12-29).
+        assert said["right", control].endswith("separating cyclists from right-turning drivers")
+        assert ("signal phase" in said["right", control]) is (control == "signal")
         assert said["same", control] == "a separated bike lane"
         assert said["cross", control] == sight
         assert said["child", control] == ""  # who is there, not what to do
