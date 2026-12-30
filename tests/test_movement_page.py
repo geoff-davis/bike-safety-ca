@@ -1997,7 +1997,7 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
         LAYERS,
         script,
         "const out=[];for(const v of ['crashes','risk','unusual','crashes']){T_.set('view',v);"
-        "out.push([document.title,T_.ids.title.textContent]);}"
+        "out.push([document.title,T_.ids.title.innerHTML]);}"
         "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
         "T_.set('view','risk');toPrint();out.push(T_.ids.ptitleh.textContent);"
         "console.log(JSON.stringify(out));",
@@ -2007,11 +2007,24 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
         "Risky intersections from the crash model, Los Altos",
         "More crashes than similar intersections, Los Altos",
     ]
-    assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
+    assert [tab for tab, _heading in found[:4]] == [*titles, titles[0]]
+    # The heading is the city, so that nothing after it moves; the view's name is kept for a
+    # phone and a screen reader.
+    for (_tab, heading), title in zip(found[:4], [*titles, titles[0]], strict=True):
+        view = title.removesuffix("Los Altos")
+        assert (
+            heading
+            == f'<span class="tv">{view}</span>Los Altos<span class="tm">, bike crashes</span>'
+        )
     assert found[4] == titles[1]  # the printed heading says the same
     page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
     assert "<title>Bike crashes, Los Altos</title>" in page
-    assert '<h1 id="title">Bike crashes, Los Altos</h1>' in page
+    # On a wide screen the heading is the city, in every view: the rest is for a phone and a
+    # screen reader (.tv), and a page with no Biking and Walking switch says which it is (.tm).
+    assert (
+        '<h1 id="title"><span class="tv">Bike crashes, </span>Los Altos'
+        '<span class="tm">, bike crashes</span></h1>' in page
+    )
     assert "Crash Movement Map" not in page and "Crash movement map" not in page
 
 
@@ -2023,19 +2036,39 @@ def test_a_map_published_on_the_site_keeps_the_site_s_name_in_its_tab() -> None:
         LAYERS,
         "T_.meta={'meta[name=\"crash-map-site\"]':{content:'Example site'}};",
         script,
-        "const out=[[document.title,T_.ids.title.textContent]];"
+        "const out=[[document.title,T_.ids.title.innerHTML]];"
         "for(const v of ['risk','crashes']){T_.set('view',v);"
-        "out.push([document.title,T_.ids.title.textContent]);}"
+        "out.push([document.title,T_.ids.title.innerHTML]);}"
         "console.log(JSON.stringify(out));",
     )
-    assert found == [
-        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
-        [
-            "Risky intersections from the crash model, Los Altos | Example site",
-            "Risky intersections from the crash model, Los Altos",
-        ],
-        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
+    assert [tab for tab, _heading in found] == [
+        "Bike crashes, Los Altos | Example site",
+        "Risky intersections from the crash model, Los Altos | Example site",
+        "Bike crashes, Los Altos | Example site",
     ]
+    assert not any("Example site" in heading for _tab, heading in found)
+
+
+def test_the_header_holds_still_from_view_to_view() -> None:
+    # The count's room does not depend on its words, and Filters is as wide as Years.
+    assert "@media screen and (min-width:761px){#count{flex:1 1 40em;" in TEMPLATE
+    assert "(max-width:760px){#count{min-height:3em}}" in TEMPLATE
+    assert "#ftog::after{content:attr(data-b)}" in TEMPLATE
+    assert "@media screen and (min-width:481px){.tv{position:absolute;width:1px;" in TEMPLATE
+    script = _page_script([AWAY], ranked=RANKED, unusual=UNUSUAL)
+    panels = _node(
+        script,
+        "const out=[T_.ids.ftog.dataset];for(const v of ['crashes','risk','unusual']){T_.set('view',v);"
+        "out.push(T_.ids.panel.innerHTML);}console.log(JSON.stringify(out));",
+    )
+    assert panels.pop(0) == {"a": "Filters", "b": "Years"}  # as wide as the wider of the two
+    # Each view's name heads its panel.
+    heads = [re.sub("<[^>]*>", "", panel[: panel.index("</h2>")]) for panel in panels]
+    assert heads[0] == "Recorded crashes"
+    # Not in the class that hides text for screen readers alone, which a phone still needs.
+    assert '<h2 class="vname">' in panels[0] and ".tm,.vname{display:none}" in TEMPLATE
+    assert heads[1].startswith("Risky intersections")
+    assert heads[2].startswith("More crashes than similar intersections")
 
 
 def test_the_page_has_one_link_colour_and_headings_of_readable_size() -> None:
