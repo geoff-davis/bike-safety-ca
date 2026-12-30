@@ -558,6 +558,24 @@ counts, key sizes and pages; the filter button, the years and the biking and wal
 switch; 139 old and short addresses lead to a page; and 154 report, briefing,
 residents', slides and findings addresses return 404.
 
+Published on 2026-12-30 at 07:26 UTC, from main `83a21b6`: deployment `4b57ed43`;
+the one before it, `5406ea72`, is the rollback. City pages open with "What could help":
+the changes to streets that the city's crash patterns point to, the action first
+(PR 608). The rest of the page leads with walking or biking, whichever has more of the
+worst crashes, and says less twice (PR 609). Tour decks have a "What could help" slide
+and one intersection up close (PR 610). Actions on turning drivers and car doors link to
+a source (PR 611, whose other changes are to the private reports). The maps are the same
+as in the last publish. 1,098 pages, 749 of them corners; `site/published-corners.txt` is
+unchanged. Built from the files of the merged main and checked before the upload: no
+report, briefing or findings files (`site/publishable.py`); `noindex` in `_headers`; all
+749 corner addresses published before and all 1,097 addresses of the live sitemap
+present; no broken link among 30,495 inside the site; "What could help" and the tour card
+on all 22 city pages, and the slide in the Mountain View, Oakland and overall decks.
+Uploaded once, with the `wrangler` command of `make publish`. Checked live: the 1,097
+pages of the sitemap and 429 other files match the build, apart from what Cloudflare adds
+or hides (email addresses, its scripts); 139 old and short addresses lead to a page; and
+154 report, briefing, residents', slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
