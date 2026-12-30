@@ -1512,25 +1512,35 @@ does not name the printable reports, and says how to read the maps rather than
 what to build.
 
 Where a city has its walking map, its deck shows walking beside biking
-(`site/deck_both.py`): both crash maps with their counts, the top stand-out
-corners of each list against a similar corner, a top corner's own page, how the
-crashes happened, the risky corners, the walking and biking routes, the
-county's hospital figures (bike injuries only) and three questions. The counts
-are those of the city's page, the pictures are taken of the city's own maps in
-that build, and the words on a corner are its corner page's. Pedestrian and
-bike crashes are never added together. The site's deck shows the same slides
-from several cities.
+(`site/deck_both.py`), whichever leads on the city's page first
+(`build.walking_leads`). In order, nine slides at most: the cover, both crash
+maps with their counts and any warning on missing police reports, the top
+stand-out intersections against similar ones, what could help, one or two
+intersections up close, the risky intersections, the walking and biking routes,
+the county's hospital figures (bike injuries only) and three questions. The
+counts are those of the city's page, and the pictures are taken of the city's
+own maps in that build. Pedestrian and bike crashes are never added together.
+The site's deck shows the same slides from several cities.
+
+- **What could help** gives up to three lines of the city page's section, in its
+  words (`what_helps.choose`): the first of each list, then the next of the one
+  that leads.
+- **Up close** gives an intersection's figures as its own page counts them, what
+  its crashes have in common and what is worth looking at. The first choice is
+  one on both lists whose crashes the biking map draws clearly. Only one with
+  something worth looking at is shown, inside the city where there is one.
 
 A city short of something shows less, rather than something else:
 
 - too few pedestrian crashes at intersections to rank them: the stand-out and
-  risky slides say so beside the biking side, and the corner is a biking one;
-- fewer than three stand-out corners: fewer bars;
-- no corner on both lists: the first walking corner's page and the first biking
-  corner's, side by side;
-- no walking corner whose pages call a pattern well above the city's other
-  intersections (`corner_parts.well_above`): how the crashes happened is biking
-  only;
+  risky slides say so beside the biking side, and the one up close is a biking
+  one;
+- fewer than three stand-out intersections: fewer bars;
+- no intersection on both lists to show: one of each list, side by side, or of
+  one list alone;
+- no clear drawing of the crashes up close: their share as a bar;
+- nothing that could help: no such slide, and the second question is what the
+  crashes have in common;
 - no route study: no routes slide, and the last question is another.
 
 ### Redrawing every city

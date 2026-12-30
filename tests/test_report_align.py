@@ -167,7 +167,7 @@ def test_the_tour_deck_keeps_expected_for_the_risky_list() -> None:
     # #132: a stand-out corner has more crashes than similar corners; "expected" is the
     # risky list's word.
     assert "More than expected" not in deck._kinds("odd")
-    assert "Stand-out corners" in deck._kinds("odd")
+    assert "Stand-out intersections" in deck._kinds("odd")
 
 
 def test_school_route_use_is_called_modeled() -> None:

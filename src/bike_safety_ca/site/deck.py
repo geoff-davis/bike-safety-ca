@@ -35,9 +35,9 @@ from bike_safety_ca.site import (
     build,
     corner_drawings,
     corner_pages,
-    corner_parts,
     share,
     walking_corners,
+    what_helps,
 )
 
 e = html.escape
@@ -65,6 +65,7 @@ ROUTES_BIKE = "routes-biking.webp"
 DIAGRAM_ZOOM = 19  # the crash map's zoom where a corner's crashes are its collision diagrams
 LOOKED = 10  # corners from the top of each list looked through for the one shown up close
 CLEAR = 3  # drawings at a corner whose picture is easy to read; more overlap
+READABLE = 7  # drawings at a corner shown beside its words; more cannot be told apart
 SHOWN = 3  # stand-out intersections compared in bars
 # The city page's own pictures the deck shows, as ``slides`` is told they were taken:
 # the crash map's, and each route study's by its slug after this.
@@ -154,38 +155,52 @@ class Facts:
     serious: int = 0
     walk_risky: int = 0  # intersections the walking map ranks
     walk_corners: list[walking_corners.Corner] = field(default_factory=list)  # surest first
-    walk_shared: Pattern | None = None
+    closes: list[UpClose] = field(default_factory=list)  # what ``up_close`` is picked from
     up_close: UpClose | None = None
+    walking_leads: bool = True  # which way of getting about comes first (``build``)
+    helps: list[tuple[bool, what_helps.Line]] = field(default_factory=list)  # walking or not
+    caution: str = ""  # on the city's police reports, where some appear to be missing
 
 
 @dataclass(frozen=True)
-class Pattern:
-    """What many of a walking corner's crashes have in common, well above the city's other
-    intersections by the corner pages' own rule (``corner_parts.well_above``)."""
+class Side:
+    """A corner shown up close for walking or for biking, in its own page's figures."""
 
-    corner: walking_corners.Corner
-    label: str
-    has: int
-    known: int  # its crashes where that is on record
-    crashes: int
-    here: float
-    elsewhere: float
-    page: str  # the corner's own page, from the city's folder
+    name: str
+    page: str  # its page, from the city's folder
+    seen: int
+    usual: float
+    point: corner_pages.Point  # what its crashes share, and what to look at
+    boundary: bool  # on the city line
+    across: tuple[str, ...]
+    corner: Corner | None = None  # as the crash map holds it: the biking one
 
 
 @dataclass(frozen=True)
 class UpClose:
-    """The words of the corner pages shown on a slide: one corner's two sides or, where no
-    corner is on both lists, the first corner of each."""
+    """One corner on both lists, or one of each list, or of one list alone."""
 
-    walk: tuple[str, str, str] | None  # name, the page's address in the city, its words
-    bike: tuple[str, str, str] | None
-    on_line: bool = False  # the biking corner is on the city line (``ON_LINE``)
-    walk_line: bool = False  # and the walking one
+    walk: Side | None
+    bike: Side | None
 
     @property
     def one(self) -> bool:
-        return bool(self.walk and self.bike and self.walk[1] == self.bike[1])
+        return bool(self.walk and self.bike and self.walk.page == self.bike.page)
+
+
+HELPS = 3  # lines of what could help on a slide, of both ways of getting about
+
+
+def pick_helps(
+    walk: Sequence[what_helps.Line], bike: Sequence[what_helps.Line], walking_leads: bool
+) -> list[tuple[bool, what_helps.Line]]:
+    """The first of each list and, with room, the next of the list that leads, else of the
+    other; those of the list that leads first."""
+    first, second = (walk, bike) if walking_leads else (bike, walk)
+    many = min(len(first), HELPS - min(len(second), 1))
+    return [(walking_leads, x) for x in first[:many]] + [
+        (not walking_leads, x) for x in second[: HELPS - many]
+    ]
 
 
 def _number(value: object) -> TypeGuard[float]:
@@ -200,9 +215,10 @@ def _place(name: str, lat: float, lon: float) -> tuple[str, float, float]:
     return name, round(float(lat), 5), round(float(lon), 5)
 
 
-def _tells(side: tuple[str, str, str] | None) -> bool:
-    """Whether a corner page's side says more than its figures: it has a heading of its own."""
-    return side is not None and "<h3" in side[2]
+def usual_of(said: str) -> float:
+    """The number in a walking list's "about 4.1"."""
+    at = re.search(r"\d+(?:\.\d+)?", said)
+    return float(at[0]) if at else 0.0
 
 
 def add_walking(
@@ -219,87 +235,83 @@ def add_walking(
         return found
     about, corners = read or corner_pages.read(site, city)
     found.foot = foot
-    # Two crashes are not a pattern, as the corner pages have it (``corner_clues.shared``).
-    found.could_sketch = [
-        c for c in _inside_first(found.corners) if _alike(c) and c.pattern and c.pattern[0] >= 3
-    ]
-    found.alike = found.could_sketch[0] if found.could_sketch else None
+    found.alike = None  # until a picture of it is picked (``pick_sketch``)
     counted = build.glance(city).years  # the span the city's page gives both counts
     found.first = counted[0] if counted else None
     found.walk_risky = ranked_count(map_text)
     found.walk_corners = [c for c in foot.corners if not c.few]
-    paged = {_place(c["name"], c["lat"], c["lon"]): c for c in corners if not c.get("kept")}
-    walks = [(c, paged.get(_place(c.name, c.lat, c.lon))) for c in found.walk_corners]
-    more = about.more
-    for c, page in sorted(walks, key=lambda w: w[0].boundary):
-        if page is None or more is None:
-            continue
-        spot = ("walk", corner_pages._spot(page))
-        usual, above = more.usual.get(spot, {}), more.above.get(spot, set())
-        for p in c.shared:
-            # A slide on how crashes happened: when they happened is no answer.
-            if p.key in above and p.key in usual and p.key != "dark" and p.known:
-                label = corner_parts.WORDS["walk"][p.key]
-                found.walk_shared = Pattern(
-                    c,
-                    label,
-                    p.has,
-                    p.known,
-                    p.crashes,
-                    p.has / p.known,
-                    usual[p.key],
-                    f"{corner_pages.FOLDER}/{page['slug']}/index.html",
-                )
-                break
-        if found.walk_shared:
-            break
-    bikes = [(c, paged[at]) for c in found.corners if (at := _place(c.name, c.lat, c.lon)) in paged]
-    # A corner on the city line only where the city has no other with a page.
-    inside = [b for b in bikes if not b[0].boundary]
-    on_line = not inside and bool(bikes)
-    bikes = inside or bikes
-
-    def words(page: dict[str, Any], foot_corner: walking_corners.Corner | None) -> Any:
-        said = (
-            corner_pages.walk_words(site, city, page, foot_corner, about)
-            if foot_corner is not None
-            else corner_pages.bike_words(site, city, page, about)
-        )
-        return (
-            (page["name"], f"{corner_pages.FOLDER}/{page['slug']}/index.html", said.said)
-            if said
-            else None
-        )
-
-    walks_paged = [(c, page) for c, page in walks if page is not None]
-    walks_inside = [w for w in walks_paged if not w[0].boundary]
-    walk_line = not walks_inside and bool(walks_paged)
-    on_foot = {page["slug"]: (c, page) for c, page in walks_inside or walks_paged}
-    # A corner near the top of both lists, or the first of each list. Of these, the first
-    # whose page says what its crashes have in common or what to look at.
-    first_walks = {s: c for s, (c, _) in list(on_foot.items())[:LOOKED]}
-    first_bikes = [(n, page) for n, (_, page) in enumerate(bikes[:LOOKED])]
-    order = list(first_walks)
-    shared = sorted(
-        (max(n, order.index(page["slug"])), n + order.index(page["slug"]), page["slug"], page)
-        for n, page in first_bikes
-        if page["slug"] in first_walks
+    found.walking_leads = build.walking_leads(city)
+    found.caution = build.reporting_caution(city) or ""
+    cities = build.city_patterns(site)
+    found.helps = pick_helps(
+        what_helps.choose(cities, city.id, True),
+        what_helps.choose(cities, city.id, False),
+        found.walking_leads,
     )
-    pairs = [
-        UpClose(words(page, first_walks[slug]), words(page, None), on_line, walk_line)
-        for *_, slug, page in shared
-    ]
-    pairs = [pair for pair in pairs if pair.one]
-    alone = UpClose(
-        max((words(on_foot[s][1], c) for s, c in first_walks.items()), key=_tells, default=None),
-        max((words(page, None) for _, page in first_bikes), key=_tells, default=None),
-        on_line,
-        walk_line,
-    )
-    found.up_close = max(
-        [*pairs, alone] if pairs else [alone], key=lambda x: _tells(x.walk) + _tells(x.bike)
-    )
+    found.closes = _closes(site, city, found, about, corners)
+    found.up_close = found.closes[0] if found.closes else None
     return found
+
+
+def _half(point: corner_pages.Point) -> bool:
+    """At least half of a corner's crashes: fewer is a weak answer to what they have in
+    common (``_alike``)."""
+    return 2 * point.has >= point.known
+
+
+def _closes(
+    site: build.Site,
+    city: build.City,
+    found: Facts,
+    about: corner_pages.Known,
+    corners: Sequence[dict[str, Any]],
+) -> list[UpClose]:
+    """What could be shown up close, best first: a corner on both lists, then the first of
+    each. Only corners whose page has something worth looking at; one on the city line, or
+    one where fewer than half of the crashes share it, only where the list has no other."""
+    paged = {_place(c["name"], c["lat"], c["lon"]): c for c in corners if not c.get("kept")}
+
+    def side(c: Corner | walking_corners.Corner) -> Side | None:
+        page = paged.get(_place(c.name, c.lat, c.lon))
+        if page is None:
+            return None
+        address = f"{corner_pages.FOLDER}/{page['slug']}/index.html"
+        if isinstance(c, Corner):
+            words = corner_pages.bike_words(site, city, page, about)
+            if words is None or not words.points:
+                return None
+            # Of what its page says, what the picture of its crashes would show.
+            drawn = what_helps.TURNS.get(c.pattern[2], ("",))[0] if c.pattern else ""
+            points = sorted(words.points, key=lambda p: (not _half(p), p.key != drawn))
+            point = points[0]
+            return Side(page["name"], address, c.recorded, c.usual, point, c.boundary, c.across, c)
+        points = sorted(
+            corner_pages.walk_words(site, city, page, c, about).points, key=lambda p: not _half(p)
+        )
+        if not points:
+            return None
+        usual = usual_of(c.usual)
+        return Side(page["name"], address, c.crashes, usual, points[0], c.boundary, c.across or ())
+
+    def sides(those: Sequence[Corner] | Sequence[walking_corners.Corner]) -> list[Side]:
+        held = [s for c in those if (s := side(c)) is not None]
+        held = [s for s in held if not s.boundary] or held
+        return [s for s in held if _half(s.point)] or held
+
+    walks, bikes = sides(found.walk_corners), sides(found.corners)
+    on_foot = {s.page: n for n, s in enumerate(walks)}
+    both = sorted(
+        (max(n, on_foot[b.page]), n + on_foot[b.page], n)
+        for n, b in enumerate(bikes)
+        if b.page in on_foot
+    )
+    first = walks[0] if walks else None
+    alone: list[UpClose] = [UpClose(first, b) for b in bikes]
+    if first and not bikes:
+        alone = [UpClose(first, None)]
+    return [UpClose(walks[on_foot[bikes[n].page]], bikes[n]) for *_, n in both] + [
+        x for x in alone if not x.one
+    ]
 
 
 def walking_views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
@@ -395,8 +407,9 @@ def pick_sketch(found: Facts, crash_map: Path, taken: set[tuple[str, str]] | Non
     the map draws (``pattern_drawn``), and what the slide says of its picture. One inside the
     city comes before one on its line, one with few drawings (``CLEAR``) before a crowded one
     or one of falls, then the list's order. A corner on the line that another city's deck has (``taken``, which
-    this one's is added to) comes last. With none, the deck has no sketch: its walking half
-    still says what a corner's crashes share."""
+    this one's is added to) comes last. With none, the deck has no sketch. With walking, ``_pick_close``."""
+    if found.foot is not None:
+        return _pick_close(found, crash_map, set() if taken is None else taken)
     could = [
         c
         for line in (False, True)
@@ -432,6 +445,52 @@ def pick_sketch(found: Facts, crash_map: Path, taken: set[tuple[str, str]] | Non
     taken.add(spots[corner])
     found.alike = corner
     found.sketch = marks(drawn, shared.count("1"), shared.count("2"))
+
+
+def _held(crash_map: Path, corners: Sequence[Corner]) -> dict[Corner, tuple[Any, Any]]:
+    """Each corner's place as the map writes it, and the map's drawings there, if any."""
+    spots = {c: (build.as_the_map(c.lat), build.as_the_map(c.lon)) for c in corners}
+    held = corner_drawings.kinds(
+        crash_map, [(float(lat), float(lon)) for lat, lon in spots.values()], DIAGRAM_ZOOM
+    )
+    return {c: (at, held.get((float(at[0]), float(at[1])))) for c, at in spots.items()}
+
+
+def said_drawn(side: Side, held: Mapping[str, Any]) -> bool:
+    """Whether a picture of the map's drawings at a corner bears out what the slide says its
+    crashes share: they show at least three quarters of the crashes said to share it, and
+    are few enough to be read (``READABLE``)."""
+    if side.corner is None or side.corner.pattern is None:
+        return False
+    shared = side.corner.pattern[2]
+    if what_helps.TURNS.get(shared, ("",))[0] != side.point.key:
+        return False
+    drawn = sum(movement.conflict(kind) == shared for kinds in held["drawn"] for kind in kinds)
+    return 4 * drawn >= 3 * side.point.has and len(held["drawn"]) <= READABLE
+
+
+def _pick_close(found: Facts, crash_map: Path, taken: set[tuple[str, str]]) -> None:
+    """Take as the slide's close look (``found.up_close``) the first whose biking corner has a
+    picture that bears its words out (``said_drawn``), and that corner as ``found.alike``: one
+    corner on both lists first, then one with few drawings (``CLEAR``), then the list's
+    order. A corner on the city line that another city's deck shows comes last. With no
+    such picture the slide has its words and bars alone."""
+    found.alike = found.sketch = None
+    sides = {x.bike.corner: x.bike for x in found.closes if x.bike and x.bike.corner}
+    held = _held(crash_map, list(sides)[:LOOKED])
+    fit = [
+        (c.boundary and at in taken, not close.one, len(drawn["drawn"]) > CLEAR, n, close, c)
+        for n, close in enumerate(found.closes)
+        if close.bike and (c := close.bike.corner) in held
+        for at, drawn in [held[c]]
+        if drawn and said_drawn(close.bike, drawn)
+    ]
+    if not fit:
+        return
+    *_, found.up_close, corner = min(fit, key=lambda x: x[:4])
+    at, drawn = held[corner]
+    taken.add(at)
+    found.alike, found.sketch = corner, marks(drawn)
 
 
 def marks(drawn: Mapping[str, Any], fatal: int = 0, serious: int = 0) -> Sketch:
@@ -756,7 +815,7 @@ def _bars(corners: Sequence[Corner]) -> str:
     rows = "".join(
         f'<div class="pair"><p class="where">{e(c.name)}</p>'
         + bar("seen", c.recorded, f"<b>{c.recorded}</b> recorded")
-        + bar("usual", c.usual, f"<b>{_usual(c.usual)}</b> usual for a similar corner")
+        + bar("usual", c.usual, f"<b>{_usual(c.usual)}</b> usual for a similar one")
         + "</div>"
         for c in corners
     )
@@ -790,16 +849,16 @@ def _kinds(this: str) -> str:
         '<div class="kinds">'
         + kind(
             "risky",
-            "Risky corners",
+            "Risky intersections",
             "Expected",
             "Judged by crashes there and along its streets.",
         )
         + kind(
             "odd",
-            "Stand-out corners",
+            "Stand-out intersections",
             # "Expected" is the risky list's word alone (``ranking.UNUSUAL``, #132).
-            "Stand-out corners",
-            "Corners with more crashes than similar ones. Something there may be causing them,"
+            "Stand-out",
+            "Intersections with more crashes than similar ones. Something there may be causing them,"
             " or more people may ride there.",
         )
         + "</div>"
@@ -926,11 +985,13 @@ def bike_slides(
     if found.risky and RISKY in has:
         out.append(
             _slide(
-                '<div class="words"><h2>Risky corners: where the most bike crashes are'
+                '<div class="words"><h2>Risky intersections: where the most bike crashes are'
                 " expected</h2>" + _kinds("risky") + '<p class="note">An estimate from crash'
                 " records and the size of the roads, for comparing places. It is not a verdict.</p></div>"
-                + pic(RISKY, WINDOW, f"Map of {city.name} with its risky corners", on_map(RISKY)),
-                label="Risky corners",
+                + pic(
+                    RISKY, WINDOW, f"Map of {city.name} with its risky intersections", on_map(RISKY)
+                ),
+                label="Risky intersections",
             )
         )
     years = found.ranked_years
@@ -938,21 +999,21 @@ def bike_slides(
     if found.stand_out and found.corners:
         out.append(
             _slide(
-                '<div class="words"><h2>Stand-out corners: more bike crashes than similar corners</h2>'
+                '<div class="words"><h2>Stand-out intersections: more bike crashes than similar ones</h2>'
                 + _kinds("odd")
-                + f'<p class="note">Bike crashes recorded{over}, against what a similar corner'
-                " would usually have. Even a quiet corner can stand out.</p></div>"
+                + f'<p class="note">Bike crashes recorded{over}, against what a similar intersection'
+                " would usually have. Even a quiet intersection can stand out.</p></div>"
                 + _bars(found.corners[:SHOWN]),
-                label="Stand-out corners",
+                label="Stand-out intersections",
             )
         )
     c = found.close
     if c is not None and CORNER in has:
         out.append(
             _slide(
-                f'<div class="words"><h2>Click any corner: {e(c.name)}</h2>'
+                f'<div class="words"><h2>Click any intersection: {e(c.name)}</h2>'
                 f'<p class="big">{c.recorded}</p><p class="what">bike crashes{over}, where a'
-                f" similar corner would usually have {_usual(c.usual)}</p>"
+                f" similar intersection would usually have {_usual(c.usual)}</p>"
                 + on_line(c.boundary, c.across)
                 + '<p class="note">Its crashes year by year, colored by the worst injury.</p></div>'
                 + pic(CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}", on_map(CORNER)),
@@ -1033,19 +1094,19 @@ def bike_slides(
                 label="Bike injuries treated in hospital",
             )
         )
-    home = f"{site.url}/{city.id}/" if site.url else at("../index.html")
-    shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
     cards = []
     # A card goes by its data; its picture only where it was taken (DQ-01).
     if c is not None:
         cards.append(
             _card(
                 1,
-                "Which corners first?",
+                "Which intersections first?",
                 f"{e(c.name)}: {c.recorded} bike crashes where {about(_usual(c.usual))} is usual"
                 + line_said(c.boundary, c.across),
                 city.name,
-                _thumb(at(STAND_OUT), on_map(STAND_OUT)[0], f"Stand-out corners in {city.name}")
+                _thumb(
+                    at(STAND_OUT), on_map(STAND_OUT)[0], f"Stand-out intersections in {city.name}"
+                )
                 if STAND_OUT in has
                 else "",
             )
@@ -1088,29 +1149,37 @@ def bike_slides(
                 else "",
             )
         )
-    contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
     out.append(
         _slide(
             f'<div class="words"><h2>{_asked(len(cards))} for {name}</h2>'
             + _cards(cards)
-            + f'<p class="evidence">{EVIDENCE}</p>'
-            f'<p class="link"><a href="{e(home)}">{e(shown)}</a></p>'
-            '<p class="small">Free and open source, from public crash records. Police reports'
-            " miss many crashes, so use this to decide where to look, not what to build."
-            f"{contact}</p>"
-            + "".join(
-                f'<p class="small">{e(said)}</p>'
-                for said in [build.reporting_caution(city)]
-                if said
-            )
-            + f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
-            + (f" {e(build.HOSPITAL_CREDIT)}" if h is not None else "")
-            + "</p></div>",
+            + foot(site, city, found, build.reporting_caution(city) or "")
+            + "</div>",
             "cover end",
             "Use it to",
         )
     )
     return out
+
+
+def foot(site: build.Site, city: build.City, found: Facts, caution: str = "") -> str:
+    """The end of a city deck's last slide: what it is evidence for, the city's page, and
+    the small print."""
+    home = f"{site.url}/{city.id}/" if site.url else "../index.html"
+    shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
+    contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
+    osm = build.OSM_CREDIT if found.foot is None else build.OSM_WALKING
+    return (
+        f'<p class="evidence">{EVIDENCE}</p>'
+        f'<p class="link"><a href="{e(home)}">{e(shown)}</a></p>'
+        '<p class="small">Free and open source, from public crash records. Police reports'
+        " miss many crashes, so use this to decide where to look, not what to build."
+        f"{contact}</p>"
+        + (f'<p class="small">{e(caution)}</p>' if caution else "")
+        + f'<p class="small">{e(build.CRASH_CREDIT)} {e(osm)}'
+        + (f" {e(build.HOSPITAL_CREDIT)}" if found.hospital is not None else "")
+        + "</p>"
+    )
 
 
 # Where the slides are shown one under the other (a phone, or a window taller than wide):
@@ -1259,10 +1328,6 @@ main:has(.mode) .q .at{display:block}.q img{height:auto}
 .col .big{font-size:4.2cqw}.col .what{margin-bottom:1cqw}
 .col figure{flex:none}.col figure img{aspect-ratio:16/9;object-fit:cover}
 .tall .col figure img{aspect-ratio:3/2}
-.slide[aria-label^="How the"] .col figure img{aspect-ratio:2/1}
-.slide[aria-label^="How the"] .lone .col figure img{aspect-ratio:2.3/1}
-.slide[aria-label^="How the"] .col:has(.line) figure img{aspect-ratio:2.2/1}
-.slide[aria-label^="How the"] .lone .col:has(.line) figure img{aspect-ratio:2.6/1}
 .col .where,.paper .where{font-size:1.6cqw;font-weight:700;margin:0 0 .5cqw}
 .col .bars{flex:none;gap:1.3cqw}.col .track{height:1.8cqw}
 .col .bar{grid-template-columns:1fr 11cqw;gap:1cqw;margin:.3cqw 0}
@@ -1278,7 +1343,6 @@ font-size:1.4cqw;line-height:1.35;min-width:0}
 .collage.one img{aspect-ratio:3/2;object-fit:cover}
 @media STACKED{
   .inner:has(.two){padding:28px 20px;gap:18px}
-  .slide[aria-label^="How the"] .two .col figure img,.slide[aria-label^="How the"] .two .col:has(.line) figure img{aspect-ratio:16/9}
   .two,.two.lone{grid-template-columns:minmax(0,1fr);gap:28px;max-width:none}.papers{gap:14px}
   .mode{font-size:16px;padding:4px 12px;border-radius:5px;margin-bottom:10px}
   .col .big{font-size:40px}.col .what{margin-bottom:12px}.two~.note,.inner:has(.tiles) .note{font-size:14px}main:has(.mode) .q .at{font-size:13px}
@@ -1290,6 +1354,45 @@ font-size:1.4cqw;line-height:1.35;min-width:0}
 }
 """
 STYLE = STYLE.replace("STACKED", STACKED)
+
+# The slides of the tours alone, not of a city's findings (``findings_deck``).
+TOUR_STYLE = """
+.caution{font-size:1.4cqw;line-height:1.35;margin:0;padding:.8cqw 1.2cqw;background:#fff6dc;
+border-left:.4cqw solid #b7791f;border-radius:.4cqw}
+.inner:has(.caution){gap:1cqw;padding-block:2cqw}.inner:has(.caution) .two{min-height:auto}
+.inner:has(.caution) .col figure img{aspect-ratio:2.2/1}
+.inner:has(.helps){gap:1.6cqw;padding-block:2cqw}.inner:has(.helps) h2,.inner:has(.helps) .from{margin-bottom:0}
+.inner:has(.helps) .open{margin:0}.helps{display:flex;flex-direction:column;gap:1.1cqw}
+.help{display:grid;grid-template-columns:17cqw 1fr;gap:2.6cqw;align-items:center;background:#fff;
+border:1px solid var(--line);border-radius:.8cqw;padding:1.2cqw 2cqw}
+.help .big{font-size:5.4cqw}.help .mode{font-size:1.25cqw;margin:0 0 .5cqw;padding:.2cqw .8cqw}
+.help .do{font-size:2.05cqw;line-height:1.2;font-weight:700;margin:0 0 .5cqw;color:var(--dark)}
+.help .what{font-size:1.45cqw;line-height:1.35;margin:0}
+.part{display:block;height:1.3cqw;margin:.8cqw 0 0;background:#dbe3dd;border-radius:.3cqw;overflow:hidden}
+.part i{display:block;height:100%;background:var(--accent)}
+.count{display:flex;align-items:center;gap:1.2cqw;margin:0 0 .9cqw}
+.count .big{font-size:4.6cqw}.count .what{margin:0;line-height:1.3}
+.inner:has(.close){gap:1cqw;padding-block:2cqw}.two.close{min-height:auto}.close .open{margin:.2cqw 0 0}
+.slide .close .col figure{margin:0 0 .8cqw}.slide .close .col figure img{aspect-ratio:2.5/1}
+.slide .close.lone{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none;align-items:center}
+.slide .close.lone .col figure img{aspect-ratio:3/2}
+.close .share{margin:.4cqw 0 1.2cqw}.close .share .track{background:#dbe3dd;border-radius:.3cqw}.tell{font-size:1.45cqw;line-height:1.35;margin:0 0 .7cqw}
+.tell b{color:var(--dark)}
+.q .part-of{background:var(--soft);aspect-ratio:16/7;border-radius:.5cqw;padding:1cqw 1.4cqw;
+text-decoration:none;color:var(--accent);display:flex;flex-direction:column;justify-content:center}
+.part-of strong{font-size:4.6cqw;line-height:1}
+@media STACKED{
+  .caution,.tell{font-size:14px;margin-bottom:8px}.caution{padding:10px 12px;border-left-width:4px}
+  .inner:has(.caution),.inner:has(.helps),.inner:has(.close){padding:28px 20px;gap:18px}
+  .helps{gap:14px}.help{grid-template-columns:1fr;gap:12px;padding:14px}
+  .help .big{font-size:40px}.help .mode{font-size:14px;padding:3px 10px;margin-bottom:8px}
+  .help .do{font-size:18px;margin-bottom:6px}.help .what{font-size:14px}.part{height:12px;margin-top:8px}
+  .count{gap:12px;margin-bottom:10px}.count .big{font-size:40px}
+  .slide .close.lone{grid-template-columns:minmax(0,1fr)}.slide .close .col figure{margin-bottom:12px}
+  .slide .close .col figure img,.slide .close.lone .col figure img{aspect-ratio:3/2}
+  .part-of strong{font-size:40px}.q .part-of{padding:12px 16px}
+}
+""".replace("STACKED", STACKED)
 
 # One slide at a time on a wide screen: arrow keys, Page Up and Down, the space bar, a
 # click on the slide or the buttons; the address's #n names the slide shown, and a new
@@ -1339,7 +1442,7 @@ def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str])
         " introducing the site to someone."
     )
     body = "".join(slides(site, city, found, taken))
-    return _page(site, title, described, body, "../../", city.name)
+    return _page(site, title, described, body, "../../", city.name, TOUR_STYLE)
 
 
 def arrow(turn: int) -> str:
@@ -1411,8 +1514,8 @@ def _page(
 SITE_FOLDER = "deck"
 EXAMPLES = (
     ("The crash map", ("oakland", "berkeley", "san-francisco")),
-    ("Risky corners", ("mountain-view", "san-francisco", "fremont")),
-    ("Stand-out corners", ("berkeley", "oakland", "palo-alto")),
+    ("Risky intersections", ("mountain-view", "san-francisco", "fremont")),
+    ("Stand-out intersections", ("berkeley", "oakland", "palo-alto")),
     ("One intersection up close", ("san-francisco", "palo-alto", "berkeley")),
     ("Routes", ("palo-alto", "los-altos", "cupertino")),
     ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
@@ -1420,9 +1523,10 @@ EXAMPLES = (
 # The same where the site has walking maps: the slides of ``deck_both``.
 EXAMPLES_BOTH = (
     ("The crash maps", ("oakland", "berkeley", "san-francisco")),
-    ("Stand-out corners", ("berkeley", "oakland", "palo-alto")),
-    ("One corner up close", ("mountain-view", "san-francisco", "oakland")),
-    ("Risky corners", ("mountain-view", "san-francisco", "fremont")),
+    ("Stand-out intersections", ("berkeley", "oakland", "palo-alto")),
+    ("What could help", ("san-francisco", "oakland", "concord")),
+    ("Intersections up close", ("mountain-view", "san-francisco", "oakland")),
+    ("Risky intersections", ("fremont", "san-francisco", "mountain-view")),
     ("Routes", ("palo-alto", "berkeley", "cupertino")),
     ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
 )
@@ -1528,7 +1632,7 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
                 + "".join(
                     f'<a href="../{d.city.id}/index.html"><img src="../{d.city.id}/{FOLDER}/'
                     f'{shot}" width="{WINDOW[0]}" height="{WINDOW[1]}" alt="Map of'
-                    f' {e(d.city.name)} with its stand-out corners{mode}" loading="lazy">'
+                    f' {e(d.city.name)} with its stand-out intersections{mode}" loading="lazy">'
                     f"<span>{e(d.city.name)}{mode}</span></a>"
                     for d, shot, mode in covers
                 )
@@ -1697,9 +1801,15 @@ def site_page(site: build.Site, decks: Sequence[CityDeck]) -> str:
     walks = any(d.found.foot is not None for d in decks)
     maps = "walking and biking crash maps" if walks else "crash maps"
     described = (
-        f"{tour(site)}: how its {maps}, corners to look at first, routes to school"
+        f"{tour(site)}: how its {maps}, intersections to look at first, routes to school"
         " and hospital figures work, with examples from its cities."
     )
     return _page(
-        site, title, described, "".join(site_slides(site, decks)), "../", "Home", SITE_STYLE
+        site,
+        title,
+        described,
+        "".join(site_slides(site, decks)),
+        "../",
+        "Home",
+        TOUR_STYLE + SITE_STYLE,
     )

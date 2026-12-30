@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import html
 import re
 from pathlib import Path
 from typing import Any
@@ -13,11 +14,13 @@ from test_deck import MAP, _site
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.corner_clues import Shared
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import corner_pages, deck, deck_both, walking_corners
+from bike_safety_ca.site import corner_pages, deck, deck_both, patterns, walking_corners, what_helps
 
-SAID = (
-    '<ul class="corner-facts"><li><a href="x">#1</a></li></ul><h3>What the crashes have in'
-    " common</h3>"
+LEFT_WALK = corner_pages.Point(
+    "left", "The driver was turning left", 7, 13, 16, "how drivers turn left", 0.31
+)
+LEFT_BIKE = corner_pages.Point(
+    "left", "The other vehicle was turning left", 3, 5, 6, "sight lines near the corner"
 )
 SHOTS = [
     deck.STAND_OUT,
@@ -50,8 +53,11 @@ def city_facts(
     above: set[str] | None = None,
     ranked: bool = True,
     routes: bool = True,
+    leads: bool = True,
+    caution: str | None = None,
+    helps: dict[bool, list[what_helps.Line]] | None = None,
 ) -> tuple[site.Site, deck.Facts]:
-    """A city's facts, its corner pages answering with ``SAID`` for both sides."""
+    """A city's facts, its corner pages answering with a point each for walking and biking."""
     s = _site(tmp_path)
     bikes = [dataclasses.replace(c, boundary=False) for c in deck.held_corners(MAP)]
     found = deck.Facts(
@@ -87,9 +93,15 @@ def city_facts(
             above={spot: above or set() for spot in spots},
         ),
     )
-    words = corner_pages.Words(SAID, "beside", "how")
-    monkeypatch.setattr(corner_pages, "walk_words", lambda *a: words)
-    monkeypatch.setattr(corner_pages, "bike_words", lambda *a: words)
+    on_foot = corner_pages.Words("said", points=(LEFT_WALK,))
+    by_bike = corner_pages.Words("said", points=(LEFT_BIKE,))
+    monkeypatch.setattr(corner_pages, "walk_words", lambda *a: on_foot)
+    monkeypatch.setattr(corner_pages, "bike_words", lambda *a: by_bike)
+    monkeypatch.setattr(site, "walking_leads", lambda city: leads)
+    monkeypatch.setattr(site, "reporting_caution", lambda city: caution)
+    monkeypatch.setattr(
+        what_helps, "choose", lambda cities, id, walking: (helps or {}).get(walking, [])
+    )
     deck.add_walking(
         found,
         s,
@@ -119,10 +131,9 @@ def test_a_deck_shows_walking_beside_biking(
     assert labels(slides) == [
         "Cover",
         "The crash maps",
-        "Stand-out corners",
-        "One corner up close",
-        "How the crashes happened",
-        "Risky corners",
+        "Stand-out intersections",
+        "Intersections up close",
+        "Risky intersections",
         "Routes",
         "Use it to",
     ]
@@ -135,20 +146,18 @@ def test_a_deck_shows_walking_beside_biking(
     assert "2 were fatal and 1 was serious" in crashes and "1 was fatal and 20 were" in crashes
     assert "700" not in text and crashes.count("crashes since 2013") == 2
     # Whole numbers in the bars, all on one scale: 17 is the longest.
-    bars = slide(slides, "Stand-out corners")
+    bars = slide(slides, "Stand-out intersections")
     assert "<b>17</b> recorded" in bars and "<b>5</b> usual" in bars
     assert "about 4.6" not in bars and "width:100.0%" in bars and bars.count("100.0%") == 1
-    # The corner page's own words, less its links, under one heading for the two sides.
-    close = slide(slides, "One corner up close")
-    assert close.count(re.sub(r"</?a\b[^>]*>", "", SAID)) == 2 and 'href="x"' not in close
-    assert "A page for each top corner: Oak Avenue / Main Street" in close
-    # Never when the crashes happened: the pattern shown is the other corner's.
-    how = slide(slides, "How the crashes happened")
-    assert "First Street / Oak Avenue" in how and "7 of 13" in how
-    assert "<b>54%</b> here" in how and "<b>31%</b>" in how and "corner/p1/" in how
-    # The sketches are drawn, and open, with the crashes just past the city line.
-    assert deck.views(found)[deck.DIAGRAMS][0].startswith("?area=all#")
-    assert "crash-map.html?area=all#" in how
+    # One slide for the corner on both lists, in its own page's figures.
+    close = slide(slides, "Intersections up close")
+    assert "Up close: Oak Avenue / Main Street" in close and close.count("Open its page") == 1
+    assert '<p class="big">17</p><p class="what">pedestrian crashes, where about 5 is' in close
+    assert "turning left: 7 of 13 where that is on record." in close
+    assert "<b>54%</b> here" in close and "<b>31%</b> at Exampleton’s other intersections" in close
+    assert "Sight lines near the intersection." in close
+    # No picture bears the biking words out, so its share is drawn.
+    assert deck.DIAGRAMS not in close and "<b>60%</b> of them" in close
     # Each route picture opens its own mode.
     routes = slide(slides, "Routes")
     assert "map.html#walking" in routes and "map.html#biking" in routes
@@ -160,16 +169,6 @@ def test_a_deck_shows_walking_beside_biking(
     assert "walking and biking maps" in page
 
 
-def test_a_share_is_compared_only_where_the_corner_page_says_well_above(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    corners = (foot(1, "First Street / Oak Avenue", 0.01, (left(7, 13, 16),)),)
-    s, found = city_facts(monkeypatch, tmp_path, corners)
-    assert found.walk_shared is None
-    how = slide(deck.slides(s, s.cities[0], found, SHOTS), "How the crashes happened")
-    assert "54%" not in how and "Walking" not in how and "two lone" in how
-
-
 def test_a_city_with_no_walking_ranking_says_so(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -177,10 +176,10 @@ def test_a_city_with_no_walking_ranking_says_so(
     assert set(deck.walking_views(found)) == {deck.WALK_ALL}
     taken = [x for x in SHOTS if x not in (deck.WALK_STAND_OUT, deck.WALK_RISKY)]
     slides = deck.slides(s, s.cities[0], found, taken)
-    for label in ("Stand-out corners", "Risky corners"):
+    for label in ("Stand-out intersections", "Risky intersections"):
         assert "Exampleton has too few pedestrian crashes" in slide(slides, label)
-    close = slide(slides, "One corner up close")
-    assert "Walking" not in close and close.count('class="paper"') == 1
+    close = slide(slides, "Intersections up close")
+    assert "Walking" not in close and "two close lone" in close
     # The questions are the biking ones, and the third is not of routes it lacks.
     assert "Routes" not in labels(slides)
     assert "bike crashes where about 1 is usual" in slides[-1] and "Who is at risk?" in slides[-1]
@@ -195,34 +194,152 @@ def test_few_walking_corners_give_fewer_bars_and_two_pages(
     )
     s, found = city_facts(monkeypatch, tmp_path, corners)
     slides = deck.slides(s, s.cities[0], found, SHOTS)
-    bars = slide(slides, "Stand-out corners")
+    bars = slide(slides, "Stand-out intersections")
     walk, bike = bars.split('class="mode b"')
     assert walk.count('class="pair"') == 1 and bike.count('class="pair"') == 3
     assert "Too Few" not in "".join(slides)
-    close = slide(slides, "One corner up close")
-    assert "A page for each top corner<" in close and close.count("Open this page") == 2
+    close = slide(slides, "Intersections up close")
+    assert "Two intersections up close" in close and close.count("Open its page") == 2
 
 
-def test_a_corner_page_that_says_what_its_crashes_share_is_shown_first(
+def test_only_corners_with_something_to_look_at_are_shown_up_close(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Oak is first on both lists, but only Ash's page says more than its figures.
+    # Oak is first on both lists, but only Ash's page has something worth looking at.
     corners = (
         foot(1, "Oak Avenue / Main Street", 0.001),
         foot(2, "Ash Lane / First Street", 0.002),
     )
     s, found = city_facts(monkeypatch, tmp_path, corners)
-    assert found.up_close and found.up_close.walk
-    assert found.up_close.one and found.up_close.walk[0].startswith("Oak")
+    assert found.up_close and found.up_close.one and found.up_close.walk
+    assert found.up_close.walk.name.startswith("Oak")
     pages = [{"name": c.name, "lat": c.lat, "lon": c.lon, "slug": c.name[:3]} for c in corners]
+    weak = dataclasses.replace(LEFT_WALK, has=5)  # fewer than half: only where no other will do
 
     def words(site_: Any, city: Any, page: dict[str, Any], *rest: Any) -> corner_pages.Words:
-        return corner_pages.Words(SAID if page["slug"] == "Ash" else "<p>5</p>", "", "")
+        return corner_pages.Words("said", points=said[page["slug"]])
 
     monkeypatch.setattr(corner_pages, "walk_words", words)
     monkeypatch.setattr(corner_pages, "bike_words", words)
-    deck.add_walking(found, s, s.cities[0], "", (corner_pages.Known({}, {}), pages))
-    assert found.up_close.one and found.up_close.walk[0].startswith("Ash")
+    read = (corner_pages.Known({}, {}), pages)
+    said: dict[str, tuple[corner_pages.Point, ...]] = {"Ash": (LEFT_WALK,)}
+    for oaks, name in (((), "Ash"), ((weak,), "Ash"), ((LEFT_WALK,), "Oak")):
+        said["Oak"] = oaks
+        deck.add_walking(found, s, s.cities[0], "", read)
+        assert found.up_close.one and found.up_close.walk
+        assert found.up_close.walk.name.startswith(name)
+
+
+def line(action: str, share: float) -> what_helps.Line:
+    one = patterns.Found("dark", int(share * 100), 100, share, 0.2, 0.01)
+    return what_helps.Line(action, one, None, 9, True, 100)
+
+
+W1, W2, W3 = line("Walk 1", 0.6), line("Walk 2", 0.5), line("Walk 3", 0.4)
+B1, B2 = line("Bike 1", 0.3), line("Bike 2", 0.2)
+
+
+@pytest.mark.parametrize(
+    ("walk", "bike", "leads", "shown"),
+    [
+        ([W1, W2, W3], [B1, B2], True, "W1 W2 B1"),
+        ([W1, W2, W3], [B1, B2], False, "B1 B2 W1"),
+        ([W1, W2, W3], [B1], False, "B1 W1 W2"),
+        ([W1], [B1, B2], True, "W1 B1 B2"),
+        ([W1], [B1], True, "W1 B1"),
+        ([], [B1, B2], True, "B1 B2"),
+        ([], [], True, ""),
+    ],
+)
+def test_what_could_help_has_both_ways_the_one_that_leads_first(
+    walk: Any, bike: Any, leads: bool, shown: str
+) -> None:
+    said = deck.pick_helps(walk, bike, leads)
+    assert " ".join(f"{x.action[0]}{x.action[-1]}" for _, x in said) == shown
+    assert all(walking is (x.action[0] == "W") for walking, x in said)
+
+
+def test_what_could_help_is_said_as_the_city_page_says_it_or_left_out(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    oak = foot(1, "Oak Avenue / Main Street", 0.001)
+    s, found = city_facts(monkeypatch, tmp_path, (oak,), helps={True: [W1, W2], False: [B1]})
+    slides = deck.slides(s, s.cities[0], found, SHOTS)
+    assert labels(slides)[2:5] == [
+        "Stand-out intersections",
+        "What could help",
+        "Intersections up close",
+    ]
+    helped = slide(slides, "What could help")
+    assert "What could help in Exampleton" in helped
+    for walking, x in ((True, W1), (True, W2), (False, B1)):
+        assert html.escape(x.evidence(walking)) in helped and x.action in helped
+        share = x.found.share
+        assert f'<p class="big">{share:.0%}</p>' in helped and f"width:{share:.1%}" in helped
+    assert "../index.html#what-could-help" in helped
+    assert "example.org/exampleton/#what-could-help" in helped
+    card = next(m[0] for m in deck.CARD.finditer(slides[-1]) if "What could help?" in m[0])
+    assert "Walk 1. " in card and "What do the crashes" not in slides[-1]
+    # With nothing that could help, no slide, and the question of what they have in common.
+    s, found = city_facts(monkeypatch, tmp_path, (oak,))
+    slides = deck.slides(s, s.cities[0], found, SHOTS)
+    assert "What could help" not in "".join(slides)
+    assert "What do the crashes have in common?" in slides[-1] and "7 of 13" in slides[-1]
+
+
+def test_the_way_of_getting_about_that_leads_is_first_on_every_slide(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    corners = (foot(1, "First Street / Oak Avenue", 0.01),)
+    helps = {True: [W1], False: [B1, B2]}
+    for leads in (True, False):
+        s, found = city_facts(monkeypatch, tmp_path, corners, leads=leads, helps=helps)
+        slides = deck.slides(s, s.cities[0], found, SHOTS)
+        for each in slides[1:-1]:
+            assert (each.index('class="mode w"') < each.index('class="mode b"')) is leads
+        assert (slides[0].index(", walking<") < slides[0].index(", biking<")) is leads
+        first = [m[0] for m in deck.CARD.finditer(slides[-1])]
+        said = ("Exampleton, walking<", "Walk 1") if leads else ("Exampleton, biking<", "Bike 1")
+        assert said[0] in first[0] and said[0] in first[1] and said[1] in first[1]
+
+
+def test_missing_police_reports_are_said_once_beside_the_counts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    said = "Some police reports appear to be missing."
+    oak = (foot(1, "Oak Avenue / Main Street", 0.001),)
+    s, found = city_facts(monkeypatch, tmp_path, oak, caution=said)
+    slides = deck.slides(s, s.cities[0], found, SHOTS)
+    assert f'<p class="caution">{said}</p>' in slide(slides, "The crash maps")
+    assert "".join(slides).count(said) == 1
+    s, found = city_facts(monkeypatch, tmp_path, oak)
+    assert "caution" not in "".join(deck.slides(s, s.cities[0], found, SHOTS))
+
+
+def test_a_deck_says_intersection_one_count_for_each_and_has_nine_slides_at_most(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    oak = foot(1, "Oak Avenue / Main Street", 0.001)
+    s, found = city_facts(monkeypatch, tmp_path, (oak,), helps={True: [W1, W2], False: [B1]})
+    found.hospital = deck.Hospital(
+        "Example County", "2023–2024", (20.0, 20.0), (("0–9", 10.0, 10.0), ("10–17", 40.0, 40.0))
+    )
+    slides = deck.slides(s, s.cities[0], found, SHOTS)
+    assert len(slides) == 9 and labels(slides)[-2] == "Bike injuries treated in hospital"
+    whole = deck.site_page(s, [deck.CityDeck(s.cities[0], found, frozenset(SHOTS))])
+    assert whole.count('<section class="slide') == 10
+    for page in (deck.page(s, s.cities[0], found, SHOTS), whole):
+        body = re.sub(r"<(style|script)\b.*?</\1>", "", page, flags=re.S)
+        read = re.findall(r'(?:alt|aria-label|content)="([^"]*)"', body)
+        words = " ".join([re.sub(r"<[^>]*>", " ", body), *read])
+        assert not re.search(r"(?<!/)corner", words, re.I)
+        assert "private" not in page
+    # 17 pedestrian crashes at Oak / Main in the bars, up close and on the last slide.
+    for each in (slides[2], slides[4], slides[-1]):
+        assert re.search(r">17<|: 17 pedestrian", each)
+    bikes = {c.name: c.recorded for c in found.corners}["Oak Avenue / Main Street"]
+    assert f'<p class="big">{bikes}</p><p class="what">bike crash' in slides[4]
+    assert f"<b>{bikes}</b> recorded" in slides[2]
 
 
 def test_a_route_map_of_one_mode_is_not_called_walking_or_biking(
@@ -247,13 +364,13 @@ def test_each_list_s_bars_are_dated_by_its_own_years(
     s, found = city_facts(monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01),))
 
     def bars() -> str:
-        return slide(deck.slides(s, s.cities[0], found, SHOTS), "Stand-out corners")
+        return slide(deck.slides(s, s.cities[0], found, SHOTS), "Stand-out intersections")
 
-    assert "Top corners, 2015–2024, against" in bars()
+    assert "Top intersections, 2015–2024, against" in bars()
     found.ranked_years = (2019, 2023)
-    assert "Top corners (walking 2015–2024, biking 2019–2023) against" in bars()
+    assert "Top intersections (walking 2015–2024, biking 2019–2023) against" in bars()
     found.walk_corners = []  # only the biking bars are left to date
-    assert "Top corners, 2019–2023, against" in bars()
+    assert "Top intersections, 2019–2023, against" in bars()
 
 
 def test_fatal_and_serious_are_said_only_where_the_map_holds_the_same_crashes(
@@ -290,9 +407,9 @@ def test_the_site_s_deck_mixes_walking_and_biking(
         "Cover",
         "The cities",
         "The crash maps",
-        "Stand-out corners",
-        "One corner up close",
-        "Risky corners",
+        "Stand-out intersections",
+        "Intersections up close",
+        "Risky intersections",
         "Routes",
         "Use it to",
     ]
@@ -413,52 +530,84 @@ def test_a_corner_on_the_line_is_known_with_no_neighbour_named() -> None:
     assert held != MAP and deck.held_corners(held)[0].boundary
 
 
-def test_the_sketch_says_the_worst_injuries_its_marks_and_the_city_line(
+def side_of(corner: deck.Corner, key: str = "right", has: int = 4) -> deck.Side:
+    point = corner_pages.Point(key, "The other vehicle was turning right", has, 7, 7, "lanes")
+    page = f"corner/{corner.number}/index.html"
+    return deck.Side(corner.name, page, 7, 2.0, point, corner.boundary, corner.across, corner)
+
+
+def looked(
+    monkeypatch: pytest.MonkeyPatch,
+    found: deck.Facts,
+    closes: list[deck.UpClose],
+    held: dict[Any, Any],
+    taken: set[tuple[str, str]] | None = None,
+) -> deck.UpClose | None:
+    monkeypatch.setattr(
+        deck.corner_drawings,
+        "kinds",
+        lambda page, spots, zoom: {s: held[s] for s in spots if s in held},
+    )
+    found.closes, found.up_close = closes, closes[0]
+    deck.pick_sketch(found, Path("crash-map.html"), taken)
+    return found.up_close
+
+
+def test_the_corner_sketched_is_the_one_the_words_are_of(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    s, found = city_facts(monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01),))
-    # The fatal crashes are of another kind than the one shared, so are not said of it.
-    seen = picked(monkeypatch, [sketchable(1, True)], held_at(1, FITS, "1224"))
-    found.alike, found.sketch = seen.alike, seen.sketch
-    assert seen.sketch == deck.Sketch(1, 2, True, True, True, False)
-    both = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    found.foot = None
-    alone = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    for text in (both, alone):
-        assert "a car or truck was turning right: 1 was fatal and 2 were serious</p>" in text
-        assert deck.ON_LINE in text
-        assert "Numbered circle: similar crashes drawn once" in text
-        assert "Dashed box: crashes not drawn. Dashed line: the rest of a turn." in text
-        assert "look straight" not in text
-    seen = picked(monkeypatch, [sketchable(1)], held_at(1, FITS))
-    found.alike, found.sketch = seen.alike, deck.Sketch(0, 0, False, False)
+    s, found = city_facts(monkeypatch, tmp_path, ())
+    walk = dataclasses.replace(side_of(sketchable(2)), corner=None)
+    corners = [sketchable(n) for n in (1, 2, 3)]
+    closes = [deck.UpClose(walk, side_of(c)) for c in corners]
+    # The first with a picture that bears its words out; one on both lists before the others.
+    assert looked(monkeypatch, found, closes, held_at(3, FITS)) is closes[2]
+    assert found.alike is corners[2]
+    every = held_at(1, FITS) | held_at(2, FITS) | held_at(3, FITS)
+    assert closes[1].one and looked(monkeypatch, found, closes, every) is closes[1]
+    text = slide(deck.slides(s, s.cities[0], found, SHOTS), "Intersections up close")
+    assert "Up close: Street 2 / Main" in text and "Collision diagrams at Street 2" in text
+    assert "crash-map.html?area=all#" in text
+    # With no such picture, the first close look keeps its words, and has bars alone.
+    few, many = held_at(1, [[RIGHT, RIGHT]]), held_at(1, [[RIGHT]] * 8)
+    for held in ({}, few, many):
+        assert looked(monkeypatch, found, closes[:1], held) is closes[0] and found.alike is None
+    other = [deck.UpClose(None, side_of(corners[0], "dark"))]  # the words are of the dark
+    assert looked(monkeypatch, found, other, held_at(1, FITS)) and found.alike is None
     text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    assert "turning right</p>" in text and deck.ON_LINE not in text
-    assert "Numbered circle" not in text and "Dashed" not in text
+    assert "sketches" not in text and deck.DIAGRAMS not in text
+    # Not the corner on the city line that another deck shows, where there is another.
+    lines = [deck.UpClose(None, side_of(sketchable(n, True))) for n in (1, 2)]
+    taken: set[tuple[str, str]] = set()
+    assert looked(monkeypatch, found, lines, every, taken) is lines[0]
+    assert looked(monkeypatch, found, lines, every, taken) is lines[1]
+
+
+def test_the_close_look_says_the_sketch_s_marks_and_the_city_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    s, found = city_facts(monkeypatch, tmp_path, ())
+    corner = dataclasses.replace(sketchable(1, True), across=("East <Valley>",))
+    looked(monkeypatch, found, [deck.UpClose(None, side_of(corner))], held_at(1, FITS))
+    text = slide(deck.slides(s, s.cities[0], found, SHOTS), "Intersections up close")
+    assert "On the city line with East &lt;Valley&gt;, so a fix may need both cities." in text
+    assert "Numbered circle: similar crashes drawn once" in text
+    assert "Dashed box: crashes not drawn. Dashed line: the rest of a turn." in text
+    assert "look straight" not in text
     # Said only where a turn on the picture has nothing else to show it.
     found.sketch = deck.Sketch(0, 0, False, False, straight=True)
-    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    text = slide(deck.slides(s, s.cities[0], found, SHOTS), "Intersections up close")
     assert "Arrows end at the crash, so a turn can look straight." in text
+    assert "Numbered circle" not in text and "Dashed" not in text
 
 
-def test_the_city_line_note_names_the_cities_across_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_the_city_line_note_names_the_cities_across_it() -> None:
     held = deck.held_corners(MAP)[0]
     assert (held.boundary, held.across) == (True, ("Nextown",))
-    s, found = city_facts(monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01),))
-    corner = dataclasses.replace(sketchable(1, True), across=("Nextown",))
-    seen = picked(monkeypatch, [corner], held_at(1, FITS))
-    found.alike, found.sketch = seen.alike, seen.sketch
-    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    said = "On the city line with Nextown, so a fix may need both cities."
-    assert text.count(said) >= 2 and deck.ON_LINE not in text  # the slide, and its closing card
     assert "with A &amp; B, C and D, so a fix may need all" in deck.on_line(
         True, ("A & B", "C", "D")
     )
-    found.alike = dataclasses.replace(corner, across=("East <Valley>",))
-    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    assert "East <Valley>" not in text and text.count("with East &lt;Valley&gt;, so") >= 2
+    assert deck.on_line(True, ()) == f'<p class="line">{deck.ON_LINE}</p>'
     assert deck.on_line(False, ("Nextown",)) == deck.line_said(False, ("Nextown",)) == ""
 
 
@@ -469,6 +618,7 @@ def test_a_closing_card_naming_a_corner_on_the_line_says_so(
 ) -> None:
     s, found = city_facts(monkeypatch, tmp_path, ())
     found.close = found.alike = sketchable(1, line)
+    found.up_close = deck.UpClose(None, side_of(found.close))
     if not walks:
         found.foot = None
     # No picture was taken, so the cards alone name the corner; the site's deck reuses them.
@@ -490,15 +640,13 @@ def test_walking_corners_on_the_line_come_last_and_say_so(
         ((line,), "Line / Main", True),
     ):
         s, found = city_facts(monkeypatch, tmp_path, corners, {"left"})
-        assert found.walk_shared and found.walk_shared.corner.name == name
-        assert found.up_close and found.up_close.walk and found.up_close.walk[0] == name
-        assert found.up_close.walk_line is noted
+        assert found.up_close and found.up_close.walk and found.up_close.walk.name == name
+        assert found.up_close.walk.boundary is noted
         out = deck.slides(s, s.cities[0], found, [])
-        card = next(m[0] for m in deck.CARD.finditer("".join(out)) if "Which corners" in m[0])
+        card = next(m[0] for m in deck.CARD.finditer("".join(out)) if "Which intersections" in m[0])
         assert name in card and (deck.ON_LINE in card) is noted
-        for label in ("One corner up close", "How the crashes happened"):
-            slide = next(x for x in out if deck._labelled(x, label))
-            assert name in slide and (deck.ON_LINE in slide) is noted
+        close = slide(out, "Intersections up close")
+        assert name in close and (deck.ON_LINE in close) is noted
 
 
 def test_a_small_usual_count_is_not_about_under_one() -> None:
@@ -507,20 +655,6 @@ def test_a_small_usual_count_is_not_about_under_one() -> None:
         "under 0.1",
         "about 4",
     ]
-
-
-@pytest.mark.parametrize("walks", [True, False])
-def test_with_no_corner_to_sketch_the_walking_half_is_shown_or_no_slide(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, walks: bool
-) -> None:
-    shares = (left(7, 13, 14),) if walks else ()
-    s, found = city_facts(
-        monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01, shares),), {"left"}
-    )
-    found.alike = None
-    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
-    assert ("How the crashes happened" in text) is walks
-    assert "sketches" not in text and deck.DIAGRAMS not in text
 
 
 def test_a_biking_only_deck_sketches_the_crashes_past_the_city_line_too() -> None:

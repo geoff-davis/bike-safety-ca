@@ -13,10 +13,11 @@ import posixpath
 import re
 from collections.abc import Sequence
 
-from bike_safety_ca.report import movement
-from bike_safety_ca.site import build, deck
+from bike_safety_ca.site import build, corner_pages, deck, what_helps
+from bike_safety_ca.site.patterns import percent
 
 e = html.escape
+HELPS_AT = "what-could-help"  # the section of the city's page (``what_helps.section``)
 Pair = tuple[str, float, float]  # a corner, its crashes and a similar corner's
 
 
@@ -25,17 +26,18 @@ def whole(usual: float) -> str:
     return "under 1" if usual < 0.5 else f"{math.floor(usual + 0.5)}"
 
 
-def usual_of(said: str) -> float:
-    """The number in a walking list's "about 4.1"."""
-    at = re.search(r"\d+(?:\.\d+)?", said)
-    return float(at[0]) if at else 0.0
-
-
-def two(head: str, walk: str, bike: str, note: str = "") -> str:
+def two(
+    head: str, walk: str, bike: str, note: str = "", walking_leads: bool = True, more: str = ""
+) -> str:
+    """Walking beside biking, the one that leads in the city first; ``more`` goes under both."""
+    sides = [
+        f'<div class="col"><p class="mode w">Walking</p>{walk}</div>',
+        f'<div class="col"><p class="mode b">Biking</p>{bike}</div>',
+    ]
     return (
         f'<div class="words"><h2>{head}</h2></div><div class="two">'
-        f'<div class="col"><p class="mode w">Walking</p>{walk}</div>'
-        f'<div class="col"><p class="mode b">Biking</p>{bike}</div></div>'
+        + "".join(sides if walking_leads else sides[::-1])
+        + f"</div>{more}"
         + (f'<p class="note">{note}</p>' if note else "")
     )
 
@@ -73,15 +75,48 @@ def bad(kind: str, count: int, fatal: int, serious: int, since: str) -> str:
     )
 
 
-def on_paper(
-    words: tuple[str, str, str], mode: str, named: bool, link: str, on_line: bool = False
-) -> str:
-    """A side of a corner's page, in the page's own words."""
-    said = re.sub(r"</?a\b[^>]*>", "", words[2])  # its links are on the page itself
-    name = f'<p class="where">{e(words[0])}</p>' if named else ""
+def share_bar(share: float) -> str:
+    return f'<span class="part"><i style="width:{share:.1%}"></i></span>'
+
+
+def help_row(walking: bool, line: what_helps.Line) -> str:
+    """One thing that could help, in the city page's own words, with its share drawn."""
     return (
-        f'<div class="paper"><p class="mode {mode[0].lower()}">{mode}</p>{name}'
-        f"{deck.on_line(on_line)}{said}{link}</div>"
+        f'<div class="help"><div><p class="big">{percent(line.found.share)}</p>'
+        f"{share_bar(line.found.share)}</div><div>"
+        f'<p class="mode {"w" if walking else "b"}">{"Walking" if walking else "Biking"}</p>'
+        f'<p class="do">{e(line.action)}</p><p class="what">{e(line.evidence(walking))}</p>'
+        "</div></div>"
+    )
+
+
+def in_common(point: corner_pages.Point) -> str:
+    """What a corner's crashes share, counted as its own page counts it."""
+    of = f"all {point.has}" if point.has == point.known else f"{point.has} of {point.known}"
+    where = "" if point.known == point.crashes else " where that is on record"
+    return f"{e(point.label)}: {of}{where}"
+
+
+def looked_at(point: corner_pages.Point) -> str:
+    # The street corner of the page's own words: a deck says "intersection" throughout.
+    said = point.look.replace("the corner", "the intersection")
+    return e(said[0].upper() + said[1:])
+
+
+def common_bars(point: corner_pages.Point, name: str) -> str:
+    """The share drawn, beside the city's other intersections where it is well above them."""
+    rows = [("seen", point.has / point.known, "of them")]
+    if point.elsewhere is not None:
+        rows = [("seen", point.has / point.known, "here")]
+        rows.append(("usual", point.elsewhere, f"at {name}’s other intersections"))
+    return (
+        '<div class="bars share">'
+        + "".join(
+            f'<div class="bar"><span class="track"><span class="{kind}" style="width:{share:.0%}">'
+            f'</span></span><span class="label"><b>{share:.0%}</b> {where}</span></div>'
+            for kind, share, where in rows
+        )
+        + "</div>"
     )
 
 
@@ -116,11 +151,16 @@ def slides(
         return deck._thumb(at(shot), on(shot)[0], alt) if shot in has else ""
 
     out: list[str] = []
+    walks_first = found.walking_leads
     walk, bike = found.walk_corners, found.corners
+
+    def in_order[T](walking: T, biking: T) -> tuple[T, T]:
+        return (walking, biking) if walks_first else (biking, walking)
+
     tiles = "".join(
         f'<a href="{e(on(shot)[0])}"><img src="{e(at(src))}" width="{w}" height="{h}"'
         f' alt="Map of {name}, {mode}" loading="lazy"><span>{name}, {mode}</span></a>'
-        for shots, mode in (
+        for shots, mode in in_order(
             ((deck.WALK_STAND_OUT, deck.WALK_ALL), "walking"),
             ((deck.STAND_OUT, deck.CRASH_SHOT), "biking"),
         )
@@ -165,6 +205,8 @@ def slides(
                     ),
                     "Switch between walking and biking with one button. Filter by year, age and"
                     " time of day. A crash between a cyclist and a person walking is in both counts.",
+                    walks_first,
+                    f'<p class="caution">{e(found.caution)}</p>' if found.caution else "",
                 ),
                 "wide",
                 "The crash maps",
@@ -181,7 +223,7 @@ def slides(
     )
     no_bike = '<p class="what">No intersection has enough to be sure.</p>'
     if walk or bike:
-        w = [(c.name, float(c.crashes), usual_of(c.usual)) for c in walk[: deck.SHOWN]]
+        w = [(c.name, float(c.crashes), deck.usual_of(c.usual)) for c in walk[: deck.SHOWN]]
         b = [(c.name, float(c.recorded), c.usual) for c in bike[: deck.SHOWN]]
         top = max(max(seen_, usual) for _, seen_, usual in w + b)
         # Each list has its own years; only those shown are dated.
@@ -200,111 +242,107 @@ def slides(
         out.append(
             deck._slide(
                 two(
-                    "Stand-out corners: more crashes than similar corners",
+                    "Stand-out intersections: more crashes than similar ones",
                     bars(w, top) + deck._open(on(deck.WALK_STAND_OUT), "Open the walking map")
                     if w
                     else no_walk,
                     bars(b, top) + deck._open(on(deck.STAND_OUT), "Open the biking map")
                     if b
                     else no_bike,
-                    f"Top corners{span} against what a similar corner would usually have. Something"
+                    f"Top intersections{span} against what a similar one would usually have. Something"
                     " there may be causing the crashes, or more people may walk or ride there.",
+                    walks_first,
                 ),
                 "wide",
-                "Stand-out corners",
+                "Stand-out intersections",
+            )
+        )
+    page, address = to(f"index.html#{HELPS_AT}")
+    helps = (page, address.replace("index.html", ""))
+    if found.helps:
+        out.append(
+            deck._slide(
+                f'<div class="words"><h2>{e(what_helps.HEADING.format(city.name))}</h2></div>'
+                f'<div class="helps">{"".join(help_row(*x) for x in found.helps)}</div>'
+                + deck._open(helps, f"More on the {name} page"),
+                "wide",
+                "What could help",
             )
         )
     close = found.up_close
-    if close and (close.walk or close.bike):
-        sides = [
-            on_paper(
-                side,
-                mode,
-                not close.one,
-                "" if close.one else deck._open(to(side[1]), "Open this page"),
-                close.on_line if mode == "Biking" else close.walk_line,
-            )
-            for side, mode in ((close.walk, "Walking"), (close.bike, "Biking"))
+    if close:
+        shown = [
+            (side, mode)
+            for side, mode in in_order((close.walk, "Walking"), (close.bike, "Biking"))
             if side
         ]
-        first = close.walk or close.bike
-        assert first is not None
-        out.append(
-            deck._slide(
-                '<div class="words"><h2>A page for each top corner'
-                + (f": {e(first[0])}" if close.one else "")
-                + f'</h2></div><div class="two papers">{"".join(sides)}</div>'
-                + (deck._open(to(first[1]), "Open this page") if close.one else ""),
-                "wide",
-                "One corner up close",
+        sketched = deck.DIAGRAMS in has and found.alike is not None
+        cols = []
+        for side, mode in shown:
+            kind = "pedestrian" if mode == "Walking" else "bike"
+            drawn = sketched and side.corner is not None and side.corner == found.alike
+            visual = (
+                f'<figure><a href="{e(on(deck.DIAGRAMS)[0])}"><img src="{e(at(deck.DIAGRAMS))}"'
+                f' width="{deck.CLOSE_WINDOW[0]}" height="{deck.CLOSE_WINDOW[1]}"'
+                f' alt="{e(f"Collision diagrams at {side.name}")}" loading="lazy"></a></figure>'
+                if drawn
+                else common_bars(side.point, name)
             )
+            head = f'<p class="mode {mode[0].lower()}">{mode}</p>' + (
+                f'<p class="where">{e(side.name)}</p>' if len(shown) == 2 and not close.one else ""
+            )
+            head += (
+                deck.on_line(side.boundary, side.across)
+                + f'<div class="count"><p class="big">{side.seen}</p><p class="what">{kind}'
+                f" crash{'' if side.seen == 1 else 'es'}, where"
+                f" {deck.about(whole(side.usual))} is usual</p></div>"
+            )
+            tell = (
+                f'<p class="tell"><b>In common:</b> {in_common(side.point)}.</p>'
+                f'<p class="tell"><b>Worth looking at:</b> {looked_at(side.point)}.</p>'
+                + ("" if close.one else deck._open(to(side.page), "Open its page"))
+            )
+            cols += [f"{head}{visual}{tell}"] if len(shown) == 2 else [head + tell, visual]
+        first = shown[0][0]
+        title = (
+            "Two intersections up close"
+            if len(shown) == 2 and not close.one
+            else f"Up close: {e(first.name)}"
         )
-    a, w_shared = found.alike, found.walk_shared
-    drawn = a is not None and a.pattern is not None and deck.DIAGRAMS in has
-    if w_shared or drawn:
-        sides = []
-        if w_shared:
-            sides.append(
-                '<div class="col"><p class="mode w">Walking</p>'
-                f'<p class="where">{e(w_shared.corner.name)}</p>'
-                f'<p class="big">{w_shared.has} of {w_shared.known}</p><p class="what">'
-                f"{e(w_shared.label[0].lower() + w_shared.label[1:])}"
-                f"{'' if w_shared.known == w_shared.crashes else ', of the crashes where that is on record'}</p>"
-                f"{deck.on_line(w_shared.corner.boundary, w_shared.corner.across)}"
-                '<div class="bars share">'
-                + "".join(
-                    f'<div class="bar"><span class="track"><span class="{kind}" style="width:{share:.0%}">'
-                    f'</span></span><span class="label"><b>{share:.0%}</b> {where}</span></div>'
-                    for kind, share, where in (
-                        ("seen", w_shared.here, "here"),
-                        ("usual", w_shared.elsewhere, f"at {name}’s other corners"),
-                    )
-                )
-                + "</div>"
-                + deck._open(to(w_shared.page), "Open this corner’s page")
-                + "</div>"
-            )
-        if drawn and a is not None and a.pattern is not None:
-            sides.append(
-                f'<div class="col"><p class="mode b">Biking</p><p class="where">{e(a.name)}</p>'
-                f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
-                f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}'
-                f"{deck.worst(found)}</p>{deck.on_line(a.boundary, a.across)}"
-                + pic(deck.DIAGRAMS, f"Collision diagrams at {a.name}", "", deck.CLOSE_WINDOW)
-                + "</div>"
-            )
         out.append(
             deck._slide(
-                '<div class="words"><h2>How the crashes happened</h2></div>'
-                f'<div class="two{"" if len(sides) == 2 else " lone"}">{"".join(sides)}</div>'
-                '<p class="note">From the directions police recorded, where they did.'
+                f'<div class="words"><h2>{title}</h2></div>'
+                f'<div class="two close{"" if len(shown) == 2 else " lone"}">'
+                + "".join(f'<div class="col">{col}</div>' for col in cols)
+                + "</div>"
+                + (deck._open(to(first.page), "Open its page") if close.one else "")
                 + (
-                    " The biking map’s drawings are sketches, not reconstructions."
-                    + deck.key(found)
-                    if drawn
+                    '<p class="note">The drawings are sketches from police reports, not'
+                    f" reconstructions.{deck.key(found)}</p>"
+                    if sketched and close.bike and close.bike.corner == found.alike
                     else ""
-                )
-                + "</p>",
+                ),
                 "wide",
-                "How the crashes happened",
+                "Intersections up close",
             )
         )
     if {deck.WALK_RISKY, deck.RISKY} & has:
         out.append(
             deck._slide(
                 two(
-                    "Risky corners: where the most crashes are expected",
-                    pic(deck.WALK_RISKY, f"Risky corners for walking in {city.name}")
+                    "Risky intersections: where the most crashes are expected",
+                    pic(deck.WALK_RISKY, f"Risky intersections for walking in {city.name}")
                     if found.walk_risky
                     else f'<p class="what">{name} has too few pedestrian crashes at intersections to rank them.</p>',
-                    pic(deck.RISKY, f"Risky corners for biking in {city.name}")
+                    pic(deck.RISKY, f"Risky intersections for biking in {city.name}")
                     if found.risky
                     else no_bike,
                     "An estimate from crash records and the size of the roads and, for walking, the"
                     " shops and bus stops nearby. It is for comparing places, not a verdict.",
+                    walks_first,
                 ),
                 "wide tall",
-                "Risky corners",
+                "Risky intersections",
             )
         )
     s = found.study
@@ -330,14 +368,16 @@ def slides(
             "The darker the street, the more people would use it. The map marks the streets and"
             " crossings to look at first. Modeled trips, not counts of people."
         )
+        modes = "Walking and biking" if walks_first else "Biking and walking"
         head = f"outes to {s.places} {e(s.noun)}"
         out.append(
             deck._slide(
                 two(
-                    f"Walking and biking r{head}",
+                    f"{modes} r{head}",
                     way("Walking", deck.ROUTES_WALK),
                     way("Biking", deck.ROUTES_BIKE),
                     said,
+                    walks_first,
                 )
                 if both
                 else f'<div class="words"><h2>R{head}</h2></div><div class="two lone"><div class="col">'
@@ -355,16 +395,16 @@ def slides(
         if deck._labelled(slide, "Bike injuries treated in hospital")
     ]
     cards: list[tuple[int, str, str, str, str]] = []  # by question, as the site's deck picks them
-    if walk:
+    if (walk and walks_first) or (walk and not found.close):
         c = deck._inside_first(walk)[0]
         cards.append(
             (
                 1,
-                "Which corners first?",
-                f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(usual_of(c.usual)))} is usual"
+                "Which intersections first?",
+                f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(deck.usual_of(c.usual)))} is usual"
                 + deck.line_said(c.boundary, c.across),
                 "walking",
-                thumb(deck.WALK_STAND_OUT, f"Stand-out corners for walking in {city.name}"),
+                thumb(deck.WALK_STAND_OUT, f"Stand-out intersections for walking in {city.name}"),
             )
         )
     elif found.close:
@@ -372,22 +412,38 @@ def slides(
         cards.append(
             (
                 1,
-                "Which corners first?",
+                "Which intersections first?",
                 f"{e(b_.name)}: {b_.recorded} bike crashes where {deck.about(whole(b_.usual))} is usual"
                 + deck.line_said(b_.boundary, b_.across),
                 "biking",
-                thumb(deck.STAND_OUT, f"Stand-out corners for biking in {city.name}"),
+                thumb(deck.STAND_OUT, f"Stand-out intersections for biking in {city.name}"),
             )
         )
-    if a is not None and a.pattern:
+    if found.helps:
+        walking, line = found.helps[0]
+        cards.append(
+            (
+                2,
+                "What could help?",
+                f"{e(line.action)}. {e(line.evidence(walking))}",
+                "walking" if walking else "biking",
+                f'<a class="thumb part-of" href="{e(helps[0])}">'
+                f"<strong>{percent(line.found.share)}</strong>{share_bar(line.found.share)}</a>",
+            )
+        )
+    elif close and (
+        side := next(s for s in in_order(close.walk, close.bike) + (close.bike, close.walk) if s)
+    ):
         cards.append(
             (
                 2,
                 "What do the crashes have in common?",
-                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}"
-                + deck.line_said(a.boundary, a.across),
-                "biking",
-                thumb(deck.DIAGRAMS, f"Collision diagrams at {a.name}"),
+                f"{e(side.name)}: {in_common(side.point)}"
+                + deck.line_said(side.boundary, side.across),
+                "walking" if side == close.walk else "biking",
+                thumb(deck.DIAGRAMS, f"Collision diagrams at {side.name}")
+                if side.corner is not None and side.corner == found.alike
+                else "",
             )
         )
     young = deck._one_in(found.child, found.cyclist) if found.child_label else ""
@@ -398,9 +454,9 @@ def slides(
                 "Where would students cross?"
                 if s.noun == "schools"
                 else "Where would people cross?",
-                f"{'Walking and biking routes' if both else 'Routes'} to {s.places} {e(s.noun)},"
+                f"{f'{modes} routes' if both else 'Routes'} to {s.places} {e(s.noun)},"
                 " with the crossings to look at first",
-                "walking and biking" if both else "",
+                modes.lower() if both else "",
                 deck._thumb(
                     at(f"../routes-{s.slug}/map.webp"), on_routes[0], f"Routes in {city.name}"
                 ),
@@ -420,7 +476,6 @@ def slides(
                 else "",
             )
         )
-    tail = old[-1][old[-1].index('<p class="evidence">') :]
     out.append(
         deck._slide(
             f'<div class="words"><h2>{deck._asked(len(cards))} for {name}</h2>'
@@ -430,9 +485,8 @@ def slides(
                     for n, ask, say, mode, shot in cards
                 ]
             )
-            + tail.replace(e(build.OSM_CREDIT), e(build.OSM_WALKING)).removesuffix(
-                "</div></section>"
-            ),
+            + deck.foot(site, city, found)
+            + "</div>",
             "cover end",
             "Use it to",
         )
