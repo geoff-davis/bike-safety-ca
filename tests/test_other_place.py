@@ -393,7 +393,7 @@ def test_the_key_the_print_line_and_the_search_follow_the_records() -> None:
     )
     for words in (
         "dot on the tail: at fault",
-        "A dot on the tail",
+        '"dot on the tail","at fault"',
         "Cited, not the cyclist",
         "at fault with the cause",
         '"cyclists of all ages"',

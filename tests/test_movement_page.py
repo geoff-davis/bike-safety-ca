@@ -4062,17 +4062,19 @@ def test_diagram_arrows_are_wider_with_a_white_casing() -> None:
 
 
 def test_the_diagram_key_is_compact_with_the_glyphs_behind_a_button() -> None:
-    # Who was moving and the worst injury in rows, one sentence, and the movement glyphs
+    # Who was moving and the worst injury in rows, the marks' pictures, and the movement glyphs
     # and long explanation behind "How to read a diagram", which are printed.
     for text in (
         "<b>Who was moving</b>",
         "Worst injury, at the arrowhead",
-        "A dot on the tail: at fault. Dotted cyclist: drawn riding toward oncoming traffic.",
+        '"<b>Marks on a diagram</b>"+`<div class="marks">',
         'id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button>',
         '<div class="howto" id="howtobox" hidden>',
         ".legend.near .kb{max-width:330px;",
         # On paper (body.printing, so the side column can be measured before printing).
         "body.printing #pkey .howto{display:block!important}body.printing #pkey .lk{display:none}",
+        # There the long list has every mark, so the short one is not printed too.
+        "body.printing #pkey .marks:has(~.howto){display:none}",
     ):
         assert text in TEMPLATE, text
     howto = TEMPLATE.index('id="howtobox"')
@@ -6812,7 +6814,8 @@ def test_no_word_on_the_page_calls_a_worked_out_side_likely() -> None:
     for text in ("probably riding", "directions suggest", "suggested by the movements."):
         assert text not in page, text
     # The key and its box say how the dotted cyclist is drawn.
-    assert page.count("otted cyclist: drawn riding toward oncoming traffic") == 2
+    assert page.count("otted cyclist: drawn riding toward oncoming traffic") == 1
+    assert "cyclist facing traffic, from the directions only" in page  # as the filter says it
 
 
 def test_the_filters_wait_behind_their_button_at_every_width() -> None:
