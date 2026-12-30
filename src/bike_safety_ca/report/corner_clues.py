@@ -6,7 +6,7 @@ or more of a corner's crashes, and ``SHARE`` of those where it is on record, hav
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 LEAST, SHARE = 3, 0.40
@@ -106,10 +106,13 @@ def walking_flags(crash: Mapping[str, Any]) -> dict[str, bool | None]:
     light, cause = crash.get("lt"), crash.get("cause") or ""
     driver = (crash.get("coll") or "").partition(";")[0]
     known = driver.startswith("driver") and "unstated" not in driver
+    still = driver.startswith("vehicle ") or "parked or stopped" in driver
     return {
         "dark": light in ("C", "D", "E") if light and light != "-" else None,
         "left": "turning left" in driver if known else None,
         "turn": "turning" in driver if known else None,
+        # A stopped or parked vehicle's movement is known too, and was not this.
+        "straight": driver == "driver going straight" if known or still else None,
         "signal": "signals and signs" in cause if cause else None,
         "child": bool(crash.get("child")),
     }
@@ -153,17 +156,49 @@ def stops_there(stops: Sequence[float], signals: Sequence[float]) -> bool:
     return sum(m <= 15 for m in stops) >= 3 and not signals
 
 
+NO_SIGNAL = "none"  # a corner a source with every signal shows none at
+SLOWER = ("slower turns, such as a tighter corner or a raised crosswalk", None)
+SIGNAL_SAID = {
+    "signal": "This intersection has a traffic signal.",
+    NO_SIGNAL: "This intersection has no traffic signal.",
+}
+
+
+def signal_said(keys: Iterable[str], control: str, walking: bool) -> str:
+    """Whether the corner has a signal, in words, where that changes what is worth looking
+    at for any of the patterns ``keys``; else nothing."""
+    find = walking_look if walking else look
+    kind = control.partition("+")[0]
+    if kind not in SIGNAL_SAID or all(find(key, kind) == find(key) for key in keys):
+        return ""
+    return SIGNAL_SAID[kind]
+
+
 def walking_look(key: str, control: str = "") -> tuple[str, Source | None] | None:
     """What is worth looking at for people walking, as ``look`` for people biking."""
-    signal = control == "signal"
+    signal, none = control == "signal", control.startswith(NO_SIGNAL)
     if key == "left":
         if signal:
-            return "a protected left turn, or a head start for people walking", TOOLBOX
+            return (
+                "the signal’s timing: a head start for people walking,"
+                " or a separate phase for left turns",
+                TOOLBOX,
+            )
+        if none:
+            return SLOWER
         return "how drivers turn left across the crosswalk", None
     if key == "turn":
         if signal:
             return "a head start for people walking", LPI
+        if none:
+            return SLOWER
         return "how drivers turn across the crosswalk", None
+    if key == "straight" and none:
+        return (
+            "making drivers stop or slow for the crosswalk, such as with a flashing beacon or a"
+            " raised crosswalk",
+            None,
+        )
     if key == "dark":
         return "lighting at the crosswalk", LIGHT
     return look(key, control) if key == "signal" else None
@@ -171,7 +206,8 @@ def walking_look(key: str, control: str = "") -> tuple[str, Source | None] | Non
 
 def look(key: str, control: str = "") -> tuple[str, Source | None] | None:
     """What is worth looking at for a pattern, and its source; None for one that points to
-    nothing. ``control`` is "signal" or "stops" where the street map shows it, else ""."""
+    nothing. ``control`` is "signal", ``NO_SIGNAL`` or "stops" (or both of these) where a
+    source shows it, else ""."""
     signal = control == "signal"
     if key == "left":
         if signal:
@@ -184,9 +220,15 @@ def look(key: str, control: str = "") -> tuple[str, Source | None] | None:
     if key == "signal":
         if signal:
             return "the signal’s timing, such as the length of the yellow", YELLOW
-        if control == "stops":
+        if control.endswith("stops"):
             return "whether drivers and cyclists can see the stop signs in time", None
         return "how easy the light or stop sign is to see", None
+    if key == "right" and signal:
+        return (
+            "a separate signal phase for bikes and turning drivers, or a barrier that prevents"
+            " the turn; separating cyclists from right-turning drivers",
+            CROSSINGS,
+        )
     ways: dict[str, tuple[str, Source | None]] = {
         "dark": ("lighting at the intersection", LIGHT),
         "right": ("separating cyclists from right-turning drivers", CROSSINGS),
