@@ -42,8 +42,9 @@ Some county pages also show people hurt while walking. So far that is Santa Clar
 - **Two places of counting.** Figures are given for people who live in the county, and for people treated at hospitals in it.
 - **Police figures** come from the California Crash Reporting System (CCRS), for crashes in the county from 2022 to 2024. A person counts if the report says they were hurt or killed while walking or cycling and a motor vehicle was involved. Crashes with only property damage are left out. A crash with more than one report is counted once, from the report that replaced the others. People killed are counted separately from people hurt.
 - **Cities with missing reports** are marked, using the same check as the city pages.
+- **City rates** are people police recorded as hurt or killed per 100,000 residents a year. Residents are the Census Bureau's 2024 city estimates, averaged over the three years. A city has no rate if police reports appear to be missing, or if fewer than 20 people were hurt.
 - **Rates by race and ethnicity** are given only for groups with no hidden counts and at least 50 cases in two years. They come with the 95% range for chance. The counts are not shown. Residents are from the Census Bureau's 2024 county estimates.
-- **What cities could do** lists a step only where that county's figures support it.
+- **What cities could do** lists a step only where that county's figures support it. Each suggested street change or program has a link to a source we opened and read, and one without a source is left out. Steps that only gather information say so.
 
 Police and hospital figures are never combined, and one is not used to correct the other.
 
@@ -75,6 +76,7 @@ The pages follow these rules:
 - A hidden count is **never** worked out by subtracting other figures from a total, and no single stand-in number (such as 5) is ever used in its place.
 - If a total that must be exact, such as visits in a year, contains a hidden cell, the report stops instead of treating the blank as zero.
 - No count under 11 is published.
+- Totals are exact. Beside an exact total, a detailed split can let a reader work out a hidden count. Before a county or state report is written, a check takes every printed figure as known exactly and finds the lowest and highest each hidden count could be. If any has fewer than five possible values left, the report leaves out its figures by age and sex, and if needed one age from its split by motor vehicle. If that is not enough, it is not written.
 
 ## Intervals and uncertainty
 
@@ -83,7 +85,7 @@ Counts go up and down by chance even when the underlying risk is steady. The cha
 - **Bars**: the figure itself, with a paler end where hidden counts leave a range.
 - **Thin lines**: a 95% interval for chance, treating 2023–2024 as one draw of the underlying risk. For rates this is the exact Poisson interval. For shares (such as the share admitted) it is the Wilson interval. Each runs from the lowest to the highest count the hidden cells allow.
 
-Ranges in the tables cover hidden counts only, not chance. A narrow range is not a precise finding. Neither kind of uncertainty covers differences in how hospitals code injuries.
+Ranges in the tables come from hidden counts, and do not cover chance. A narrow range is not a precise finding. Neither kind of uncertainty covers differences in how hospitals code injuries.
 
 ## E-bikes and trends on the state page
 

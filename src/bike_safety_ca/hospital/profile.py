@@ -42,7 +42,7 @@ import pandas as pd
 from scipy import stats
 
 from bike_safety_ca import links
-from bike_safety_ca.hospital import epicenter, population, rates
+from bike_safety_ca.hospital import disclosure, epicenter, population, rates
 from bike_safety_ca.hospital import tables as er
 from bike_safety_ca.hospital.ebike import EBIKE
 from bike_safety_ca.hospital.report import (
@@ -86,6 +86,7 @@ def _age_groups() -> list[str]:
 
 
 OUTCOMES = ("ed", "hosp")
+SEX_TABLE = "total_age_sex"
 TABLES = tuple(
     f"{outcome}_state_{name}"
     for name in (
@@ -185,6 +186,37 @@ def cells(folder: Path, name: str) -> pd.DataFrame:
     return found
 
 
+def printed(folder: Path, outcome: str, sexes: bool = True) -> dict[str, disclosure.Table]:
+    """The report's tables for one outcome, as ``disclosure`` takes them; without ``sexes``,
+    a report that leaves out its section by age and sex."""
+    manifest = json.loads((folder / er.MANIFEST).read_text())["files"]
+    tables = {}
+    for name, by in disclosure.PROFILE.items():
+        if f"{outcome}_state_{name}.csv" not in manifest or (name == SEX_TABLE and not sexes):
+            continue
+        table = cells(folder, f"{outcome}_state_{name}")
+        if "age" in table:
+            table["broad"] = table.age.map(BROAD)
+        # The trends' earlier years have no other table to agree with.
+        recent = table.year.between(*STATE_YEARS) if "year" in table else True
+        table["period"] = pd.Series(recent, index=table.index).map({True: "report", False: ""})
+        more = [c for c in ("broad", "period") if c in table and c not in by]
+        tables[name] = disclosure.Table(table, [*by, *more])
+    return tables
+
+
+def leaks(folder: Path, sexes: bool = True) -> dict[str, int]:
+    """How many of the source's hidden counts the report would let a reader narrow, by table.
+    For a county, call it within ``joined_ages``, as its report is written."""
+    return {
+        f"{outcome} {name}": n
+        for outcome in OUTCOMES
+        for name, n in disclosure.narrowed(
+            printed(folder, outcome, sexes), disclosure.LINKS
+        ).items()
+    }
+
+
 def summed(found: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     """Lowest and highest total, and the number of hidden cells in it, for each group."""
     grouped = found.groupby(by) if by else found.groupby(lambda _: "all")
@@ -277,8 +309,14 @@ def _rate_text(figure: pd.Series) -> str:
     return f"{text} (suppressed)" if figure["suppressed"] else text
 
 
+def _rate_said(figure: pd.Series) -> str:
+    """A rate in a sentence, in whole numbers; the tables keep one decimal."""
+    text = _span(figure["low"], figure["high"])
+    return f"{text} (suppressed)" if figure["suppressed"] else text
+
+
 def _rate_point(figure: pd.Series) -> str:
-    text = _point(figure["low"], figure["high"], places=1)
+    text = _point(figure["low"], figure["high"])
     return f"{text} (suppressed)" if figure["suppressed"] else text
 
 
@@ -664,7 +702,7 @@ def key_points(
     female, male = (_at(_split(rates[s], "treated"), ALL) for s in ("Female", "Male"))
     by_sex = (male["low"] / female["high"], male["high"] / female["low"])
     used = _pick(ebikes["share"], True, _share_text)
-    struck = _pick(by_age_rates, True, _rate_text)
+    struck = _pick(by_age_rates, True, _rate_said)
     teens, adults = (reach[f"{g}_share"] for g in ("teens", "adults"))
     if adults["low"] > teens["high"]:
         count = f"By count, ages {ADULTS_LABEL} had more e-bike injuries than ages {TEENS_LABEL}"
@@ -684,7 +722,7 @@ def key_points(
         ],
         "sexes": [
             f"- **Males were treated at {_times(*by_sex)} times the rate of females**, all ages "
-            f"together: {_rate_text(male)} against {_rate_text(female)} per 100,000 a year.",
+            f"together: {_rate_said(male)} against {_rate_said(female)} per 100,000 a year.",
         ],
         "vehicle": [
             _vehicle_line(vehicle),
@@ -692,7 +730,7 @@ def key_points(
         "ebike": [
             "- **No age group clearly had the largest e-bike share of injuries treated, or the "
             f"most e-bike injuries per resident**; at ages {ADULTS_LABEL}, "
-            f"{_rate_text(reach['adults_rate'])} e-bike injuries per 100,000 a year."
+            f"{_rate_said(reach['adults_rate'])} e-bike injuries per 100,000 a year."
             if not used and not struck
             else "- "
             + (
@@ -707,7 +745,7 @@ def key_points(
                 if struck
                 else "**no age group clearly had the most e-bike injuries per resident**, against "
             )
-            + f"{_rate_text(reach['adults_rate'])} at ages {ADULTS_LABEL}.",
+            + f"{_rate_said(reach['adults_rate'])} at ages {ADULTS_LABEL}.",
             f"- **{count}:** ages {ADULTS_LABEL} had {_share_text(adults)} of all e-bike "
             f"injuries treated and ages {TEENS_LABEL} {_share_text(teens)}. A group's count depends on how many people are in it as well "
             "as on their risk.",
@@ -801,7 +839,7 @@ def _share_point(figure: pd.Series) -> str:
 # Groups too close to tell apart are each given as a range, not a point, so the reader
 # sees the overlap: a wide range from hidden counts ("0 to 6%") can cover a narrow one.
 _AS_RANGE: dict[Callable[[pd.Series], str], Callable[[pd.Series], str]] = {
-    _rate_point: _rate_text,
+    _rate_point: _rate_said,
     _share_point: _share_text,
 }
 
@@ -952,7 +990,7 @@ def trend_points(
 
     def ed_text(group: str, start: int) -> str:
         a, b = _at(ed[group], start), _at(ed[group], last)
-        return f"{_rate_text(a)} in {start}, {_rate_text(b)} in {last} ({_change(a, b)})"
+        return f"{_rate_said(a)} in {start}, {_rate_said(b)} in {last} ({_change(a, b)})"
 
     low_year = int(str(_middle(vehicle).idxmin()))  # a year
 
@@ -980,8 +1018,8 @@ def trend_points(
         "trend_rates": [
             f"- **Over {first}–{last}, {span_lead}:** "
             f"{ed_text(most, first)} per 100,000. Their admissions: "
-            f"{_rate_text(_at(hosp[most], first))} in {first}, "
-            f"{_rate_text(_at(hosp[most], last))} in {last}.",
+            f"{_rate_said(_at(hosp[most], first))} in {first}, "
+            f"{_rate_said(_at(hosp[most], last))} in {last}.",
             f"- **From {before} to {last}, {recent_lead}:** {ed_text(since[0], before)} for "
             f"{since[0].lower()}; {ed_text(since[1], before)} for {since[1].lower()}.",
         ],
@@ -1098,7 +1136,14 @@ def _markdown(
     vehicle = vehicle_by_age(folder)
     by_age, by_sex = ebike_figures(folder, "age"), ebike_figures(folder, "sex")
     serious = admitted(folder)
+    # Totals stay exact, so where the split by age and sex would give a hidden count away
+    # beside them, the report leaves that split out.
+    sexes = not leaks(folder)
+    if not sexes:
+        disclosure.refuse(leaks(folder, sexes=False))
     drawn = charts(everyone, rates, vehicle, by_age, serious)
+    if not sexes:
+        del drawn["sexes"]
     if county:
         del drawn["admitted"]
     points = key_points(
@@ -1151,15 +1196,21 @@ def _markdown(
         "in admission counts once, as an admission). Share admitted: the share of those that were "
         f"admissions. {_see('totals')} {CHART_NOTE} {CREDIT}",
         "",
-        "## Bike injuries treated in hospital, by age and sex",
-        "",
-        *points["sexes"],
-        "",
-        "<!-- chart: sexes -->",
-        "",
-        "As above, for women and men. Records with sex other than male or female, or not "
-        f"recorded, are left out: {unknown_sex(folder)}. {_see('sexes')} {CHART_NOTE} {CREDIT}",
-        "",
+        *(
+            [
+                "## Bike injuries treated in hospital, by age and sex",
+                "",
+                *points["sexes"],
+                "",
+                "<!-- chart: sexes -->",
+                "",
+                "As above, for women and men. Records with sex other than male or female, or not "
+                f"recorded, are left out: {unknown_sex(folder)}. {_see('sexes')} {CHART_NOTE} {CREDIT}",
+                "",
+            ]
+            if sexes
+            else []
+        ),
         "## How often a motor vehicle was involved, by age",
         "",
         *points["vehicle"],
@@ -1214,8 +1265,16 @@ def _markdown(
         "- **Per resident, not per ride.** There is no count of riders or miles, so a group that "
         "rides more will have more injuries per resident.",
         "- **Injuries, not visits, in the splits.** A visit coded under two causes or mechanisms "
-        "is counted under each, so the shares are of coded injuries. The rates by age and sex "
+        "is counted under each, so the shares are of coded injuries. The rates by age "
         "count each visit once.",
+        *(
+            []
+            if sexes
+            else [
+                "- **No figures by age and sex.** Beside the exact totals they would let a reader "
+                "work out counts that CDPH hides to protect patients' privacy."
+            ]
+        ),
         "- **Coding.** A record names an e-bike or a motor vehicle only if it was noted; a "
         "change in how fully these are recorded looks like a change in injuries. The e-bike "
         "share is a floor.",
@@ -1246,19 +1305,25 @@ def _markdown(
         '*Rates are per resident a year; each visit is counted once. "Suppressed" marks a '
         f"count the source hides (under 11), entered as 1 to 10. {TABLE_NOTE}* " + CREDIT,
         "",
-        _table_head("sexes"),
-        "",
-        "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
-        "Share admitted, male |",
-        "|---|---:|---:|---:|---:|",
-        *_table(
-            [(_split(rates[s], "treated"), _rate_text) for s in ("Female", "Male")]
-            + [(_split(rates[s], "admitted"), _share_text) for s in ("Female", "Male")]
+        *(
+            [
+                _table_head("sexes"),
+                "",
+                "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
+                "Share admitted, male |",
+                "|---|---:|---:|---:|---:|",
+                *_table(
+                    [(_split(rates[s], "treated"), _rate_text) for s in ("Female", "Male")]
+                    + [(_split(rates[s], "admitted"), _share_text) for s in ("Female", "Male")]
+                ),
+                "",
+                f"*Records with sex other than male or female, or not recorded, are left out. "
+                f"{TABLE_NOTE}* {CREDIT}",
+                "",
+            ]
+            if sexes
+            else []
         ),
-        "",
-        f"*Records with sex other than male or female, or not recorded, are left out. "
-        f"{TABLE_NOTE}* {CREDIT}",
-        "",
         _table_head("vehicle"),
         "",
         "| Age | All riders |",

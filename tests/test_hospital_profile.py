@@ -134,6 +134,12 @@ def _residents(folder: Path, monkeypatch) -> None:
     pd.DataFrame(rows).to_csv(folder / "pep.csv", index=False)
 
 
+@pytest.fixture
+def as_given(monkeypatch):
+    """The older made-up tables do not add up to each other, so there is nothing to check."""
+    monkeypatch.setattr(profile, "leaks", lambda folder, sexes=True: {})
+
+
 def test_residents_by_sex_add_up(tmp_path, monkeypatch):
     _residents(tmp_path, monkeypatch)
     by_sex = population.residents(tmp_path, by_sex=True)
@@ -142,6 +148,7 @@ def test_residents_by_sex_add_up(tmp_path, monkeypatch):
     assert one.groupby("sex").residents.sum().to_dict() == {"Female": 800, "Male": 1200}
 
 
+@pytest.mark.usefixtures("as_given")
 def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch):
     _tables(tmp_path / "state")
     _residents(tmp_path / "pep", monkeypatch)
@@ -207,8 +214,8 @@ def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch
     # Trend key points.  Under 15: ED 91 to 100 in 2016, 120 in 2024: +20 to +32%.  Every
     # group grows alike from 2022, so the first two in order; e-bikes 80 a year, others 140.
     assert (
-        "**Over 2016–2024, emergency visits grew most for ages under 15:** 1,516.6 to 1,666.7 "
-        "in 2016, 2,000.0 in 2024 (+20 to +32%)"
+        "**Over 2016–2024, emergency visits grew most for ages under 15:** 1,516 to 1,667 "
+        "in 2016, 2,000 in 2024 (+20 to +32%)"
     ) in text
     # Flat from 2022 in every group: no growth is claimed.
     assert "the highest changes in emergency visits were for ages under 15 and 15–24:**" in text
@@ -248,6 +255,7 @@ def test_the_profile_needs_its_tables(tmp_path, monkeypatch):
         profile.markdown(tmp_path / "state", tmp_path / "pep")
 
 
+@pytest.mark.usefixtures("as_given")
 def test_the_profile_leaves_out_trends_not_yet_pulled(tmp_path, monkeypatch):
     _tables(tmp_path / "state")
     _residents(tmp_path / "pep", monkeypatch)
@@ -259,6 +267,7 @@ def test_the_profile_leaves_out_trends_not_yet_pulled(tmp_path, monkeypatch):
     assert "## Trends" not in text and "trend_rates" not in drawn and "totals" in drawn
 
 
+@pytest.mark.usefixtures("as_given")
 def test_the_profile_command_writes_its_file(tmp_path, monkeypatch):
     _tables(tmp_path / "state")
     _residents(tmp_path / "pep", monkeypatch)
@@ -346,6 +355,7 @@ def _for_county(folder: Path, county: str) -> None:
     record.write_text(json.dumps(manifest))
 
 
+@pytest.mark.usefixtures("as_given")
 def test_a_county_profile_counts_only_that_countys_residents(tmp_path, monkeypatch):
     # The same counts over half the residents (one county of two alike) double each rate.
     _tables(tmp_path / "state")
@@ -378,6 +388,7 @@ def test_a_profile_refuses_tables_pulled_for_another_place(
         profile.markdown(tmp_path / "tables", tmp_path / "pep", asked_for)
 
 
+@pytest.mark.usefixtures("as_given")
 def test_too_many_hidden_counts_leave_out_the_e_bike_admission_comparison(tmp_path, monkeypatch):
     # Ages 85+ with ordinary-bike ED visits hidden (1 to 10 each): their ordinary share
     # admitted can be near 1, so the pairing of hidden-count ends no longer bounds the ratio.
@@ -394,6 +405,7 @@ def test_too_many_hidden_counts_leave_out_the_e_bike_admission_comparison(tmp_pa
     assert "times as often" not in text
 
 
+@pytest.mark.usefixtures("as_given")
 def test_a_county_profile_joins_the_youngest_and_oldest_ages_and_drops_one_chart(
     tmp_path, monkeypatch
 ):
@@ -453,6 +465,7 @@ def test_groups_too_close_to_tell_apart_show_their_overlap_youngest_first():
     )
 
 
+@pytest.mark.usefixtures("as_given")
 def test_each_chart_links_to_its_table_in_the_appendix(tmp_path, monkeypatch):
     _tables(tmp_path / "state")
     _residents(tmp_path / "pep", monkeypatch)
@@ -505,7 +518,7 @@ def test_the_opening_points_give_one_figure_for_each_range():
     assert profile._point(0.29, 0.29, 100, unit="%") == "29%"
     assert profile._point(float("nan"), 1.0) == "none"
     row = pd.Series({"low": 10.0, "high": 12.0, "suppressed": True})
-    assert profile._rate_point(row) == "about 11.0 (suppressed)"
+    assert profile._rate_point(row) == "about 11 (suppressed)"
     # The tables keep the range.
     assert profile._rate_text(row) == "10.0 to 12.0 (suppressed)"
 
@@ -520,3 +533,42 @@ def test_the_e_bike_admission_point_says_when_it_cannot_tell():
     assert unsure.startswith("**Too few cases to tell whether e-bike injuries were admitted")
     assert unsure.endswith("riders of the same ages.")
     assert "could be told" not in unsure
+
+
+def _same_visits(folder: Path, women: int | None, men: int) -> None:
+    """Visits at ages 10-14 by sex and by age, that add up; under 11 is hidden."""
+    age, true = "Age, Summary Groups", {"Female": women or 6, "Male": men}
+    rows = [{age: "10-14", "Sex": s, "Count": n if n > 10 else None} for s, n in true.items()]
+    _save(folder, "ed_state_total_age_sex", rows)
+    _save(folder, "ed_state_total_age_groups", [{age: "10-14", "Count": sum(true.values())}])
+
+
+def test_the_split_by_sex_is_checked_against_the_exact_total(tmp_path):
+    _same_visits(tmp_path, None, 60)
+    assert profile.leaks(tmp_path) == {"ed total_age_sex": 1}
+    assert profile.leaks(tmp_path, sexes=False) == {}  # what the report then prints
+    _same_visits(tmp_path, 30, 60)
+    assert profile.leaks(tmp_path) == {}
+
+
+@pytest.mark.parametrize("told", [False, True])
+def test_a_report_that_would_give_a_count_away_leaves_out_the_split_by_sex(
+    tmp_path, monkeypatch, told
+):
+    _tables(tmp_path / "state")
+    _residents(tmp_path / "pep", monkeypatch)
+    monkeypatch.setattr(
+        profile, "leaks", lambda folder, sexes=True: {"ed x": 1} if told and sexes else {}
+    )
+    text, drawn = profile.markdown(tmp_path / "state", tmp_path / "pep")
+    assert ("sexes" in drawn) != told
+    assert ("by age and sex\n" in text) != told and ("table-sexes" in text) != told
+    assert ("No figures by age and sex" in text) == told
+
+
+def test_a_report_that_still_gives_a_count_away_is_not_written(tmp_path, monkeypatch):
+    _tables(tmp_path / "state")
+    _residents(tmp_path / "pep", monkeypatch)
+    monkeypatch.setattr(profile, "leaks", lambda folder, sexes=True: {"ed x": 1})
+    with pytest.raises(ValueError, match="narrow 1 hidden counts"):
+        profile.markdown(tmp_path / "state", tmp_path / "pep")

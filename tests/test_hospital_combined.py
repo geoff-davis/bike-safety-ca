@@ -57,7 +57,6 @@ def _ages(teen: float = 100, stay: float = 5) -> pd.DataFrame:
     return ages
 
 
-NO_RACE = pd.DataFrame(columns=["share", "rate", "low", "high"])
 EVEN = {k: combined.Range(100, 100) for k in ("ped", "traffic", "alone")}
 
 
@@ -90,18 +89,23 @@ def test_a_campus_is_in_its_city_and_the_rest_keep_their_names() -> None:
     ]  # fmt: skip
 
 
-def test_a_step_is_listed_only_where_the_figures_bear_it_out(tmp_path: Path) -> None:
+def test_a_summary_line_is_given_only_where_the_figures_bear_it_out(tmp_path: Path) -> None:
     dark = {"LightingDescription": "DARK-STREET LIGHTS", "ExtentOfInjuryCode": "Fatal"}
     p = _police(tmp_path, [*[_victims(**dark)] * 40, *[_victims()] * 60])
-    said = "\n".join(combined.advice(p, _ages(teen=40), EVEN, NO_RACE))
-    assert "Light the crosswalks" in said and "100% of pedestrians killed" in said
-    for absent in ("head start", "students", "cyclists fall", "older adults", "hurt most"):
+    none = {k: combined.Range(0, 0) for k in EVEN}
+    said = "\n".join(combined.summary(p, _ages(teen=40), none, EVEN))
+    assert (
+        "mostly in the dark.** 100%" in said and "100% were hit by a driver going straight" in said
+    )
+    for absent in ("urning drivers", "10 to 19", "no motor vehicle", "Police records miss"):
         assert absent not in said
     few = _police(tmp_path, [*[_victims(**dark)] * 10, *[_victims()] * 60])
-    assert combined.advice(few, _ages(teen=40), EVEN, NO_RACE) == []
-    more = EVEN | {"alone": combined.Range(150, 160)}
-    said = "\n".join(combined.advice(few, _ages(), more, NO_RACE))
-    assert "students ride" in said and "150–160 over three years" in said
+    assert combined.summary(few, _ages(teen=40), none, EVEN) == []
+    more = EVEN | {"alone": combined.Range(150, 150)}
+    said = "\n".join(combined.summary(few, _ages(), EVEN, more))
+    assert "aged 10 to 19" in said and "school travel times" not in said  # no teens on record
+    assert "150 hospital admissions a year, against 100" in said
+    assert "Hospitals treated 100 county residents a year, and police recorded 0 people" in said
 
 
 def test_an_overlap_from_hidden_counts_is_not_called_the_highest() -> None:
@@ -123,7 +127,9 @@ def _races(folder: Path, black: tuple[int | None, int | None]) -> combined.Sourc
     for code in combined.RACES.values():
         census |= {f"{code}_MALE": 50_000, f"{code}_FEMALE": 50_000}
     pd.DataFrame([census | {"YEAR": y} for y in (5, 6)]).to_csv(folder / "race.csv", index=False)
-    return combined.Sources(COUNTY, folder, folder, folder, folder, folder / "race.csv")
+    return combined.Sources(
+        COUNTY, folder, folder, folder, folder, folder / "race.csv", folder / "cities.csv"
+    )
 
 
 def test_rates_by_race_leave_out_hidden_and_small_groups_and_print_no_count(tmp_path: Path) -> None:
@@ -131,14 +137,9 @@ def test_rates_by_race_leave_out_hidden_and_small_groups_and_print_no_count(tmp_
     assert set(race.index) == {"White", "Latino"}  # Asian has 30 cases; Black has a hidden count
     assert race.rate["Latino"] == pytest.approx(422 / 200_000 * 1e5)
     text = "\n".join(combined._race(race))
-    assert "Latino residents are treated at about 2.3 times" in text
+    assert "| Latino |" in text
     assert "422" not in text and "180" not in text and "Black" not in text
     assert "Black" in combined.by_race(_races(tmp_path, (80, 20))).index
-
-
-def test_rates_whose_ranges_meet_are_not_compared(tmp_path: Path) -> None:
-    race = combined.by_race(_races(tmp_path, (80, 100)))  # 180 cases, as White residents have
-    assert [line.split()[0] for line in combined._compared(race)] == ["Latino"]
 
 
 def test_a_table_that_is_not_the_one_its_note_describes_is_refused(tmp_path: Path) -> None:
@@ -244,14 +245,14 @@ def test_what_drivers_did_is_said_only_of_crashes_with_one_driver(tmp_path: Path
     dark = {"LightingDescription": "DARK-STREET LIGHTS", "ExtentOfInjuryCode": "Fatal"}
     many = [*[_victims(**dark, one_driver=False)] * 39, *[_victims(one_driver=False)] * 60]
     p = _police(tmp_path, [_victims(**dark), *many])
-    said = "\n".join(combined.advice(p, _ages(teen=40), EVEN, NO_RACE))
-    assert "Light the crosswalks" in said and "going straight" not in said
+    said = "\n".join(combined.summary(p, _ages(teen=40), EVEN, EVEN))
+    assert "mostly in the dark.**" in said and "going straight" not in said
     table = "\n".join(combined._how(p))
     assert "| In the dark | 40% | 100% |" in table
     assert "going straight\\* | too few | too few |" in table
     p = _police(tmp_path, [*[_victims(**dark)] * 30, *many])
-    said = "\n".join(combined.advice(p, _ages(teen=40), EVEN, NO_RACE))
-    assert "In crashes with one driver, 100% of them were hit by a driver going straight" in said
+    said = "\n".join(combined.summary(p, _ages(teen=40), EVEN, EVEN))
+    assert "crashes with one driver, 100% were hit by a driver going straight" in said
 
 
 def _hospital(years: range) -> pd.DataFrame:
@@ -304,3 +305,178 @@ def test_the_reader_follows_a_report_to_another_county_and_needs_every_file(tmp_
     (tmp_path / "Parties_2023.csv").unlink()
     with pytest.raises(ValueError, match="lacks Parties_2023.csv"):
         police.read(tmp_path, "Napa", (2022, 2022))
+
+
+def test_street_lights_and_the_dark_months_are_counted_apart(tmp_path: Path) -> None:
+    lit = {"LightingDescription": "DARK-STREET LIGHTS", "ExtentOfInjuryCode": "Fatal"}
+    unlit = lit | {"LightingDescription": "DARK-NO STREET LIGHTS"}
+    many = []
+    for month in range(1, 13):
+        when = {"_crash_dt": pd.Timestamp(2023, month, 9, 18)}
+        many += [_victims(**lit, **when)] * (60 if month == 12 else 20) + [_victims(**when)] * 30
+    p = _police(tmp_path, [*many, *[_victims(**unlit, _crash_dt=pd.Timestamp(2023, 12, 9))] * 30])
+    said = "\n".join(combined._look(p))
+    assert "for 310 pedestrians" in said and "For 280 there were working" in said
+    assert "for 30 there were none, and for 0" in said and "how bright the crossings are" in said
+    text = "\n".join(combined._dark_months(p))
+    assert "to 90 in December" in text and "between 30 and 30 a month" in text
+
+
+def test_a_city_has_a_rate_only_with_enough_people_and_all_its_reports(tmp_path: Path) -> None:
+    cities = {"Here": 300, "Gone": 60, "Small": 19, "Quiet": 30}
+    p = _police(
+        tmp_path,
+        [v for city, n in cities.items() for v in [_victims(city=city)] * n],
+        {"Gone": [2024]},
+    )
+    path = tmp_path / "cities.csv"
+    people = {"Napa County": 400_000, "Here city": 100_000, "Gone town": 100_000}
+    people |= {"Small city": 100_000, "Quiet city (pt.)": 100_000, "Balance of Napa County": 9}
+    rows = [
+        {"SUMLEV": "050" if "Napa C" in n and "Bal" not in n else "157", "COUNTY": "055", "NAME": n}
+        | {"PLACE": "99990" if "Balance" in n else "00001"}
+        | {f"POPESTIMATE{y}": size for y in (2022, 2023, 2024)}
+        for n, size in people.items()
+    ]
+    pd.DataFrame(rows).to_csv(path, index=False)
+    residents = combined.city_residents(path, COUNTY)
+    assert sorted(residents.index) == ["Gone", "Here", "Quiet", "Small"]
+    rates = combined.city_rates(p, residents, combined._county_residents(path, COUNTY))
+    assert rates.loc[("Here", "walking"), "rate"] == pytest.approx(100)  # 300 in three years
+    text = combined._rate_table(rates)
+    assert "| Gone | reports missing | reports missing |" in text
+    assert "| Small | too few | too few |" in text
+    assert combined._above(rates, "walking") == ["Here"]
+    assert combined._none_above(rates)
+    assert (
+        combined._none_above(rates.drop(index=["Here", "Quiet"], level=0)) == []
+    )  # none left to compare
+
+
+def test_one_age_is_left_out_of_the_split_by_motor_vehicle(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, list] = {}
+
+    def narrowed(tables: dict, links: list) -> dict[str, int]:
+        cells = tables["bike_mech_age_sex"].cells
+        seen.setdefault("printed", []).append(list(cells.get("printed", [])))
+        return {}
+
+    mech = pd.DataFrame({"age": ["45-64", "65+", "65+"], "hidden": [False, False, True]})
+    nobody = pd.DataFrame({"Race/Ethnicity": [], "County of Residence": [], bike.AGE: []})
+    counts = {
+        "where": ["home"],
+        "year": [2023],
+        "outcome": ["ed"],
+        "traffic": [True],
+        "who": ["ped"],
+    }
+    monkeypatch.setattr(combined, "treated", lambda *_: pd.DataFrame(counts))
+    monkeypatch.setattr(combined, "by_race", lambda _: nobody)
+    monkeypatch.setattr(combined, "saved", lambda *_: nobody.copy())
+    monkeypatch.setattr(
+        bike,
+        "printed",
+        lambda *_: {"bike_mech_age_sex": combined.disclosure.Table(mech.copy(), ["age"])},
+    )
+    monkeypatch.setattr(combined.disclosure, "narrowed", narrowed)
+    here = Path()
+    combined.leaks(combined.Sources(COUNTY, here, here, here, here, here, here), True, "65+")
+    assert seen["printed"] == [[True, False, True], []]  # only among those treated
+
+
+def test_every_suggested_change_has_a_source_or_says_it_only_gathers_information(
+    tmp_path: Path,
+) -> None:
+    dark = {"LightingDescription": "DARK-STREET LIGHTS", "ExtentOfInjuryCode": "Fatal"}
+    turn = {"moving": "MAKING RIGHT TURN"}
+    rider = {"InjuredPersonType": "Bicyclist", "StatedAge": "14"}
+    p = _police(
+        tmp_path,
+        [
+            *[_victims(**dark)] * 40,
+            *[_victims(**turn)] * 60,
+            *[_victims(**rider, **turn)] * 60,
+            *[_victims(**rider | {"StatedAge": "40"})] * 60,
+        ],
+    )
+    more = EVEN | {"alone": combined.Range(150, 150)}
+    ages = _ages()
+    said = combined.summary(p, ages, EVEN, more)
+    assert len(said) == 5
+    teens = combined._teens(p, ages, EVEN)
+    changes = [
+        *(line for line in said if "Look at" in line),
+        *(line for line in combined._look(p) if line.startswith(("- ", "**Slower"))),
+        *(line for line in teens[teens.index("**What to look at**") :] if line.startswith("- ")),
+    ]
+    assert len(changes) == 3 + 9 + 3
+    for line in changes:
+        assert "](https://" in line or "gathering information" in line, line
+    assert "flashing beacons at crossings without a signal](https://" in said[0]
+
+
+def test_lights_at_crosswalks_are_said_to_reach_only_people_using_one(tmp_path: Path) -> None:
+    bad = {"ExtentOfInjuryCode": "Fatal"}
+    inside = {"PedestrianActionDesc": "CROSSING IN CROSS WALK AT INTERSECTION"}
+    road = {"PedestrianActionDesc": "IN ROAD - INCLUDES SHOULDER"}
+    p = _police(tmp_path, [*[_victims(**bad, **inside)] * 30, *[_victims(**bad, **road)] * 70])
+    text = "\n".join(combined._how(p))
+    assert "not the last two groups,** who were 70% of those killed" in text
+    p = _police(tmp_path, [*[_victims(**bad, **inside)] * 70, *[_victims(**bad, **road)] * 30])
+    assert "not the last two groups" not in "\n".join(combined._how(p))
+
+
+@pytest.mark.parametrize(
+    "ends, unknown",
+    [((0.14, 0.83), True), ((0.40, 0.55), False), ((float("nan"), float("nan")), True)],
+)
+def test_ages_of_e_bike_riders_are_compared_only_where_enough_is_known(
+    monkeypatch: pytest.MonkeyPatch, ends: tuple[float, float], unknown: bool
+) -> None:
+    shares = {
+        "teens_share": pd.Series({"low": 0.2, "high": 0.3}),
+        "adults_share": pd.Series(dict(zip(("low", "high"), ends))),
+    }
+    monkeypatch.setattr(bike, "ebike_reach", lambda *_: shares)
+    here = Path()
+    source = combined.Sources(COUNTY, here, here, here, here, here, here)
+    assert combined._ebikes_unknown(source) is unknown
+
+
+def test_the_charts_earlier_years_count_for_admissions_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A year's plotted sum gives its admissions away where its visits are known, and those
+    bound a hidden age group."""
+    rows = [
+        {"outcome": o, "traffic": hit, "n": n}
+        for o, hit, n in (
+            ("ed", True, None),
+            ("ed", False, 50),
+            ("hosp", True, 40),
+            ("hosp", False, 20),
+        )
+    ]
+    counts = pd.DataFrame(rows).assign(year=2021, who="bike")
+    counts["where"], counts["hidden"] = "home", counts.n.isna()
+    counts["low"], counts["high"] = counts.n.fillna(1), counts.n.fillna(10)
+
+    def printed(_: Path, outcome: str, sexes: bool) -> dict:
+        known = 50 if outcome == "ed" else 30
+        visits = pd.DataFrame({"broad": ["young", "old"], "low": [known, 1], "high": [known, 10]})
+        visits = visits.assign(hidden=[False, True], year=2021, period="")
+        by = ["year", "broad", "period"]
+        return {"trend_total_year_age": combined.disclosure.Table(visits, by)}
+
+    real = combined.disclosure.narrowed
+    nobody = pd.DataFrame({"Race/Ethnicity": [], "County of Residence": [], bike.AGE: []})
+    monkeypatch.setattr(combined, "treated", lambda *_: counts)
+    monkeypatch.setattr(combined, "by_race", lambda _: nobody)
+    monkeypatch.setattr(combined, "saved", lambda *_: nobody.copy())
+    monkeypatch.setattr(bike, "printed", printed)
+    monkeypatch.setattr(
+        combined.disclosure,
+        "narrowed",
+        lambda tables, links: real({k: t for k, t in tables.items() if "ped" not in k}, links),
+    )
+    here = Path()
+    found = combined.leaks(combined.Sources(COUNTY, here, here, here, here, here, here))
+    assert found == {"hosp trend_total_year_age": 1}

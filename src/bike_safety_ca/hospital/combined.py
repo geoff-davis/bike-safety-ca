@@ -28,7 +28,16 @@ from typing import Any, NamedTuple
 import pandas as pd
 
 from bike_safety_ca import links
-from bike_safety_ca.hospital import charts, epicenter, pdf, police, population, profile, rates
+from bike_safety_ca.hospital import (
+    charts,
+    disclosure,
+    epicenter,
+    pdf,
+    police,
+    population,
+    profile,
+    rates,
+)
 from bike_safety_ca.hospital.profile import _poisson, _span
 from bike_safety_ca.hospital.report import CREDIT, SHARING
 
@@ -48,8 +57,21 @@ POLICE_CREDIT = (
     "data.ca.gov.*"
 )
 PRINT_CREDIT = f"{pdf.CREDIT}; California Crash Reporting System (CCRS), California Highway Patrol"
-FHWA = "https://highways.dot.gov/safety/proven-safety-countermeasures/"
-NHTSA = "https://www.nhtsa.gov/book/countermeasures-that-work/bicycle-safety/countermeasures/"
+# The evidence.  Each was opened and read for the claim it stands beside; a suggested change
+# with no such source is left out, and a step that only gathers information says so.
+CROSSINGS = (
+    "https://www.iihs.org/media/39aa08e0-a985-4534-8630-ea2d7c318b8d/MvL4ng/Topics/"
+    "Research%20summaries/IIHS-HLDI%20Safety%20Solution%E2%80%94pedestrian%20crossings.pdf"
+)
+SPEED = "https://www.iihs.org/news/detail/vehicle-height-compounds-dangers-of-speed-for-pedestrians"
+SPEED_LIMIT = "https://pubmed.ncbi.nlm.nih.gov/30636698/"
+IN_PAVEMENT = "https://www.fhwa.dot.gov/publications/research/safety/15043/008.cfm"
+HEAD_START = "https://www.fhwa.dot.gov/publications/research/safety/18044/index.cfm"
+BIKE_TURNS = "https://www.nyc.gov/html/dot/downloads/pdf/cycling-at-a-crossroads-2018.pdf"
+LINKED = "https://media.api.sf.gov/documents/2024_Vision_Zero_Network_Update_Methodology_8.2026.pdf"
+SKILLS = "https://pubmed.ncbi.nlm.nih.gov/24263707/"
+SCHOOL_ROUTES = "https://pmc.ncbi.nlm.nih.gov/articles/PMC5005687/"
+HELMETS = "https://pubmed.ncbi.nlm.nih.gov/15846689/"
 MONTHS = "J F M A M J J A S O N D".split()
 MONTH_NAMES = (
     "January February March April May June July August September October November December"
@@ -71,6 +93,7 @@ class Sources(NamedTuple):
     police: Path
     residents: Path
     race: Path
+    cities: Path
 
 
 # --- the tables --------------------------------------------------------------
@@ -182,6 +205,46 @@ def by_race(source: Sources) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index", columns=["share", "rate", "low", "high"])
 
 
+def leaks(source: Sources, sexes: bool = True, held: str = "") -> dict[str, int]:
+    """How many of the source's hidden counts this report would let a reader narrow, by table,
+    from its walking and biking figures together (``disclosure.narrowed``)."""
+    counts = treated(source.walking, source.county)
+    counts = counts[counts["where"].eq("home")]
+    recent = counts.year.between(*RATE_YEARS)
+    counts["period"] = recent.map({True: "report", False: ""})
+    shown = set(by_race(source).index)
+    found = {}
+    for outcome in profile.OUTCOMES:
+        tables = profile.printed(source.profile, outcome, sexes)
+        if held and outcome == "ed":  # treated is not given at this age, by motor vehicle or not
+            mech = tables["bike_mech_age_sex"].cells
+            mech["printed"] = mech.age.ne(held) | mech.hidden.astype(bool)
+        mine = counts[counts.outcome.eq(outcome)].rename(columns={"traffic": "vehicle"})
+        # The chart gives people hit in traffic by year, visits and admissions in one sum.  Where
+        # either part can be told the other can, so each is taken as printed.  Everything else is
+        # the years together, and an earlier year is on the page only in the chart.
+        yearly = mine.vehicle.astype(bool)
+        mine["printed"] = yearly | mine.year.between(*YEARS)
+        mine["said"] = mine.year.astype(str).where(yearly, SPAN)
+        for who in TRAFFIC:
+            tables[f"{who} yearly"] = disclosure.Table(mine[mine.who.eq(who)], ["said", "vehicle"])
+        walked = tables["ped yearly"]
+        kept = walked.cells[walked.cells.period.eq("report")]  # the years by age and race cover
+        tables["ped yearly"] = disclosure.Table(kept, walked.by)
+        ages = saved(source.walking, f"D_{outcome}_ped_county_age", RATE_YEARS)
+        ages = ages[ages["County of Residence"].eq(source.county)]
+        ages["age"] = ages[profile.AGE].map(population.age_group).map(profile._group)
+        tables["ped by age"] = disclosure.Table(ages, ["age"])
+        race = saved(source.walking, f"D_{outcome}_ped_county_race", RATE_YEARS)
+        race = race[race["County of Residence"].eq(source.county)]
+        race["printed"] = race["Race/Ethnicity"].replace(NAMED).isin(shown)
+        tables["ped by race"] = disclosure.Table(race, ["Race/Ethnicity"])
+        links = [*disclosure.LINKS, *disclosure.WALKING]
+        for name, n in disclosure.narrowed(tables, links).items():
+            found[f"{outcome} {name}"] = n
+    return found
+
+
 class Police:
     """The county's police totals (``hospital.police``)."""
 
@@ -254,97 +317,79 @@ def _teens_highest(ages: pd.DataFrame) -> bool:
     )
 
 
-def _compared(race: pd.DataFrame) -> list[str]:
-    """How the groups' rates compare with White residents', where the ranges do not meet."""
-    if "White" not in race.index:
-        return []
-    base = race.loc["White"]
-    return [
-        f"{name} residents are treated at about {row.rate / base.rate:.1f} times the rate of"
-        " White residents."
-        for name, row in race.drop(index="White").iterrows()
-        if row.low > base.high
-    ]
-
-
-def advice(p: Police, ages: pd.DataFrame, stays: dict[str, Range], race: pd.DataFrame) -> list[str]:
-    """What cities could do: each only where the county's figures bear it out."""
+def summary(
+    p: Police, ages: pd.DataFrame, home: dict[str, Range], stay: dict[str, Range]
+) -> list[str]:
+    """What stands out and what to look at: each only where the county's figures bear it out."""
     said = []
-    bad = {w: p.n("all", "all", w, bad=True) for w in WHO.values()}
     dark, seen = p.share("light", "dark", "walking", bad=True), p.share("light", "dark", "walking")
-    if bad["walking"] >= BEARS and dark > seen and dark >= 0.4:
+    if p.n("light", "dark", "walking", bad=True) >= BEARS_RATE and dark > seen and dark > 0.5:
         straight = p.share("moving", "straight", "walking", bad=True)
+        known = straight > 0.5 and p.whole("moving", "walking", bad=True) >= BEARS
         said.append(
-            "**Light the crosswalks, and slow drivers on the busiest streets.** "
-            f"{_pc(dark)} of pedestrians killed or seriously hurt were hit in the dark"
+            f"**Pedestrians are killed or badly hurt mostly in the dark.** {_pc(dark)} were hit in the dark."
             + (
-                f". In crashes with one driver, {_pc(straight)} of them were hit by a driver going straight"
-                if straight >= 0.5 and p.whole("moving", "walking", bad=True) >= BEARS
+                f" Of those hit in crashes with one driver, {_pc(straight)} were hit by a driver "
+                "going straight."
+                if known
                 else ""
             )
-            + ". Look at lighting, crossing islands and speed on wide streets. The Federal Highway "
-            f"Administration (FHWA) credits lighting with [up to 42%]({FHWA}lighting) fewer "
-            "nighttime pedestrian injury crashes at intersections, and crossing islands with "
-            f"[56%]({FHWA}medians-and-pedestrian-refuge-islands-urban-and-suburban-areas) fewer "
-            "pedestrian crashes."
+            + f" Look at [crossing islands, lighting]({CROSSINGS}), [flashing beacons at crossings "
+            f"without a signal]({CROSSINGS}) and [slower speeds]({SPEED})."
         )
-    turning = p.share("moving", "left", "walking") + p.share("moving", "right", "walking")
-    right = p.share("moving", "right", "biking")
-    if turning >= 0.25 and p.whole("moving", "walking") >= BEARS:
+    if home["traffic"].low > p.hurt("year", "biking") * 1.2:
         said.append(
-            "**Look at giving people crossing a head start, and at slowing turning drivers.** "
-            f"In crashes with one driver, {_pc(turning)} of pedestrians were hit by a driver turning left or "
-            "right. FHWA credits a "
-            f"head start at signals with [13%]({FHWA}leading-pedestrian-interval) fewer pedestrian "
-            "crashes at intersections."
-            + (
-                f" In the same kind of crash, {_pc(right)} of cyclists were hit by a driver turning right, so check how bike "
-                "lanes meet right-turn lanes."
-                if right >= 0.2 and p.whole("moving", "biking") >= BEARS
-                else ""
-            )
+            "**Hospitals treat more cyclists hit by drivers than police record.** Hospitals treated "
+            f"{home['traffic'].text()} county residents a year, and police recorded "
+            f"{p.hurt('year', 'biking'):,.0f} people hurt in the county. Nobody knows how many are on "
+            "both lists. Don’t plan from police data alone. To learn more, ask the "
+            f"county health department to match the two lists, [as San Francisco does]({LINKED})."
+        )
+    if stay["alone"].low > stay["traffic"].high:
+        said.append(
+            "**Many cycling injuries involve no motor vehicle.** "
+            f"They led to {stay['alone'].text()} hospital admissions a year, against "
+            f"{stay['traffic'].text()} from crashes with drivers. To learn more, start collecting where "
+            "riders fall."
         )
     if _teens_highest(ages):
+        school = _school(p)
         said.append(
-            "**Make the routes students ride to school safer, and teach riding skills too.** "
-            "Cyclists aged 10 to 19 have the highest injury rates. See “Teen cyclists” below."
-        )
-    if stays["alone"].low > stays["traffic"].high:
-        said.append(
-            "**Find out why cyclists fall.** More cyclists were admitted to hospital after crashes "
-            f"with no motor vehicle ({stays['alone'].text()} over three years) than after crashes "
-            f"with one ({stays['traffic'].text()}). Cities could ask riders to report where they "
-            "fell, and compare that with their lists of pavement repairs."
-        )
-    old = ["45-64", "65+"]
-    kinds = ("traffic", "alone")
-    low = sum(ages.loc[old, f"{k}_stay_low"].sum() for k in kinds)
-    young = sum(ages.drop(index=old)[f"{k}_stay_high"].sum() for k in kinds)
-    if low > young:
-        known = p.n("age", "45+", "biking", bad=True) + p.n("age", "under 45", "biking", bad=True)
-        share = p.n("age", "45+", "biking", bad=True) / known if known else 0
-        said.append(
-            "**Include older adults in cycling safety work.** More than half of the cyclists "
-            "admitted to hospital were 45 or older"
+            "**Cyclists aged 10 to 19 are treated at the highest rates.** "
             + (
-                f", and so were {_pc(share)} of those police recorded as killed or seriously hurt"
-                if known >= BEARS
+                f"{_pc(school)} of those aged 10 to 17 hit by drivers were hit around school travel times. "
+                if school
                 else ""
             )
-            + ". School programs don’t reach them."
+            + f"Look at [street changes on routes to school]({SCHOOL_ROUTES}). Skills classes alone "
+            f"[haven’t been shown to prevent injuries]({SKILLS})."
         )
-    if _compared(race):
-        higher = [
-            str(n)
-            for n, r in race.iterrows()
-            if n != "White" and r.low > race.low["White"] and r.low > race.high["White"]
-        ]
+    turning, right = _turning(p)
+    if turning:
         said.append(
-            "**Check that improvements reach the people hurt most.** "
-            f"{_and(higher)} residents are treated for pedestrian injuries at higher rates than "
-            "White residents. See “Pedestrian injuries by race and ethnicity” below."
+            f"**Turning drivers hit {_pc(turning)} of the pedestrians**"
+            + (f", and right-turning drivers hit {_pc(right)} of the cyclists," if right else "")
+            + f" in crashes with one driver. Look at [signal head starts]({HEAD_START}) for people walking"
+            + (f" and at [how bike lanes meet turning drivers]({BIKE_TURNS})." if right else ".")
         )
     return [f"- {line}" for line in said]
+
+
+def _turning(p: Police) -> tuple[float, float]:
+    """The share of pedestrians hit by turning drivers, and of cyclists by right-turning ones;
+    0 where it is small or rests on few people."""
+    turning = p.share("moving", "left", "walking") + p.share("moving", "right", "walking")
+    right = p.share("moving", "right", "biking")
+    return (
+        turning if turning >= 0.25 and p.whole("moving", "walking") >= BEARS else 0,
+        right if right >= 0.2 and p.whole("moving", "biking") >= BEARS else 0,
+    )
+
+
+def _school(p: Police) -> float:
+    """The share of teens hit by drivers who were hit around school travel times, or 0."""
+    yes, no = (p.n("school_time", f"teens {k}", "biking") for k in ("yes", "no"))
+    return yes / (yes + no) if yes >= BEARS_RATE else 0
 
 
 def _city_table(p: Police) -> list[str]:
@@ -365,6 +410,96 @@ def _city_table(p: Police) -> list[str]:
         ]
         lines.append(f"| {city}{'*' if city in p.short else ''} | {' | '.join(cells)} |")
     return lines
+
+
+def city_residents(path: Path, county: str) -> pd.Series:
+    """Residents of each city or town wholly or partly in the county, a year over ``YEARS``."""
+    t = pd.read_csv(path, dtype={"SUMLEV": str, "COUNTY": str, "PLACE": str}, encoding="latin-1")
+    code = t[t.SUMLEV.eq("050") & t.NAME.eq(f"{county} County")].COUNTY
+    if len(code) != 1:
+        raise ValueError(f"{path} has no {county} County")
+    parts = t[t.SUMLEV.eq("157") & t.COUNTY.eq(code.iloc[0]) & t.PLACE.ne("99990")]
+    names = parts.NAME.str.replace(r" (?:city|town)(?: \(pt\.\))?$", "", regex=True)
+    years = [f"POPESTIMATE{y}" for y in range(YEARS[0], YEARS[1] + 1)]
+    return parts.set_index(names)[years].mean(axis=1)
+
+
+def city_rates(p: Police, residents: pd.Series, whole: float) -> pd.DataFrame:
+    """People hurt or killed per 100,000 residents a year in each city, with a 95% range for
+    chance, and in the whole county.  A city with reports missing, or too few people hurt,
+    has no rate."""
+    found = {}
+    cities = sorted(set(_in(p.table, measure="city").group) & set(residents.index))
+    for who in WHO.values():
+        for city in [*cities, ALL_CITIES]:
+            n = p.n("all", "all", who) if city == ALL_CITIES else p.n("city", city, who)
+            scale = 100_000 / 3 / (whole if city == ALL_CITIES else residents[city])
+            why = "reports missing" if city in p.short else "too few" if n < BEARS_RATE else ""
+            low, high = _poisson(n, n)
+            ends = {"rate": n * scale, "low": low * scale, "high": high * scale}
+            found[city, who] = {**ends, "why": why, "n": n}
+    return pd.DataFrame.from_dict(found, orient="index")
+
+
+ALL_CITIES = "Whole county"
+MATCHED = "https://pubmed.ncbi.nlm.nih.gov/16084782/"
+BEARS_RATE = 20
+"""The fewest people a rate or a finding may rest on."""
+
+
+def _rate_table(rates: pd.DataFrame) -> list[str]:
+    def text(row: Any) -> str:
+        return row.why or f"{row.rate:.0f} ({row.low:.0f} to {row.high:.0f})"
+
+    cities: list[Any] = list(dict.fromkeys(rates.index.get_level_values(0)))
+    return [
+        "| City | Pedestrians per 100,000 residents (95% range) | "
+        "Cyclists per 100,000 residents (95% range) |",
+        "|---|---:|---:|",
+        *(
+            f"| {city} | {' | '.join(text(rates.loc[(city, w)]) for w in WHO.values())} |"
+            for city in cities
+        ),
+    ]
+
+
+def _county_residents(path: Path, county: str) -> float:
+    t = pd.read_csv(path, dtype={"SUMLEV": str}, encoding="latin-1")
+    whole = t[t.SUMLEV.eq("050") & t.NAME.eq(f"{county} County")]
+    return float(
+        whole[[f"POPESTIMATE{y}" for y in range(YEARS[0], YEARS[1] + 1)]].mean(axis=1).iloc[0]
+    )
+
+
+def _older_admitted(ages: pd.DataFrame) -> str:
+    """How much of the cyclists admitted are 45 or older, in words, or nothing if under half."""
+    old = ["45-64", "65+"]
+    kinds = ("traffic", "alone")
+    least = sum(ages.loc[old, f"{k}_stay_low"].sum() for k in kinds)
+    most = sum(ages.loc[old, f"{k}_stay_high"].sum() for k in kinds)
+    young_least = sum(ages.drop(index=old)[f"{k}_stay_low"].sum() for k in kinds)
+    young_most = sum(ages.drop(index=old)[f"{k}_stay_high"].sum() for k in kinds)
+    if least <= young_most:
+        return ""
+    low, high = least / (least + young_most), most / (most + young_least)
+    return "about two-thirds" if 0.6 <= low and high <= 0.74 else "more than half"
+
+
+def _above(rates: pd.DataFrame, who: str) -> list[str]:
+    """Cities whose rate is above the county's by more than chance."""
+    t = rates.xs(who, level=1)
+    whole = t.loc[ALL_CITIES]
+    return [
+        str(c) for c, r in t.drop(index=ALL_CITIES).iterrows() if not r.why and r.low > whole.high
+    ]
+
+
+def _none_above(rates: pd.DataFrame) -> list[str]:
+    """Said where no city stands out, and only if some city has a rate to compare."""
+    cities = rates[rates.index.get_level_values(0) != ALL_CITIES]
+    if not cities.why.eq("").any():
+        return []
+    return ["No city with a rate is above the county’s by more than chance."]
 
 
 def _busy(p: Police, who: str) -> str:
@@ -398,8 +533,8 @@ def _teens(p: Police, ages: pd.DataFrame, home: Any) -> list[str]:
     out = [
         "## Teen cyclists: would safety education help?",
         "",
-        "**It can go alongside safer streets, but not replace them.** The evidence that education "
-        "alone prevents injuries is weak. Street changes have better evidence.",
+        "**It can go alongside safer streets, but not replace them.** Skills classes alone haven’t "
+        "been shown to prevent injuries. Street changes near schools have better evidence.",
         "",
         "**What is behind the high rate**",
         "",
@@ -417,7 +552,8 @@ def _teens(p: Police, ages: pd.DataFrame, home: Any) -> list[str]:
             f"- **Crashes with drivers cluster around school hours.** {_pc(teens['school'] / teens['all'])} "
             "of cyclists aged 10 to 17 hit by drivers were hit on weekdays from August to May, "
             "between 7 and 9 AM or 2 and 5 PM. For ages 25 to 64 it was "
-            f"{_pc(adults['school'] / adults['all'])}."
+            f"{_pc(adults['school'] / adults['all'])}. That shows when they were hit, not that "
+            "school routes are riskier."
         )
         if teens["bad"] / teens["all"] < adults["bad"] / adults["all"] / 1.5:
             out.append(
@@ -431,34 +567,35 @@ def _teens(p: Police, ages: pd.DataFrame, home: Any) -> list[str]:
         "",
         "**What the research says**",
         "",
-        "- A [review of 25 studies](https://injuryprevention.bmj.com/content/20/3/191.full) found that "
-        "bike skills training can improve knowledge but had no clear effect on injuries. The federal "
-        "highway safety agency (NHTSA) gives it [2 stars out of 5](https://www.nhtsa.gov/node/134731).",
-        "- Safe Routes to School programs, which often include street changes, get "
-        f"[3 stars]({NHTSA}other-strategies-behavior-change/safe-routes-school). Most of that "
-        "evidence is about walking.",
+        f"- A [review of 25 studies]({SKILLS}) found that bike skills training can improve knowledge "
+        "but had no clear effect on injuries.",
+        "- In Texas, after Safe Routes to School projects, injury rates for school-age children walking "
+        f"or biking fell [14% more than adults’ did]({SCHOOL_ROUTES}). Most of that program’s "
+        "money must go to street changes such as sidewalks and safer crossings. The study can’t prove "
+        "the projects were the cause.",
+        f"- Programs that promote helmets, above all those that [give them away]({HELMETS}), get more "
+        "children wearing them. Helmets reduce head and face injuries.",
         "",
         "**What to look at**",
         "",
-    ]
-    hit = {
-        c: (p.n("city_teens", c, "biking"), p.n("city", c, "biking"))
-        for c in set(_in(p.table, measure="city").group) - {police.OUTSIDE} - p.short
-    }
-    named = sorted(c for c, (n, _) in hit.items() if n >= 20)
-    where = _and([f"{hit[c][0]} of the {hit[c][1]} hit in {c}" for c in named]) if named else ""
-    out += [
-        "- **Start with streets near schools** where teens are being hit."
-        + (f" In {SPAN}, cyclists aged 10 to 17 were {where}, in police reports." if named else ""),
-        "- **Teach on bikes, during school.** Practice braking, turning, scanning and riding past "
-        "driveways. A free class at school can reach students a paid one does not.",
-        "- **Include helmet fitting.** Education programs do raise helmet use, and helmets prevent "
-        "head injuries.",
-        "- **Measure it.** Count student riders and injuries before and after, because the evidence "
-        "is thin.",
+        f"- **[Street changes on routes to school]({SCHOOL_ROUTES}),** starting where teens are being hit.",
+        f"- **[Free helmets]({HELMETS})** alongside any class.",
+        "- **Counts of student riders and injuries,** before and after. That is gathering information, "
+        "not a safety fix.",
         "",
     ]
     return out
+
+
+EBIKES = "Electric bicycles, by age"
+
+
+def _ebikes_unknown(source: Sources) -> bool:
+    """Whether hidden counts leave an age group's share of the e-bike injuries so open that
+    comparing ages says nothing: half of the whole or more, either way."""
+    reach = profile.ebike_reach(source.profile, source.residents, source.county)
+    shares = [reach[f"{g}_share"] for g in ("teens", "adults")]
+    return any(not s["high"] - s["low"] < 0.5 for s in shares)  # nan, with no counts, is unknown
 
 
 def _parts(text: str) -> dict[str, str]:
@@ -477,8 +614,20 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     county, place = source.county, f"{source.county} County"
     bike_text, drawn = profile.markdown(source.profile, source.residents, county)
     bike = _parts(bike_text.replace("<!-- appendix -->\n\n", ""))
+    # Beside the yearly totals, the split by motor vehicle may need one age left out too.
+    sexes = "Bike injuries treated in hospital, by age and sex" in bike
+    hidden_age = "65+" if leaks(source, sexes) else ""
+    if hidden_age:
+        disclosure.refuse(leaks(source, sexes, hidden_age))
+        del bike["How often a motor vehicle was involved, by age"], drawn["vehicle"]
+    if _ebikes_unknown(source):
+        bike[EBIKES] = (
+            f"## {EBIKES}\n\nToo many of this county’s electric bicycle counts are hidden to compare "
+            "ages. What is known is [in the appendix](#table-ebike).\n"
+        )
+        del drawn["ebike"]
     p, ages, race = Police(source.police, county), by_age(source), by_race(source)
-    counts = treated(source.walking, county)
+    counts = treated(source.walking, source.county)
     recent = counts[counts.year.between(*YEARS)]
     columns = {"ped": ("ped", True), "traffic": ("bike", True), "alone": ("bike", False)}
 
@@ -489,7 +638,6 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         }
 
     home, there, stay = held("home"), held("there"), held("home", outcome="hosp")
-    stays = held("home", 1, outcome="hosp")
     killed = {w: p.one("all", "all", w, "killed") for w in WHO.values()}
     serious = {w: p.one("all", "all", w, "serious") for w in WHO.values()}
     injured = {"ped": p.hurt("year", "walking"), "traffic": p.hurt("year", "biking")}
@@ -506,52 +654,86 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         MONTHS,
         [charts.FIRST, charts.SECOND],
     )
-    todo = advice(p, ages, stays, race)
+    todo = summary(p, ages, home, stay)
     out = [
         f"# {TITLE}: {place}, {SPAN}",
+        "",
+        '<a id="what-cities-could-do"></a>',
+        "",
+        "## Summary",
         "",
         "<!-- lead -->",
         "",
         f"From {YEARS[0]} to {YEARS[1]}, police recorded {_people(killed['walking'], 'pedestrian')} and "
-        f"{_people(killed['biking'], 'cyclist')} killed in crashes with motor vehicles in {place}. In a "
-        f"typical year, hospitals treat {_about(home['ped'])} pedestrians and {_about(home['traffic'])} "
-        "cyclists who live in the county and were hit in traffic. They treat "
-        f"{_about(home['alone'])} more cyclists hurt with no motor "
-        "vehicle involved.",
+        f"{_people(killed['biking'], 'cyclist')} killed in crashes with motor vehicles in {place}. Each "
+        f"year hospitals treat {_about(home['ped'])} residents hit while walking, "
+        f"{_about(home['traffic'])} hit while biking, and {_about(home['alone'])} cyclists hurt with no "
+        "motor vehicle involved.",
         "",
-        "Walking and biking are shown side by side and never added together. Police and hospital "
-        "figures are different counts, and people killed are counted separately.",
+        *todo,
         "",
     ]
-    if todo:
-        out += [
-            "## What cities could do",
-            "",
-            "These are things to look at, from the countywide figures below. They do not say what any "
-            "one street needs.",
-            "",
-            *todo,
-            "",
-        ]
     row = lambda name, cells: f"| {name} | " + " | ".join(cells) + " |"  # noqa: E731
     keys = list(columns)
+    alone_killed = int(_recent(p, "no_vehicle_year", "biking").killed.sum())
+    alone_serious = _recent(p, "no_vehicle_year", "biking").serious.sum() / 3
+    alone_hurt = p.hurt("no_vehicle_year", "biking")
+    more = home["traffic"].low - injured["traffic"]
+    cities = city_residents(source.cities, county)
+    rates = city_rates(p, cities, _county_residents(source.cities, county))
     out += [
         "## How many people are hurt",
+        "",
+        "**Nobody has a full count. Each list misses people.**",
         "",
         f"Yearly averages for {SPAN}, except people killed, who are all three years together. The other "
         "rows leave out people who died.",
         "",
         "| | Pedestrians hit in traffic | Cyclists hit in traffic | Cyclists, no motor vehicle |",
         "|---|---:|---:|---:|",
-        row("Killed, 3 years (police)", [f"{killed['walking']:,}", f"{killed['biking']:,}", f"{int(_recent(p, 'no_vehicle_year', 'biking').killed.sum()):,}"]),
-        row("Treated, residents", [home[k].text() for k in keys]),
-        row("Treated in the county", [there[k].text() for k in keys]),
-        row("Admitted, residents", [stay[k].text() for k in keys]),
-        row("Hurt (police)", [f"{injured['ped']:,.0f}", f"{injured['traffic']:,.0f}", f"{p.hurt('no_vehicle_year', 'biking'):,.0f}"]),
-        row("Seriously hurt (police)", [f"{serious['walking'] / 3:,.0f}", f"{serious['biking'] / 3:,.0f}", f"{_recent(p, 'no_vehicle_year', 'biking').serious.sum() / 3:,.0f}"]),
+        row("Killed, 3 years (police)", [f"{killed['walking']:,}", f"{killed['biking']:,}", f"{alone_killed:,}"]),
+        row("Treated, residents (hospitals)", [home[k].text() for k in keys]),
+        row("Treated in the county (hospitals)", [there[k].text() for k in keys]),
+        row("Admitted, residents (hospitals)", [stay[k].text() for k in keys]),
+        row("Hurt, any severity (police)", [f"{injured['ped']:,.0f}", f"{injured['traffic']:,.0f}", f"{alone_hurt:,.0f}"]),
+        row("Seriously hurt (police)", [f"{serious['walking'] / 3:,.0f}", f"{serious['biking'] / 3:,.0f}", f"{alone_serious:,.0f}"]),
         "",
-        "*Treated and admitted are hospital figures: treated is emergency department visits plus admissions. "
+        "*Treated is emergency department visits plus admissions. "
         f"Residents live in the county, wherever they were treated.* {CREDIT} {POLICE_CREDIT}",
+        "",
+        "- **Hospitals** miss people treated at a clinic, or not at all. Most people they treat are not "
+        f"admitted: {stay['ped'].text()} of {home['ped'].text()} pedestrians were.",
+        "- **Police** list every severity. Over three years they recorded "
+        f"{serious['walking']:,} pedestrians seriously hurt and "
+        f"{round(injured['ped'] * 3) - serious['walking']:,} hurt less seriously. For cyclists it was "
+        f"{serious['biking']:,} and {round(injured['traffic'] * 3) - serious['biking']:,}.",
+        *(
+            ["- **Crashes with no motor vehicle** show a wide gap: police recorded "
+             f"{alone_hurt:,.0f} cyclists a year, and hospitals treated {home['alone'].text()}."]
+            if home["alone"].low > alone_hurt * 2
+            else []
+        ),
+        *(
+            ["- **Cyclists hit by drivers:** hospitals treated about "
+             f"{round(more / 10) * 10:,.0f} more residents a year than police recorded people hurt."
+             + (f" Some police reports from {_and(sorted(p.short))} appear to be missing." if p.short else "")
+             + " The two also cover different areas: where people live, and where they were hit. So the "
+             "gap doesn’t show how many police missed."]
+            if more > injured["traffic"] * 0.2
+            else []
+        ),
+        *(
+            ["- **Pedestrians:** the two totals are close, but that doesn’t show the same people are on "
+             "both lists. A study that matched records in San Francisco for 2000 and 2001 found that "
+             f"police reports [missed 21%]({MATCHED}) of injured pedestrians."]
+            if abs(home["ped"].low - injured["ped"]) < injured["ped"] * 0.1
+            else []
+        ),
+        "",
+        "To learn more, ask the county health department to match hospital and police records. San "
+        f"Francisco [does this]({LINKED}) to find where people were hurt in crashes not reported to police."
+        + (" Ask police departments with missing reports to send them to the state." if p.short else "")
+        + " This is gathering information, not a safety fix.",
         "",
         "<!-- chart: who_yearly -->",
         "",
@@ -559,13 +741,61 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         "treated. Police: people hurt in the county. Bands: a 95% interval for chance. "
         f"{CREDIT} {POLICE_CREDIT}",
         "",
-        "The two lists are not the same people. Police record minor injuries that never reach a "
-        "hospital, and hospitals treat people police never recorded. Hospital figures go by where "
-        "patients live or were treated, and police figures by where the crash happened. Hospitals also "
-        f"file {_about(other)} pedestrian cases a year under “Pedestrian, Other”, which includes "
-        "driveway and parking-lot crashes. They aren’t in this table.",
+        f"Hospitals also file {_about(other)} pedestrian cases a year under “Pedestrian, Other”, which "
+        "includes driveway and parking-lot crashes. They aren’t in this table.",
+        "",
+        *_how(p),
+        "## Who is hurt",
+        "",
+    ]  # fmt: skip
+    old = _older_admitted(ages)
+    first_words = [
+        *(["Cyclists aged 10 to 19 are treated at the highest rates."] if _teens_highest(ages) else []),
+        *([f"People 45 and older are {old} of the cyclists admitted to hospital."] if old else []),
+    ]  # fmt: skip
+    if first_words:
+        out += [f"**{' '.join(first_words)}**", ""]
+    cell = lambda age, r, k: (  # noqa: E731
+        "not shown"
+        if age == hidden_age and k != "ped"
+        else Range(r[f"{k}_low"], r[f"{k}_high"]).text()
+    )
+    out += [
+        f"Hospital-treated injuries per 100,000 county residents a year, {RATE_SPAN}.",
+        "",
+        "| Age | Pedestrians, all causes | Cyclists hit in traffic | Cyclists, no motor vehicle |",
+        "|---|---:|---:|---:|",
+        *(
+            row(str(age).replace("-", "–"), [cell(age, r, k) for k in ("ped", "traffic", "alone")])
+            for age, r in ages.iterrows()
+        ),
+        "",
+        "*Ranges protect patients’ privacy: the state hides counts under 11."
+        + (" “Not shown” is left out because, beside the totals, it would let a reader work one out." if hidden_age else "")
+        + f" “All causes” includes “Pedestrian, Other”.* {CREDIT}",
+        "",
+    ]  # fmt: skip
+    shown = _race(race)
+    if shown:
+        out += [
+            "Pedestrian injury rates by race and ethnicity are [in the appendix](#table-race).",
+            "",
+        ]
+    out += _teens(p, ages, home)
+    out += [
+        "## Cycling injuries with no motor vehicle",
+        "",
+        f"**Hospitals treat {_about(home['alone'])} county cyclists a year after falls and other "
+        f"crashes with no motor vehicle. Police recorded {alone_hurt:,.0f} a year.**",
+        "",
+        f"Hospitals admitted {stay['alone'].text()} of them a year, {SPAN}. The hospital data doesn’t "
+        "say where these happened or why. Look at asking riders to report where they fell, and "
+        "comparing that with lists of pavement repairs. That is gathering information, not a safety "
+        f"fix. {CREDIT} {POLICE_CREDIT}",
         "",
         "## Where police recorded crashes",
+        "",
+        "**These are counts, not risk.** Bigger cities have more people walking and biking.",
         "",
         f"People hurt or killed in crashes with motor vehicles, {SPAN} added together, by the city "
         "where the crash happened.",
@@ -573,71 +803,46 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         *_city_table(p),
         "",
         *(
-            ["* Some police reports appear to be missing for these years, so the real numbers are "
-             "probably higher.".replace("* ", r"\* ", 1), ""]
+            [r"\* Some police reports appear to be missing for these years, so the real numbers are "
+             "probably higher.", ""]
             if p.short
             else []
         ),
-        "Cities are in alphabetical order. This table doesn’t rank safety: bigger cities have more "
-        f"people walking and biking, and police departments differ in what they record. {POLICE_CREDIT}",
+        f"Cities are in alphabetical order. {POLICE_CREDIT}",
         "",
     ]  # fmt: skip
     free, bad_free = (p.share("freeway", "yes", "walking", b) for b in (False, True))
-    if bad_free > free and p.n("freeway", "yes", "walking", bad=True) >= 10:
+    if bad_free > free and p.n("freeway", "yes", "walking", bad=True) >= BEARS_RATE:
         out += [
             f"{_pc(free)} of pedestrians were hit on a freeway, but {_pc(bad_free)} of those killed or "
-            "seriously hurt were. That is a different problem from city streets.",
+            "seriously hurt were. Freeways are run by the state (Caltrans), not cities.",
             "",
         ]
+    above = {n: _above(rates, w) for n, w in (("pedestrian", "walking"), ("cyclist", "biking"))}
+    said = [
+        f"The {n} rate is above the county’s by more than chance in {_and(c)}."
+        for n, c in above.items()
+        if c
+    ]
+    said = said or _none_above(rates)
     out += [
-        "## Who is hurt",
+        "### Per resident",
         "",
-        f"Hospital-treated injuries per 100,000 county residents a year, {RATE_SPAN}.",
+        *([f"**{' '.join(said)}**", ""] if said else []),
+        f"People hurt or killed per 100,000 residents a year, {SPAN}, with a 95% range for chance. "
+        "“More than chance” means the city’s range is wholly above the county’s.",
         "",
-        "| Age | Pedestrians, all causes | Cyclists hit in traffic | Cyclists, no motor vehicle |",
-        "|---|---:|---:|---:|",
-        *(
-            row(
-                str(age).replace("-", "–"),
-                [Range(r[f"{k}_low"], r[f"{k}_high"]).text() for k in ("ped", "traffic", "alone")],
-            )
-            for age, r in ages.iterrows()
-        ),
+        *_rate_table(rates),
         "",
-        "*A range means the state hides a count under 11 to protect patients’ privacy. “All causes” "
-        f"includes “Pedestrian, Other”.* {CREDIT}",
+        "This is per resident, not per person walking or riding. Commuters and visitors push up the rate "
+        "in places with many jobs or a busy downtown. “Too few” means under "
+        f"{BEARS_RATE} people in three years. “Reports missing” means some police reports appear not to "
+        f"have reached the state. {POLICE_CREDIT} *Residents: U.S. Census Bureau, Population Estimates "
+        "Program.*",
         "",
-    ]
-    if _teens_highest(ages):
-        out += [
-            "- **Cyclists aged 10 to 19 have the highest rates**, with or without a vehicle involved."
-        ]
-    rest = ages.drop(index="0-9")
-    if ages.ped_high["0-9"] < rest.ped_low.min():
-        out += ["- **Pedestrian rates are lowest for children under 10.**"]
-    spread = {
-        k: rest[f"{k}_high"].max() / rest[f"{k}_low"].min() for k in ("ped", "traffic", "alone")
-    }
-    if spread["ped"] < 2 and min(spread["traffic"], spread["alone"]) > 2:
-        out += ["- **From age 10 up, pedestrian rates vary less by age than cyclists’ do.**"]
-    out += ["", *_race(race), *_teens(p, ages, home)]
-    out += ["## When", "", *_months(p), "<!-- chart: months -->", "",
-            f"Police-recorded people hurt or killed in crashes with motor vehicles, by month, {SPAN}. {POLICE_CREDIT}",
-            "",
-            f"The busiest three hours for pedestrians were {_busy(p, 'walking')}. For cyclists they were {_busy(p, 'biking')}.",
-            "", *_how(p)]  # fmt: skip
-    alone = [
-        "## Cycling injuries with no motor vehicle",
-        "",
-        f"Hospitals treated {_about(home['alone'])} county cyclists a year for falls and other crashes "
-        f"with no motor vehicle, {SPAN}, and admitted {_about(stay['alone'])} of them a year. Police "
-        f"recorded {p.hurt('no_vehicle_year', 'biking'):.0f} a year.",
-        "",
-        "The hospital data doesn’t say where these happened or why. Reports of potholes, rail tracks "
-        f"and poor pavement could show whether street repairs would help. {CREDIT} {POLICE_CREDIT}",
+        "To see which intersections and streets, open a city’s page on this site.",
         "",
     ]
-    out += alone
     limits = bike.pop("Limits")
     first = next(iter(bike))
     bike[first] = bike[first].replace(
@@ -648,7 +853,12 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
 
     out += [*bike.values()]
     out += [limits.rstrip(), *_limits(p), "", *_sources(), "<!-- appendix -->", ""]
-    out += [part.replace(links.MADE_WITH, "").rstrip() + "\n" for part in appendix.values()]
+    pages = [part.replace(links.MADE_WITH, "").rstrip() + "\n" for part in appendix.values()]
+    if hidden_age:
+        pages = [
+            re.sub(r'<h3 id="table-vehicle">.*?(?=<h3|\Z)', "", part, flags=re.S) for part in pages
+        ]
+    out += [pages[0], *shown, *pages[1:]]
     out += [links.MADE_WITH, ""]
     return "\n".join(out), drawn
 
@@ -694,9 +904,8 @@ def _race(race: pd.DataFrame) -> list[str]:
     if len(race) < 2:
         return []
     return [
-        "### Pedestrian injuries by race and ethnicity",
+        '<h3 id="table-race">Pedestrian injuries by race and ethnicity</h3>',
         "",
-        *([" ".join(_compared(race)), ""] if _compared(race) else []),
         "| Group | Share of county residents | Hospital-treated pedestrian injuries per 100,000 a year "
         "| 95% range |",
         "|---|---:|---:|---:|",
@@ -705,11 +914,11 @@ def _race(race: pd.DataFrame) -> list[str]:
             for name, r in race.sort_values("rate", ascending=False).iterrows()
         ),
         "",
-        f"The range allows for chance. These cover all causes, {RATE_SPAN}, for groups with enough cases "
-        "and no hidden counts. The data can’t say why the rates differ. Latino includes any race, and "
-        "the other groups are people who are not Latino. Hospitals record race and ethnicity "
-        "themselves, so the groups may not match the Census exactly. We don’t have the same figures "
-        f"for cyclists. {CREDIT}",
+        "These figures can’t say why the rates differ, and hospitals and the Census don’t record race "
+        "the same way.",
+        "",
+        f"*All causes, {RATE_SPAN}, for groups with enough cases and no hidden counts. The range allows "
+        f"for chance. Latino includes any race, and the other groups are not Latino.* {CREDIT}",
         "",
     ]
 
@@ -725,11 +934,129 @@ def _months(p: Police) -> list[str]:
     return [*said, ""] if said else []
 
 
+def _hours(p: Police) -> list[str]:
+    said = [
+        f"The busiest three hours for {name} were {_busy(p, who)}."
+        for who, name in (("walking", "pedestrians"), ("biking", "cyclists"))
+        if p.n("all", "all", who) >= BEARS
+    ]
+    return [" ".join(said)] if said else []
+
+
+def _dark_words(p: Police) -> list[str]:
+    dark, seen = p.share("light", "dark", "walking", True), p.share("light", "dark", "walking")
+    straight = p.share("moving", "straight", "walking", True)
+    enough = min(p.n("light", "dark", "walking", True), p.whole("moving", "walking", True)) >= BEARS
+    if not (enough and dark > 0.5 and dark > seen and straight > 0.5):
+        return []
+    return [
+        "**Most pedestrians killed or seriously hurt were hit in the dark. Where there was one driver, "
+        "most were hit by a driver going straight.**",
+        "",
+    ]
+
+
+def _not_crossing(p: Police) -> list[str]:
+    """What lights at crosswalks can't reach, where most of the worst-hurt weren't in one."""
+    out = sum(p.share("place", k, "walking", True) for k in ("outside", "road"))
+    if p.n("all", "all", "walking", bad=True) < BEARS or out <= 0.5:
+        return []
+    return [
+        "**Lights and beacons at crosswalks help people using a crosswalk, not the last two groups,** "
+        f"who were {_pc(out)} of those killed or seriously hurt. So look too at where people cross without a "
+        "crosswalk, and why. That is gathering information, not a safety fix.",
+        "",
+    ]
+
+
+def _look(p: Police) -> list[str]:
+    """What to look at, each change with its evidence."""
+    said = []
+    lamps = {k: p.n("lamps", k, "walking", True) for k in ("working", "none", "broken")}
+    known = sum(lamps.values())
+    if _dark_words(p) and known >= BEARS:
+        lit = lamps["working"] / known > 0.5
+        said += [
+            f"Police noted the street lights for {known:,} pedestrians killed or seriously hurt in the "
+            f"dark. For {lamps['working']:,} there were working street lights, for {lamps['none']:,} "
+            f"there were none, and for {lamps['broken']:,} they were not working."
+            + (
+                " So check how bright the crossings are, not only whether they have a light. That "
+                "is gathering information, not a safety fix."
+                if lit
+                else ""
+            ),
+            "",
+        ]
+    if _dark_words(p):
+        said += [
+            "**What could help people crossing in the dark**",
+            "",
+            "The Insurance Institute for Highway Safety (IIHS) sums up studies of crossings:",
+            "",
+            f"- **Streetlights at intersections:** [42% fewer]({CROSSINGS}) nighttime crashes that injure "
+            "pedestrians.",
+            f"- **Crossing islands:** [about half]({CROSSINGS}) as many pedestrian crashes at marked "
+            "crosswalks.",
+            "",
+            "At crossings with no signal or stop sign, there are also lights that warn drivers:",
+            "",
+            f"- **Flashing beacons on crossing signs:** [47% fewer]({CROSSINGS}) pedestrian crashes, in a "
+            "study of 14 U.S. cities. IIHS says they suit less challenging crossings.",
+            "- **Beacons that show drivers a red light,** for more challenging crossings: "
+            f"[45% fewer]({CROSSINGS}) crashes that injure or kill pedestrians, in a large Arizona study.",
+            f"- **Lights aimed at the person crossing:** they [tripled the odds]({CROSSINGS}) of drivers "
+            "yielding at poorly lit places, in a small Michigan study.",
+            "- **Flashing lights in the pavement:** at most places studied, [more drivers yielded]"
+            f"({IN_PAVEMENT}), above all at night. Most studies were short, and the lights need regular "
+            "cleaning. We found no solid figure for crashes.",
+            "",
+            f"**Slower speeds** matter too. Cutting a crash from 30 to 25 mph lowers a pedestrian’s risk of "
+            f"serious injury [from 50% to 32%]({SPEED}). When Boston lowered its speed limit from 30 to "
+            f"25 mph, the odds of a driver going over 35 mph [fell 29%]({SPEED_LIMIT}).",
+            "",
+        ]
+    turning, right = _turning(p)
+    if turning or right:
+        said += ["**What could help where drivers turn**", ""]
+    if turning:
+        said.append(
+            "- **A head start for people walking,** before drivers get a green light: "
+            f"[13% fewer]({HEAD_START}) crashes between vehicles and pedestrians, in a federal study of "
+            "cities including Chicago and New York."
+        )
+    if right:
+        said.append(
+            "- **Protected bike lanes that slow turning drivers at the corner, or give them a separate "
+            f"green light:** [30% fewer]({BIKE_TURNS}) bike crashes for the number of riders, at "
+            "intersections in New York City."
+        )
+    return [*said, ""] if turning or right else said
+
+
+def _dark_months(p: Police) -> list[str]:
+    """The months with the fewest and the most hit in the dark, where that is the larger swing."""
+    dark = [p.n("dark_month", str(m), "walking") for m in range(1, 13)]
+    rest = [p.n("month", str(m), "walking") - d for m, d in zip(range(1, 13), dark)]
+    low, high = min(range(12), key=dark.__getitem__), max(range(12), key=dark.__getitem__)
+    if min(dark) < BEARS_RATE or high not in (9, 10, 11, 0) or max(dark) < 2 * min(dark):
+        return []
+    if max(dark) - min(dark) <= max(rest) - min(rest):
+        return []
+    return [
+        "Over three years, the number of pedestrians hit in the "
+        f"dark went from {dark[low]} in {MONTH_NAMES[low]} to {dark[high]} in {MONTH_NAMES[high]}. "
+        f"The rest stayed between {min(rest)} and {max(rest)} a month.",
+        "",
+    ]
+
+
 def _how(p: Police) -> list[str]:
     who = ("walking", "biking")
     head = [
         "## How crashes with drivers happen",
         "",
+        *_dark_words(p),
         f"From police reports, people hurt or killed in crashes with motor vehicles, {SPAN}.",
         "",
     ]
@@ -770,8 +1097,14 @@ def _how(p: Police) -> list[str]:
         )
         for label, key in spots
     ]
-    return [*head, *table, "", rf"\* Of crashes with one driver. {POLICE_CREDIT}", "",
-            "**Where pedestrians were**", "", *where, ""]  # fmt: skip
+    return [*head, *table, "", rf"\* Of people hurt or killed in crashes with one driver. {POLICE_CREDIT}", "",
+            "**Where pedestrians were**", "", *where, "", *_not_crossing(p), *_look(p),
+            '<a id="when"></a>', "", "**When**", "", *_months(p), *_dark_months(p),
+            "<!-- chart: months -->", "",
+            f"Police-recorded people hurt or killed in crashes with motor vehicles, by month, {SPAN}. {POLICE_CREDIT}",
+            "",
+        *_hours(p),
+            ""]  # fmt: skip
 
 
 def _limits(p: Police) -> list[str]:
@@ -799,7 +1132,7 @@ def _sources() -> list[str]:
         "happened. Except where a figure says “no motor vehicle”, only crashes with a motor vehicle "
         "count.",
         "- **Residents:** U.S. Census Bureau, Population Estimates Program, "
-        "by age and by race and ethnicity.",
+        "by age, by race and ethnicity, and by city.",
         "",
         f"**{SHARING}**",
         "",
@@ -809,11 +1142,13 @@ def _sources() -> list[str]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="One county's walking and biking injuries.")
     parser.add_argument("--county", required=True, choices=population.NAMES, metavar="COUNTY")
-    for name in ("tables", "walking", "police", "residents", "race", "out"):
+    for name in ("tables", "walking", "police", "residents", "race", "cities", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--pdf", action="store_true", help="also print a PDF (needs Chrome)")
     a = parser.parse_args(argv)
-    text, drawn = markdown(Sources(a.county, a.tables, a.walking, a.police, a.residents, a.race))
+    text, drawn = markdown(
+        Sources(a.county, a.tables, a.walking, a.police, a.residents, a.race, a.cities)
+    )
     a.out.mkdir(parents=True, exist_ok=True)
     stem = "hospital_profile_" + a.county.lower().replace(" ", "_")
     (a.out / f"{stem}.md").write_text(text)

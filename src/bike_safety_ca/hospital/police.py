@@ -198,6 +198,14 @@ def _light(word: object) -> str:
     return UNKNOWN if pd.isna(word) else "dark" if str(word).startswith("DARK") else "light"
 
 
+LAMPS = {
+    "DARK-STREET LIGHTS": "working",
+    "DARK-NO STREET LIGHTS": "none",
+    "DARK-STREET LIGHTS NOT FUNCTIONING*": "broken",
+}
+"""What police noted of the street lights in a dark crash."""
+
+
 def summarise(victims: pd.DataFrame, recent: tuple[int, int] = RECENT) -> pd.DataFrame:
     """People hurt, killed and seriously hurt by group, one measure at a time."""
     v = victims.assign(
@@ -224,11 +232,16 @@ def summarise(victims: pd.DataFrame, recent: tuple[int, int] = RECENT) -> pd.Dat
         "city": (v.city, hit),
         "city_teens": (v.city, hit & band.eq("teens")),
         "light": (v.LightingDescription.map(_light, na_action=None), hit),
+        "lamps": (v.LightingDescription.map(LAMPS), hit & v.LightingDescription.isin(LAMPS)),
         "moving": (v.moving.map(MOVES).fillna("other"), hit & v.one_driver),
         "left_scene": (v.HitRun.notna().map({True: "yes", False: "no"}), hit),
         "freeway": (v.IsFreeway.eq("True").map({True: "yes", False: "no"}), hit),
         "place": (v.PedestrianActionDesc.map(PLACES).fillna("other"), hit),
         "month": (when.dt.month.astype(str), hit),
+        "dark_month": (
+            when.dt.month.astype(str),
+            hit & v.LightingDescription.map(_light, na_action=None).eq("dark"),
+        ),
         "hour": (when.dt.hour.astype(str), hit),
         "age": (since45, hit),
         "school_time": (band + school.map({True: " yes", False: " no"}), hit),
