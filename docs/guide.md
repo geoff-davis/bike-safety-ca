@@ -777,6 +777,17 @@ Zoomed in to the diagrams, the key shows each of these marks with its picture, u
 "Marks on a diagram"; "How to read a diagram" there explains them at length. A print
 carries that long list where it fits the sheet, and otherwise the short one.
 Crashes are placed at intersections by the same rules as the hold-out check.
+The heading over the map is the city's name in every view, and the buttons after
+it keep their places, so the map starts at the same height whichever view is
+picked. The picked tab and the first line of the side panel say which view it
+is; the Biking and Walking switch says whose crashes they are (a map without
+the switch says so beside the name). A phone's heading and a print still name
+the view, as do the browser's tab and a shared link's preview.
+
+A pop-up opened from a mark beside the open key steps to the key's right, with
+its tip still on its mark, and the map slides if that is not enough
+(`clearKey` in the page's script). The key stays as the reader left it.
+
 The side panel opens with one sentence on all the crashes the filters keep (how
 many, in which years, fatal and serious apart, and the share at intersections:
 `citySays` in the page's script). Below it are the crashes in view, the five

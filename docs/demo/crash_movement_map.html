@@ -680,7 +680,9 @@ body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
 .callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p.wshort{display:none}.callout p+p{margin-top:6px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
-h1{font-size:16px;margin:0 8px 0 0}
+h1{font-size:16px;margin:0 8px 0 0}@media screen and (min-width:481px){.tv{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media screen and (min-width:481px){#ftog::before,#ftog::after{display:block;height:0;overflow:hidden;visibility:hidden;content:attr(data-a)}#ftog::after{content:attr(data-b)}}
+@media screen and (min-width:481px) and (max-width:760px){#count{min-height:3em}}@media screen and (min-width:761px){#count{flex:1 1 40em;text-align:right}}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
 select,input[type=number]{font:inherit;padding:2px 4px}select{min-width:0;max-width:100%}input[type=number]{width:5em}
 button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
@@ -801,7 +803,7 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}#rkw .seg button{white-space:nowrap}}
 @media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}
 @media screen and (max-width:640px){#rkw{display:inline-flex;flex:1 1 100%;max-width:100%;flex-wrap:wrap;align-items:center;gap:6px 8px}#seg button{padding:3px 8px}}
-@media screen and (max-width:480px){
+@media screen and (max-width:480px){.tm,.vname{display:none}
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden]):not(.yo)~#print{display:none}
   #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}
@@ -930,7 +932,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <div class="warn">Synthetic data. Every crash here is made up and placed on real streets; none is a real crash.</div>
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, Claremont</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
-<h1 id="title">Bike crashes, Claremont</h1>
+<h1 id="title"><span class="tv">Bike crashes, </span>Claremont<span class="tm">, bike crashes</span></h1>
 <span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><details id="lyr" class="lyr"><summary>Layers</summary><div id="lyrpop"><div id="lyrbox"></div></div></details><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <button id="tools" type="button" aria-expanded="false" aria-label="Search, copy link and print"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
@@ -2162,6 +2164,15 @@ const uncover=()=>{const el=openPop&&openPop.getElement&&openPop.getElement(),r=
   for(const c of byId("map").querySelectorAll(".leaflet-top .leaflet-control")){const q=r&&!c.contains(document.activeElement)&&c.getBoundingClientRect();
     c.classList.toggle("covered",!!q&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top);}};
 map.on("popupopen",e=>{openPop=e.popup;uncover();}).on("popupclose",e=>{if(e.popup===openPop)openPop=null;uncover();}).on("moveend zoomend resize",uncover);
+// The key lies over the map's lower left, and a pop-up opened from a mark near it would lie under it. The pop-up steps to the key's
+// right with its tip still on its mark, and the map slides only by what is left over. The key itself is never folded for it. A
+// corner's card sees to this itself (seatCard); on a narrow map, or with no room beside the key, the pop-up stays where it opened.
+const pastKey=(r,k,W,reach)=>{const need=Math.ceil(k.right+8-r.left);if(need<=0||r.right<=k.left||r.top>=k.bottom||r.bottom<=k.top||k.right+8+r.width>W)return null;const dx=Math.max(0,Math.min(need,reach));return [dx,need-dx];};
+function clearKey(p){const el=p.getElement&&p.getElement(),box=el&&el.querySelector(".leaflet-popup-content-wrapper");if(!box||p!==openPop||p.options.card||p.spot||innerWidth<=760)return; // p.spot: fitPop has placed it, and the list must not change under the pointer
+  const m=byId("map").getBoundingClientRect(),by=pastKey(box.getBoundingClientRect(),lg.getContainer().getBoundingClientRect(),m.right-4,el.offsetWidth/2-24);if(!by)return;
+  if(p.off0===undefined)p.off0=p.options.offset;shift(p,el,by[0],L_.point(p.off0).y);if(by[1])map.panBy([-by[1],0],{animate:false});}
+map.on("popupopen",e=>{const p=e.popup;if(map._panAnim&&map._panAnim._inProgress)map.once("moveend",()=>clearKey(p));else clearKey(p);})
+  .on("popupclose",e=>{const p=e.popup,el=p.off0!==undefined&&p.getElement();if(p.off0===undefined)return;p.options.offset=p.off0;delete p.off0;const t=el&&el.querySelector(".leaflet-popup-tip-container");if(t)t.style.marginLeft="";});
 document.addEventListener("focusin",uncover);
 function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of}).setLatLng([s.lat,s.lon]);p.zoom=map.getZoom();p.spot=s; // where it is and the zoom it was placed at: one crash's is placed again at another (see draw)
   p.again=()=>{const q=listPopup(p.spot,p.html,corner,of);q.zoom=p.zoom;return q;};return fitPop(p,html);}
@@ -2347,6 +2358,7 @@ document.addEventListener("click",e=>{if(!$("morebox").hidden&&e.target&&e.targe
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden)return;const a=document.activeElement,inside=!!(a&&a.closest&&a.closest("#more"));
   moreOpen(false);if(inside)$("moretog").focus();});
 // On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
+$("ftog").dataset.a="Filters";$("ftog").dataset.b="Years"; // the widths it keeps (see the styles)
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
   document.body.classList.toggle("filtering",open);if(phone()||maxed){if(open)sheet(false);}else draw();}); // beside the map the panel keeps its place, and the map is told its new height (see head)
 // On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
@@ -2545,7 +2557,9 @@ const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections from the crash m
 const SITE_NAME=(document.querySelector('meta[name="crash-map-site"]')||{}).content||"";
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
-  $("title").textContent=titled();document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the heading and the browser's tab name the city and what is shown
+  // The city alone in every view, so that the buttons after it stay where they are: the tab picked says the view, and the switch biking or walking.
+  // The view's name is there for a screen reader, and on a phone, where the heading has a row of its own (.tv).
+  $("title").innerHTML=`<span class="tv">${esc(VIEWS[shown()])}</span>${esc(CITY)}<span class="tm">, bike crashes</span>`;document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the browser's tab names the city and what is shown
   const model=shown()!=="crashes";$("filters").hidden=$("ftog").hidden=model&&!DATA.length;document.body.classList.toggle("filtering",!$("filters").hidden&&$("filters").classList.contains("open"));$("ftog").innerHTML=model?"Years"+(yrCut()?`<span class="fx"> (${esc($("y0").value)}–${esc($("y1").value)})</span>`:""):"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("ftog").classList.toggle("on",model?yrCut():set>0);yrSay();seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
@@ -2714,7 +2728,7 @@ function panel(lv,rows,all=rows,more=0){
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
   const beyond=(out?` · ${num(out)} beyond the city boundary, faded`:"")+(more?`<br>${num(more)} more within ${FEET(MARGIN)} of the city boundary.<span class="screen"> <button type="button" class="lk" id="widen" data-f="widen">Show them</button></span>`:"");
-  let h=(inPrint?"":citySays(all))+`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
+  let h=(inPrint||!all.length?"":`<h2 class="vname">Recorded crashes</h2>`+citySays(all))+`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(inWords(hi))}. ${num(rows.filter(r=>r.pk===hi).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unpick" type="button">Show every crash</button></span></div>`;
   if(hk)h+=`<div class="picked"><b>Picked:</b> ${esc(hkName)}. ${num(rows.filter(r=>hk.has(r)).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unkind" type="button">Show every crash</button></span></div>`;

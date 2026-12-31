@@ -62,7 +62,10 @@ def test_each_map_marks_itself_and_the_other_ones_corners() -> None:
 
 def test_the_walking_page_speaks_of_pedestrians() -> None:
     walk = _page(True, {"risk": [], "unusual": []})
-    assert '<h1 id="title">Pedestrian crashes, ' in walk and "walking_model.md" in walk
+    assert (
+        '<h1 id="title"><span class="tv">Pedestrian crashes, </span>' in walk
+        and "walking_model.md" in walk
+    )
     prose = walk.replace("bike-safety-ca", "").replace("Biking: bike", "")
     assert not re.search(r"\b[Bb]ike (crash|injur)|\b[Cc]yclist", prose)
 

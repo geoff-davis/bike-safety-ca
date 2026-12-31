@@ -68,9 +68,9 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
     In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. A small gray check mark on a circle means a street change is on record there: click it for the intersection's card, which says when. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. The button that counts its crashes (**See the 6 crashes**) goes to the collision diagrams.
 
 4. Click an intersection on either list for its card. On **Stand-out** it compares the crashes there with the number at similar intersections. On **Risky** it gives our estimate. Where some of the crashes happened the same way, it names the most common way and how many there were. **Worth looking at** gives a kind of fix to consider for that pattern, the same as on the city's page, where there is one. The card also lists any street change we know of. **See the crash**, or **See the 6 crashes**, shows them on the map. **See this corner's page** opens the intersection's own page, with biking and walking together, where it has one. Choosing another view closes the card. **Know of a change here?** is for telling us about one we have missed.
+5. If the city has route maps, open one and look at the same place under **Priority places**.
 
 On a computer or tablet, **Layers** also holds the choice of background map: our built-in streets or OpenStreetMap. On a phone, both are in the button with the stacked sheets, at the top right of the map.
-5. If the city has route maps, open one and look at the same place under **Where routes meet traffic danger**.
 
 The same kind of collision from the same direction, again and again, is what to show an engineer. A street with no crash on the map has not been shown to be safe.
 
@@ -94,21 +94,21 @@ The route maps show which streets the trips to a school would share, and where t
 The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
 
 1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools". If the study has no such list, choose **Open the route map** on its page instead.
-2. Across the top, choose **Biking**, **Walking** or **Driving**, and with **Longest trip** how long a trip may take. The map opens with **Trips** ticked under **Layers**, where a thicker line is a street that more routes share. The layers a map offers depend on how people get there.
-3. Tick **Where routes meet traffic danger**.
+2. Across the top, choose **Biking**, **Walking** or **Driving**, and with **Longest trip** how long a trip may take. The map opens at the longest trip the study counts, with **Trips** and **Priority places** ticked under **Layers**. A thicker line is a street that more routes share. The layers a map offers depend on how people get there.
+3. Look at the **Priority places**, which are on when the map opens.
 
-    ![A school's route map with the Layers box open and Where routes meet traffic danger boxed](../images/how-to/route-layers.png)
+    ![A school's route map with the Layers box open and Priority places boxed](../images/how-to/route-layers.png)
 
-    It marks the streets (S) and crossings (C) to look at first, numbered by rank, and the panel beside the map lists them, each with its reasons, such as "high traffic stress for cycling" or "no crosswalk recorded on the map". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
+    They are the streets (S) and crossings (C) to look at first, numbered by rank. The panel beside the map names the first few, and the link under them lists the rest, each with its reasons, such as "high traffic stress for cycling" or "no crosswalk recorded on the map". The city's page lists the top places for all the schools together, as priority places for walking and for biking.
 
-    ![The same map with the layer on: the streets and crossings marked on the map and listed beside it](../images/how-to/route-danger.png)
+    ![The same map with the Layers box closed: the streets and crossings marked on the map, and the first few listed beside it](../images/how-to/route-danger.png)
 
-4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
+4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better. The panel lists them under **Changes that would open new routes**, the biggest total saving first, with the same numbers as on the map.
 5. Then open the city's crash map, press **Filters**, choose **18 or under** for the cyclists and, under **More filters**, tick **school commute hours only**, and look at the same streets.
 
 The lines on a route map are potential trips. They show where trips would go if people took the routes that research says people prefer, and they are not counts of people.
 
-The streets and crossings that many routes share and that rank as priorities are where a change helps the most children. The route maps' own guide goes through every layer.
+The streets and crossings that many routes share and that rank as priority places are where a change helps the most children. The route maps' own guide goes through every layer.
 
 ## Find intersections to investigate
 
@@ -131,7 +131,7 @@ The picture shows the stand-out list, which is the one a city's page opens on. I
 3. Press **Stand-out** and read **More crashes than similar intersections**. The risky list is mostly busy intersections. The stand-out list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the risky list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. **Why here** says what its crashes have in common, when at least 3 of them, and at least 40% of those on record for it, share something. **Worth looking at** follows only where that points to something a city could check, such as how left turns are signaled. It is a prompt for an engineer, not a finding. Intersections listed on only two crashes are folded away below the rest.
 4. Press **Walking** and read the list the same way. In any list, **Page for this intersection** under a name opens that intersection's own page, with its biking and walking crashes together, what they share, how they happened, what the city's plan proposes there and a link to send us an update.
 5. Follow the link under a list to see all of those intersections on the map. Click one for its card. If crashes are on record there, choose **See the crash** or the button that counts them (**See the 6 crashes**) to show them on the map. If the same kind of collision keeps happening there, that is something to show an engineer.
-6. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them. Each one opens the route map at that place.
+6. Read the priority places for walking and for biking under **Walking and cycling routes**, if the city has them. Each one opens the route map at that place.
 
 The city page's count of crashes and the crash map's can differ by a few, because the map also shows crashes at intersections on the city boundary.
 

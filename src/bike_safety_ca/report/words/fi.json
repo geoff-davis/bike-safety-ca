@@ -494,6 +494,10 @@
   "About {1}% were at an intersection.": "Noin {1} % tapahtui risteyksessä.",
   "<p class=\"citysum\">{1}<b>{2}</b>{3}: <b>{4}</b> bike crash{5} recorded, {6}, <b>{7}</b> fatal. {8}{9}</p>": "<p class=\"citysum\">{1}<b>{2}</b>{3}: pyöräonnettomuuksia kirjattu <b>{4}</b>{5}, {6}, kuolemaan johtaneita <b>{7}</b>. {8}{9}</p>",
   "<p class=\"citysum\">{1}<b>{2}</b>: no bike crashes recorded, {3}.{4}</p>": "<p class=\"citysum\">{1}<b>{2}</b>: ei kirjattuja pyöräonnettomuuksia, {3}.{4}</p>",
+  ", bike crashes": ", pyöräonnettomuudet",
+  "<h2 class=\"vname\">Recorded crashes</h2>": "<h2 class=\"vname\">Kirjatut onnettomuudet</h2>",
+  "<span class=\"tv\">{1}</span>{2}<span class=\"tm\">, bike crashes</span>": "<span class=\"tv\">{1}</span>{2}<span class=\"tm\">, pyöräonnettomuudet</span>",
+  "Bike crashes,": "Pyöräonnettomuudet,",
   " The map also shows {1} just outside the city.": " Kartalla näkyy lisäksi {1} aivan kaupungin rajan ulkopuolella.",
   "Fatal: {1}": "Kuolemaan johtaneita: {1}"
  },
