@@ -62,6 +62,7 @@ from bike_safety_ca.site import (
     change_tips,
     city_streets,
     corner_links,
+    experimental,
     forwarding,
     layout,
     list_notes,
@@ -310,6 +311,8 @@ class Site:
     methods: Path | None = None
     # The guide to using the site (``site/how-to.md``), if there is one.
     guide: Path | None = None
+    # The Experimental page's words (``site/experimental.yaml``), if there are any.
+    experimental: Path | None = None
     # The folder of pictures those pages show (``site/images``), if there is one.
     images: Path | None = None
     # The known street redesigns (``config/streets/changes.yaml``) the city reports note.
@@ -499,6 +502,11 @@ def load(path: Path, root: Path) -> Site:
         share=share,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
+        experimental=(
+            path.parent / experimental.SOURCE
+            if (path.parent / experimental.SOURCE).is_file()
+            else None
+        ),
         images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
         changes=path.parent.parent / CHANGES if (path.parent.parent / CHANGES).is_file() else None,
         local=(
@@ -3410,15 +3418,18 @@ def _contact(contact: str) -> str:
 
 
 # The message "Request a city" opens, for the sender to edit. Only the first question needs
-# an answer: a city's maps are made from public records (``docs/adding_a_city.md``).
+# an answer: a city's maps are made from public records (``docs/adding_a_city.md``). The
+# second is what we most want to know (Geoff, 2026-12-31).
 CITY_REQUEST = """Which California city would you like added?
+
+Who would use the maps to push for safer walking and biking, and how? (It could be you.)
 
 
 The rest is optional, but helps:
 
 What is your role (city staff, school, advocate, resident)?
 
-What would you use the maps for, and is there a deadline, such as a plan update or a grant?
+Is there a deadline, such as a plan update or a grant?
 
 Which schools, stations or streets matter most?
 
@@ -3438,9 +3449,10 @@ def _request_city(contact: str) -> str:
     href = f"mailto:{contact}?subject={quote('Request a city')}&body={message}"
     return (
         f'<p id="request-a-city">Don’t see your city? <a href="{e(href)}">Request a city</a>'
-        " by email. It can be anywhere in California. Its name is all we need to start, but"
-        " more information helps: what you’d use the maps for, which places matter most, and"
-        " links to any walking, biking or safety plan. We add cities as time allows, so we can’t promise a date.</p>"
+        " by email. It can be anywhere in California. Its name is all we need to start, but what"
+        " helps most is knowing who would use the maps to push for safer walking and biking, and"
+        " how. Which places matter most and links to any plans help too. We add cities"
+        " as time allows, so we can’t promise a date.</p>"
     )
 
 
@@ -5241,6 +5253,15 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
         f'<script src="{SEARCH_SCRIPT}" defer></script>'
     )
     hero.append(_city_menu(shown))
+    if site.experimental:
+        # Said by the menu, where someone from elsewhere finds their city isn't listed
+        # (Geoff, 2026-12-31). It offers maps only once one of them can be opened.
+        ready = any(m.get("link") for m in experimental.read(site.experimental)["maps"])
+        hero.append(
+            '<p id="experimental" class="sub">This site covers the San Francisco Bay Area for now.'
+            f' We’re also exploring other places: <a href="{experimental.PAGE}">see'
+            f" {'our experimental maps' if ready else 'where, and how you can help'}</a>.</p>"
+        )
     # What the site is, its search and its menu of cities on the left; at a desktop width the
     # map of the cities and the figures sit beside them rather than under them (#315).
     bay = _bay_map(shown, feet)
@@ -6019,6 +6040,18 @@ def guide_page(site: Site) -> str:
         trail=[(title, None)],
         part="guide",
         kind="page",
+    )
+
+
+def experimental_page(site: Site) -> str:
+    """The draft maps of places outside California and what they need (``experimental.py``)."""
+    assert site.experimental is not None
+    return shell(
+        site,
+        experimental.TITLE,
+        experimental.body(experimental.read(site.experimental), site.contact),
+        depth=1,
+        trail=[(experimental.TITLE, None)],
     )
 
 
@@ -8028,6 +8061,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     page("credits/index.html", credits_page(site))
     if site.guide:
         page(GUIDE_PAGE, guide_page(site))
+    if site.experimental:
+        page(experimental.PAGE, experimental_page(site))
     if route_guide(site):
         page(MAPS_GUIDE, maps_guide_page(site))
         for address, image in _guide_pictures(site).items():
