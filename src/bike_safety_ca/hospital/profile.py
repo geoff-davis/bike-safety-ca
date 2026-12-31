@@ -42,7 +42,7 @@ import pandas as pd
 from scipy import stats
 
 from bike_safety_ca import links
-from bike_safety_ca.hospital import epicenter, population, rates
+from bike_safety_ca.hospital import disclosure, epicenter, population, rates
 from bike_safety_ca.hospital import tables as er
 from bike_safety_ca.hospital.ebike import EBIKE
 from bike_safety_ca.hospital.report import (
@@ -76,6 +76,24 @@ def joined_ages(on: bool = True) -> Iterator[None]:
         _joining.reset(token)
 
 
+_whole: ContextVar[bool] = ContextVar("whole", default=False)
+
+
+@contextmanager
+def whole_trend(on: bool = True) -> Iterator[None]:
+    """Within this block, the trends by year are for all ages together."""
+    token = _whole.set(on)
+    try:
+        yield
+    finally:
+        _whole.reset(token)
+
+
+def _broad() -> dict[str, str]:
+    """The trends' age group for each of the report's."""
+    return dict.fromkeys(BROAD, ALL) if _whole.get() else BROAD
+
+
 def _group(age: str) -> str:
     return JOINED.get(age, age) if _joining.get() else age
 
@@ -86,6 +104,7 @@ def _age_groups() -> list[str]:
 
 
 OUTCOMES = ("ed", "hosp")
+SEX_TABLE = "total_age_sex"
 TABLES = tuple(
     f"{outcome}_state_{name}"
     for name in (
@@ -105,7 +124,10 @@ TREND_TABLES = tuple(
 )
 ALL = "All ages"
 Z = float(stats.norm.ppf(0.975))
+FEWEST = 11  # the fewest people a share is given for: of fewer, it says something of each
+WIDE = 0.1  # a share whose range is at least this wide settles little
 TREND_YEARS = epicenter.YEARS
+TRENDS_BY_KIND = "state_trend_bike_cause_mech_year"
 EBIKE_CODES = 2023  # the first full year in which a record could name an e-bike
 # The trend's broad age groups, from the report's age groups.
 BROAD = {
@@ -185,6 +207,37 @@ def cells(folder: Path, name: str) -> pd.DataFrame:
     return found
 
 
+def printed(folder: Path, outcome: str, sexes: bool = True) -> dict[str, disclosure.Table]:
+    """The report's tables for one outcome, as ``disclosure`` takes them; without ``sexes``,
+    a report that leaves out its section by age and sex."""
+    manifest = json.loads((folder / er.MANIFEST).read_text())["files"]
+    tables = {}
+    for name, by in disclosure.PROFILE.items():
+        if f"{outcome}_state_{name}.csv" not in manifest or (name == SEX_TABLE and not sexes):
+            continue
+        table = cells(folder, f"{outcome}_state_{name}")
+        if "age" in table:
+            table["broad"] = table.age.map(_broad())
+        # The trends' earlier years have no other table to agree with.
+        recent = table.year.between(*STATE_YEARS) if "year" in table else True
+        table["period"] = pd.Series(recent, index=table.index).map({True: "report", False: ""})
+        more = [c for c in ("broad", "period") if c in table and c not in by]
+        tables[name] = disclosure.Table(table, [*by, *more])
+    return tables
+
+
+def leaks(folder: Path, sexes: bool = True) -> dict[str, int]:
+    """How many of the source's hidden counts the report would let a reader narrow, by table.
+    For a county, call it within ``joined_ages``, as its report is written."""
+    return {
+        f"{outcome} {name}": n
+        for outcome in OUTCOMES
+        for name, n in disclosure.narrowed(
+            printed(folder, outcome, sexes), disclosure.LINKS
+        ).items()
+    }
+
+
 def summed(found: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     """Lowest and highest total, and the number of hidden cells in it, for each group."""
     grouped = found.groupby(by) if by else found.groupby(lambda _: "all")
@@ -237,7 +290,14 @@ def share_of(part: pd.Series, rest: pd.Series) -> pd.Series:
 
     The lowest share pairs the fewest cases in the group with the most outside
     it, and its interval's lower end is taken there; the highest the reverse.
+
+    A group that could be under ``FEWEST`` people has no share ("few"), whatever it is:
+    0% or 100% of a few people would tell something of every one of them.
     """
+    if few := 0 < part["low"] + rest["low"] < FEWEST:
+        return pd.Series(
+            dict.fromkeys(("low", "high", "ci_low", "ci_high"), math.nan) | {"few": few}
+        )
     least, most = part["low"] + rest["high"], part["high"] + rest["low"]
     return pd.Series(
         {
@@ -245,6 +305,7 @@ def share_of(part: pd.Series, rest: pd.Series) -> pd.Series:
             "high": part["high"] / most if most else math.nan,
             "ci_low": _wilson(part["low"], least)[0],
             "ci_high": _wilson(part["high"], most)[1],
+            "few": False,
         }
     )
 
@@ -268,6 +329,11 @@ def _percent(low: float, high: float) -> str:
     return _span(low, high, 100, unit="%")
 
 
+def _drawn(low: float, high: float) -> str:
+    """A share as a chart says it, where none may mean no cases or too few."""
+    return "not given" if math.isnan(low) else _percent(low, high)
+
+
 def _per(low: float, high: float) -> str:
     return _span(low, high, places=1)
 
@@ -277,8 +343,14 @@ def _rate_text(figure: pd.Series) -> str:
     return f"{text} (suppressed)" if figure["suppressed"] else text
 
 
+def _rate_said(figure: pd.Series) -> str:
+    """A rate in a sentence, in whole numbers; the tables keep one decimal."""
+    text = _span(figure["low"], figure["high"])
+    return f"{text} (suppressed)" if figure["suppressed"] else text
+
+
 def _rate_point(figure: pd.Series) -> str:
-    text = _point(figure["low"], figure["high"], places=1)
+    text = _point(figure["low"], figure["high"])
     return f"{text} (suppressed)" if figure["suppressed"] else text
 
 
@@ -541,7 +613,11 @@ def _pick(
 
     Groups that could each be the end are named in the frame's own order (youngest first,
     by age), each figure with its group, and said to overlap: none is put first as if it
-    had won (#312), as where hidden counts leave the youngest ages a wide range."""
+    had won (#312), as where hidden counts leave the youngest ages a wide range.
+
+    None too where a group has too few people for a share: it could be either end."""
+    if "few" in frame and frame["few"].astype(bool).any():
+        return None
     known = frame.dropna(subset=["low", "high"])
     if known.empty:
         return None
@@ -664,7 +740,7 @@ def key_points(
     female, male = (_at(_split(rates[s], "treated"), ALL) for s in ("Female", "Male"))
     by_sex = (male["low"] / female["high"], male["high"] / female["low"])
     used = _pick(ebikes["share"], True, _share_text)
-    struck = _pick(by_age_rates, True, _rate_text)
+    struck = _pick(by_age_rates, True, _rate_said)
     teens, adults = (reach[f"{g}_share"] for g in ("teens", "adults"))
     if adults["low"] > teens["high"]:
         count = f"By count, ages {ADULTS_LABEL} had more e-bike injuries than ages {TEENS_LABEL}"
@@ -684,7 +760,7 @@ def key_points(
         ],
         "sexes": [
             f"- **Males were treated at {_times(*by_sex)} times the rate of females**, all ages "
-            f"together: {_rate_text(male)} against {_rate_text(female)} per 100,000 a year.",
+            f"together: {_rate_said(male)} against {_rate_said(female)} per 100,000 a year.",
         ],
         "vehicle": [
             _vehicle_line(vehicle),
@@ -692,7 +768,7 @@ def key_points(
         "ebike": [
             "- **No age group clearly had the largest e-bike share of injuries treated, or the "
             f"most e-bike injuries per resident**; at ages {ADULTS_LABEL}, "
-            f"{_rate_text(reach['adults_rate'])} e-bike injuries per 100,000 a year."
+            f"{_rate_said(reach['adults_rate'])} e-bike injuries per 100,000 a year."
             if not used and not struck
             else "- "
             + (
@@ -707,7 +783,7 @@ def key_points(
                 if struck
                 else "**no age group clearly had the most e-bike injuries per resident**, against "
             )
-            + f"{_rate_text(reach['adults_rate'])} at ages {ADULTS_LABEL}.",
+            + f"{_rate_said(reach['adults_rate'])} at ages {ADULTS_LABEL}.",
             f"- **{count}:** ages {ADULTS_LABEL} had {_share_text(adults)} of all e-bike "
             f"injuries treated and ages {TEENS_LABEL} {_share_text(teens)}. A group's count depends on how many people are in it as well "
             "as on their risk.",
@@ -732,15 +808,16 @@ def key_points(
 def trend_rates(
     folder: Path, residents: Path, county: str | None = None
 ) -> dict[str, dict[str, pd.DataFrame]]:
-    """Visits and admissions per 100,000 a year, by year, for four broad age groups."""
+    """Visits and admissions per 100,000 a year, by year, for four broad age groups, or
+    for all ages within ``whole_trend``."""
     everyone = _residents(residents, county)
-    everyone = everyone.assign(broad=everyone.age_group.map(BROAD))
+    everyone = everyone.assign(broad=everyone.age_group.map(_broad()))
     people = everyone.groupby(["year", "broad"]).residents.sum()
     years = range(TREND_YEARS[0], TREND_YEARS[1] + 1)
     found: dict[str, dict[str, pd.DataFrame]] = {}
     for outcome in OUTCOMES:
         counted = cells(folder, f"{outcome}_state_trend_total_year_age")
-        counted["broad"] = counted.age.map(BROAD)
+        counted["broad"] = counted.age.map(_broad())
         total = summed(counted, ["year", "broad"])
         found[outcome] = {
             group: _frame(
@@ -749,7 +826,7 @@ def trend_rates(
                     for year in years
                 }
             )
-            for group in dict.fromkeys(BROAD.values())
+            for group in dict.fromkeys(_broad().values())
         }
     return found
 
@@ -757,8 +834,8 @@ def trend_rates(
 def trend_kinds(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """By year: share of coded injuries treated with a motor vehicle involved (from the first
     year), and e-bike share (from the first full year of e-bike codes)."""
-    treated = _treated(folder, "state_trend_bike_cause_mech_year", ["year", "vehicle"])
-    kinds = _treated(folder, "state_trend_bike_cause_mech_year", ["year", "ebike"])
+    treated = _treated(folder, TRENDS_BY_KIND, ["year", "vehicle"])
+    kinds = _treated(folder, TRENDS_BY_KIND, ["year", "ebike"])
     years = range(TREND_YEARS[0], TREND_YEARS[1] + 1)
     vehicle = _frame(
         {y: share_of(_row(treated, (y, True)), _row(treated, (y, False))) for y in years}
@@ -791,17 +868,17 @@ def _table(columns: list[tuple[pd.DataFrame, Callable[[pd.Series], str]]]) -> li
 
 
 def _share_text(figure: pd.Series) -> str:
-    return _percent(figure["low"], figure["high"])
+    return "too few" if figure.get("few") else _percent(figure["low"], figure["high"])
 
 
 def _share_point(figure: pd.Series) -> str:
-    return _point(figure["low"], figure["high"], 100, unit="%")
+    return "too few" if figure.get("few") else _point(figure["low"], figure["high"], 100, unit="%")
 
 
 # Groups too close to tell apart are each given as a range, not a point, so the reader
 # sees the overlap: a wide range from hidden counts ("0 to 6%") can cover a narrow one.
 _AS_RANGE: dict[Callable[[pd.Series], str], Callable[[pd.Series], str]] = {
-    _rate_point: _rate_text,
+    _rate_point: _rate_said,
     _share_point: _share_text,
 }
 
@@ -824,7 +901,7 @@ def charts(
         "totals": draw.ranged(
             [
                 (treated, {"all": _split(everyone, "treated")}, _per, False),
-                (admitted_share, {"all": _split(everyone, "admitted")}, _percent, True),
+                (admitted_share, {"all": _split(everyone, "admitted")}, _drawn, True),
             ],
             one,
         ),
@@ -834,20 +911,20 @@ def charts(
                 (
                     admitted_share,
                     {s: _split(rates[s], "admitted") for s in SEXES},
-                    _percent,
+                    _drawn,
                     True,
                 ),
             ],
             sexes,
         ),
-        "vehicle": draw.ranged([("Motor vehicle involved", {"all": vehicle}, _percent, True)], one),
+        "vehicle": draw.ranged([("Motor vehicle involved", {"all": vehicle}, _drawn, True)], one),
         "ebike": draw.ranged(
             [
-                ("E-bike share of injuries treated", {"ebike": ebikes["share"]}, _percent, True),
+                ("E-bike share of injuries treated", {"ebike": ebikes["share"]}, _drawn, True),
                 (
                     "Motor vehicle involved",
                     {"ebike": ebikes["ebike"], "other": ebikes["other"]},
-                    _percent,
+                    _drawn,
                     True,
                 ),
             ],
@@ -858,13 +935,13 @@ def charts(
                 (
                     "Admitted: motor vehicle involved",
                     {"ebike": serious[True, True], "other": serious[False, True]},
-                    _percent,
+                    _drawn,
                     True,
                 ),
                 (
                     "Admitted: no motor vehicle",
                     {"ebike": serious[True, False], "other": serious[False, False]},
-                    _percent,
+                    _drawn,
                     True,
                 ),
             ],
@@ -910,9 +987,88 @@ def _rose(before: pd.Series, after: pd.Series) -> bool | None:
 
 def ebike_counts(folder: Path) -> dict[bool, pd.DataFrame]:
     """Coded injuries treated by year, for e-bikes (True, from ``EBIKE_CODES``) and others."""
-    kinds = _treated(folder, "state_trend_bike_cause_mech_year", ["year", "ebike"])
+    kinds = _treated(folder, TRENDS_BY_KIND, ["year", "ebike"])
     years = range(EBIKE_CODES, TREND_YEARS[1] + 1)
     return {e: _frame({y: _row(kinds, (y, e)) for y in years}) for e in (True, False)}
+
+
+def _whole_points(trends: dict[str, dict[str, pd.DataFrame]]) -> dict[str, list[str]]:
+    """The key point for the trend in visits and admissions, all ages together."""
+    first, last = TREND_YEARS
+    (ed,), (hosp,) = (trends[o].values() for o in OUTCOMES)
+    a, b = _at(ed, first), _at(ed, last)
+    lead = {True: "rose", False: "fell"}.get(_rose(a, b), "show no clear change")  # type: ignore[arg-type]
+    return {
+        "trend_rates": [
+            f"- **Over {first}–{last}, emergency visits per resident {lead}:** {_rate_said(a)} in "
+            f"{first}, {_rate_said(b)} in {last} per 100,000, all ages together. Admissions: "
+            f"{_rate_said(_at(hosp, first))} in {first}, {_rate_said(_at(hosp, last))} in {last}."
+        ]
+    }
+
+
+def _kind_points(vehicle: pd.DataFrame, counts: dict[bool, pd.DataFrame]) -> dict[str, list[str]]:
+    """Key points for the trends in motor vehicles and e-bikes."""
+    first, last = TREND_YEARS
+
+    def count_text(ebike: bool) -> str:
+        a, b = _at(counts[ebike], EBIKE_CODES), _at(counts[ebike], last)
+        return (
+            f"{_span(a['low'], a['high'])} in {EBIKE_CODES}, {_span(b['low'], b['high'])} in {last}"
+        )
+
+    ebike_ends, other_ends = (
+        (_at(counts[kind], EBIKE_CODES), _at(counts[kind], last)) for kind in (True, False)
+    )
+    # The counts by year are in the appendix table either way.
+    others = "" if _too_wide(*other_ends) else f"Other bicycles: {_change(*other_ends)}."
+    unsure = _too_wide(*ebike_ends)
+    said = (
+        f"Too few e-bike injuries to tell whether they rose or fell from {EBIKE_CODES} to {last}."
+        if unsure
+        else f"E-bike injuries treated, {EBIKE_CODES} to {last}: {_change(*ebike_ends)}."
+    )
+    ebike_change = f"- **{f'{said} {others}'.strip()}** " + (
+        "" if unsure else f"E-bikes: {count_text(True)}. "
+    )
+    start, end = _at(vehicle, first), _at(vehicle, last)
+    # A year with no share given could be the lowest, so then none is named.
+    gaps = bool(vehicle["low"].isna().any())
+    low_year = first if gaps else int(str(_middle(vehicle).idxmin()))
+    low = _at(vehicle, low_year)
+    # Said only where hidden counts can't turn it round.
+    if math.isnan(start["low"]) or math.isnan(end["low"]):
+        lowest = (
+            f"- **Too few injuries in {first} or {last} to compare the share with a motor vehicle "
+            "involved.**"
+        )
+    elif low_year not in (first, last) and low["high"] < vehicle["low"].drop(low_year).min():
+        lowest = (
+            f"- **The share with a motor vehicle involved was lowest in {low_year}** "
+            f"({_share_text(low)}), against {_share_text(start)} in {first} and "
+            f"{_share_text(end)} in {last}."
+        )
+    else:
+        lowest = (
+            f"- **The share with a motor vehicle involved** was {_share_text(start)} in {first} "
+            f"and {_share_text(end)} in {last}"
+            + (
+                f", and lower in {low_year} ({_share_text(low)})."
+                if low["high"] < min(start["low"], end["low"])
+                else "."
+            )
+        )
+    return {
+        "trend_vehicle": [
+            lowest,
+            f"{ebike_change}Other bicycles: {count_text(False)}."
+            + (
+                ""
+                if unsure
+                else " Part of a rise in e-bike injuries may be coders taking up the new code."
+            ),
+        ],
+    }
 
 
 def trend_points(
@@ -928,6 +1084,8 @@ def trend_points(
     def growth(frame: pd.DataFrame, start: int) -> float:
         return float(_middle(frame).loc[last] / _middle(frame).loc[start])
 
+    if len(ed) == 1:
+        return _whole_points(trends) | _kind_points(vehicle, counts)
     most = max(ed, key=lambda g: growth(ed[g], first))
     since = sorted(ed, key=lambda g: growth(ed[g], before), reverse=True)
 
@@ -952,51 +1110,47 @@ def trend_points(
 
     def ed_text(group: str, start: int) -> str:
         a, b = _at(ed[group], start), _at(ed[group], last)
-        return f"{_rate_text(a)} in {start}, {_rate_text(b)} in {last} ({_change(a, b)})"
+        return f"{_rate_said(a)} in {start}, {_rate_said(b)} in {last} ({_change(a, b)})"
 
-    low_year = int(str(_middle(vehicle).idxmin()))  # a year
-
-    def count_text(ebike: bool) -> str:
-        a, b = _at(counts[ebike], EBIKE_CODES), _at(counts[ebike], last)
-        return (
-            f"{_span(a['low'], a['high'])} in {EBIKE_CODES}, {_span(b['low'], b['high'])} in {last}"
-        )
-
-    ebike_ends, other_ends = (
-        (_at(counts[kind], EBIKE_CODES), _at(counts[kind], last)) for kind in (True, False)
-    )
-    # The counts by year are in the appendix table either way.
-    others = "" if _too_wide(*other_ends) else f"Other bicycles: {_change(*other_ends)}."
-    unsure = _too_wide(*ebike_ends)
-    said = (
-        f"Too few e-bike injuries to tell whether they rose or fell from {EBIKE_CODES} to {last}."
-        if unsure
-        else f"E-bike injuries treated, {EBIKE_CODES} to {last}: {_change(*ebike_ends)}."
-    )
-    ebike_change = f"- **{f'{said} {others}'.strip()}** " + (
-        "" if unsure else f"E-bikes: {count_text(True)}. "
-    )
     return {
         "trend_rates": [
             f"- **Over {first}–{last}, {span_lead}:** "
             f"{ed_text(most, first)} per 100,000. Their admissions: "
-            f"{_rate_text(_at(hosp[most], first))} in {first}, "
-            f"{_rate_text(_at(hosp[most], last))} in {last}.",
+            f"{_rate_said(_at(hosp[most], first))} in {first}, "
+            f"{_rate_said(_at(hosp[most], last))} in {last}.",
             f"- **From {before} to {last}, {recent_lead}:** {ed_text(since[0], before)} for "
             f"{since[0].lower()}; {ed_text(since[1], before)} for {since[1].lower()}.",
         ],
-        "trend_vehicle": [
-            f"- **The share with a motor vehicle involved was lowest in {low_year}** "
-            f"({_share_text(_at(vehicle, low_year))}), against {_share_text(_at(vehicle, first))} "
-            f"in {first} and {_share_text(_at(vehicle, last))} in {last}.",
-            f"{ebike_change}Other bicycles: {count_text(False)}."
-            + (
-                ""
-                if unsure
-                else " Part of a rise in e-bike injuries may be coders taking up the new code."
-            ),
-        ],
-    }
+    } | _kind_points(vehicle, counts)
+
+
+def unclear(folder: Path) -> set[str]:
+    """The sections in which hidden counts leave nothing to tell: "vehicle" (no age stands
+    out), "admitted" (e-bikes can't be told from other bicycles) and "trend_vehicle" (nothing
+    clearly rose or fell), each only where its ranges are wide."""
+    found = set()
+    vehicle = vehicle_by_age(folder)
+    if _ends(vehicle) == (None, None) and _wide(vehicle):
+        found.add("vehicle")
+    ratio = admission_ratio(folder)
+    if ratio is None or (ratio[0] <= 1 <= ratio[1] and ratio[1] >= 2 * ratio[0]):
+        found.add("admitted")
+    if not (folder / f"ed_{TRENDS_BY_KIND}.csv").is_file():
+        return found
+    first, last = TREND_YEARS
+    share, counts = trend_kinds(folder)[0], ebike_counts(folder)
+    ends = [(_at(share, first), _at(share, last))]
+    ends += [(_at(counts[k], EBIKE_CODES), _at(counts[k], last)) for k in (True, False)]
+    if share.loc[[first, last], "low"].isna().any():
+        return found | {"trend_vehicle"}
+    lower = share["high"].min() < min(ends[0][0]["low"], ends[0][1]["low"])
+    if not lower and all(_rose(*pair) is None for pair in ends) and _wide(share.loc[[first, last]]):
+        found.add("trend_vehicle")
+    return found
+
+
+def _wide(shares: pd.DataFrame) -> bool:
+    return bool((shares["high"] - shares["low"]).max() >= WIDE)
 
 
 def trend_section(
@@ -1008,19 +1162,22 @@ def trend_section(
     trends = trend_rates(folder, residents, county)
     vehicle_years, ebike_years = trend_kinds(folder)
     points = trend_points(trends, vehicle_years, ebike_counts(folder))
-    keys = list(dict.fromkeys(BROAD.values()))
-    colours = dict(zip(keys, (draw.FIRST, draw.SECOND, draw.THIRD, draw.FOURTH), strict=True))
+    keys = list(dict.fromkeys(_broad().values()))
+    colours = dict(zip(keys, (draw.FIRST, draw.SECOND, draw.THIRD, draw.FOURTH)))
     drawn = {
         "trend_rates": draw.lines(
             [("ED visits per 100,000", trends["ed"]), ("Admissions per 100,000", trends["hosp"])],
             colours,
         ),
-        "trend_vehicle": draw.lines(
+    }
+    # Without a share for every year there is no line to draw; the table has the rest.
+    whole = not vehicle_years["low"].isna().any()
+    if whole:
+        drawn["trend_vehicle"] = draw.lines(
             [("Motor vehicle involved", {"All ages": vehicle_years})],
             {"All ages": draw.FIRST},
             percent=True,
-        ),
-    }
+        )
     body = [
         f"## Trends, {TREND_YEARS[0]}–{TREND_YEARS[1]}",
         "",
@@ -1037,10 +1194,10 @@ def trend_section(
         "",
         *points["trend_vehicle"],
         "",
-        "<!-- chart: trend_vehicle -->",
-        "",
-        "Share of injuries treated coded as a collision with a motor vehicle in traffic, by "
-        f"year. Band: a 95% interval for chance. {CREDIT}",
+        *(["<!-- chart: trend_vehicle -->", ""] if whole else []),
+        "Share of injuries treated coded as a collision with a motor vehicle in traffic, by year."
+        + (" Band: a 95% interval for chance." if whole else "")
+        + f" {CREDIT}",
         "",
         "| Year | Motor vehicle involved | E-bike share of injuries treated |",
         "|---|---:|---:|",
@@ -1072,15 +1229,17 @@ def trend_section(
 
 
 def markdown(
-    folder: Path, residents: Path, county: str | None = None
+    folder: Path, residents: Path, county: str | None = None, sexes: bool | None = None
 ) -> tuple[str, dict[str, str]]:
-    """The report and its charts: for a ``county``, with the joined age groups."""
+    """The report and its charts: for a ``county``, with the joined age groups.  ``sexes``,
+    whether to split by age and sex, is for a caller that checks for hidden counts itself
+    (``hospital.combined``); without it the report checks, and decides."""
     with joined_ages(county is not None):
-        return _markdown(folder, residents, county)
+        return _markdown(folder, residents, county, sexes)
 
 
 def _markdown(
-    folder: Path, residents: Path, county: str | None = None
+    folder: Path, residents: Path, county: str | None = None, sexes: bool | None = None
 ) -> tuple[str, dict[str, str]]:
     """The report's Markdown and its charts (SVG), for ``pdf.write``.
 
@@ -1098,7 +1257,15 @@ def _markdown(
     vehicle = vehicle_by_age(folder)
     by_age, by_sex = ebike_figures(folder, "age"), ebike_figures(folder, "sex")
     serious = admitted(folder)
+    # Totals stay exact, so where the split by age and sex would give a hidden count away
+    # beside them, the report leaves that split out.
+    if sexes is None:
+        sexes = not leaks(folder)
+        if not sexes:
+            disclosure.refuse(leaks(folder, sexes=False))
     drawn = charts(everyone, rates, vehicle, by_age, serious)
+    if not sexes:
+        del drawn["sexes"]
     if county:
         del drawn["admitted"]
     points = key_points(
@@ -1151,15 +1318,21 @@ def _markdown(
         "in admission counts once, as an admission). Share admitted: the share of those that were "
         f"admissions. {_see('totals')} {CHART_NOTE} {CREDIT}",
         "",
-        "## Bike injuries treated in hospital, by age and sex",
-        "",
-        *points["sexes"],
-        "",
-        "<!-- chart: sexes -->",
-        "",
-        "As above, for women and men. Records with sex other than male or female, or not "
-        f"recorded, are left out: {unknown_sex(folder)}. {_see('sexes')} {CHART_NOTE} {CREDIT}",
-        "",
+        *(
+            [
+                "## Bike injuries treated in hospital, by age and sex",
+                "",
+                *points["sexes"],
+                "",
+                "<!-- chart: sexes -->",
+                "",
+                "As above, for women and men. Records with sex other than male or female, or not "
+                f"recorded, are left out: {unknown_sex(folder)}. {_see('sexes')} {CHART_NOTE} {CREDIT}",
+                "",
+            ]
+            if sexes
+            else []
+        ),
         "## How often a motor vehicle was involved, by age",
         "",
         *points["vehicle"],
@@ -1214,8 +1387,16 @@ def _markdown(
         "- **Per resident, not per ride.** There is no count of riders or miles, so a group that "
         "rides more will have more injuries per resident.",
         "- **Injuries, not visits, in the splits.** A visit coded under two causes or mechanisms "
-        "is counted under each, so the shares are of coded injuries. The rates by age and sex "
+        "is counted under each, so the shares are of coded injuries. The rates by age "
         "count each visit once.",
+        *(
+            []
+            if sexes
+            else [
+                "- **No figures by age and sex.** Beside the exact totals they would let a reader "
+                "work out counts that CDPH hides to protect patients' privacy."
+            ]
+        ),
         "- **Coding.** A record names an e-bike or a motor vehicle only if it was noted; a "
         "change in how fully these are recorded looks like a change in injuries. The e-bike "
         "share is a floor.",
@@ -1246,19 +1427,25 @@ def _markdown(
         '*Rates are per resident a year; each visit is counted once. "Suppressed" marks a '
         f"count the source hides (under 11), entered as 1 to 10. {TABLE_NOTE}* " + CREDIT,
         "",
-        _table_head("sexes"),
-        "",
-        "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
-        "Share admitted, male |",
-        "|---|---:|---:|---:|---:|",
-        *_table(
-            [(_split(rates[s], "treated"), _rate_text) for s in ("Female", "Male")]
-            + [(_split(rates[s], "admitted"), _share_text) for s in ("Female", "Male")]
+        *(
+            [
+                _table_head("sexes"),
+                "",
+                "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
+                "Share admitted, male |",
+                "|---|---:|---:|---:|---:|",
+                *_table(
+                    [(_split(rates[s], "treated"), _rate_text) for s in ("Female", "Male")]
+                    + [(_split(rates[s], "admitted"), _share_text) for s in ("Female", "Male")]
+                ),
+                "",
+                f"*Records with sex other than male or female, or not recorded, are left out. "
+                f"{TABLE_NOTE}* {CREDIT}",
+                "",
+            ]
+            if sexes
+            else []
         ),
-        "",
-        f"*Records with sex other than male or female, or not recorded, are left out. "
-        f"{TABLE_NOTE}* {CREDIT}",
-        "",
         _table_head("vehicle"),
         "",
         "| Age | All riders |",
@@ -1309,6 +1496,9 @@ def _markdown(
         "**Shares.** The lowest share pairs the fewest cases in the group with the most outside "
         "it, and the highest the reverse. A group that joins hidden and published counts is "
         "printed as a range: its published part is in the source's own table.",
+        "",
+        f'**Too few.** A share is not given for a group that could be under {FEWEST} people: "0%" '
+        'or "100%" of a few people would say something about each of them.',
         "",
         "**Chance intervals.** For a share, the 95% Wilson score interval; for a rate, the exact "
         "95% Poisson interval for its count. Each is taken at the ends of the range: the lower "

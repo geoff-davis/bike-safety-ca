@@ -341,14 +341,18 @@ def lines(
     colours: dict[str, str],
     places: int = 0,
     percent: bool = False,
+    same_scale: bool = False,
 ) -> str:
     """Figures by year as lines, one per series, each named at its right end.
 
     Each panel pairs a title with a frame per series name, indexed by year,
     with low, high, ci_low and ci_high.  The line runs through the middle of
     each year's range, with the chance interval as a pale band around it.
+    With ``same_scale`` every panel runs to the same top, so their heights compare.
     """
     years = list(next(iter(panels[0][1].values())).index)
+    if any(list(f.index) != years for _, frames in panels for f in frames.values()):
+        raise ValueError("every line needs the same years, in the same order")
     left, gap, right, top, bottom = 44, 96, 92, 26, 28
     height = 230
     width = (WIDTH - left - right - gap * (len(panels) - 1)) / len(panels)
@@ -367,7 +371,8 @@ def lines(
     ]
     for p, (title, frames) in enumerate(panels):
         start = left + p * (width + gap)
-        highest = max(float(f.ci_high.max()) for f in frames.values()) * factor
+        drawn = [f for _, each in panels for f in each.values()] if same_scale else frames.values()
+        highest = max(float(f.ci_high.max()) for f in drawn) * factor
         step = _step(highest if highest > 0 else 1.0)
         last = math.ceil(highest / step) * step or step
 
@@ -414,6 +419,48 @@ def lines(
         for at, name in sorted(ends):
             placed.append(max(at, placed[-1] + 13) if placed else at)
             parts.append(_text(x(len(years) - 1) + 10, placed[-1] + 4, name, "start", strong=True))
+    return "".join(parts) + "</svg>"
+
+
+def columns(panels: list[tuple[str, pd.Series]], labels: list[str], colours: list[str]) -> str:
+    """Counts as upright bars, one panel per title side by side, each with its own colour."""
+    left, gap, right, top, bottom = 44, 60, 10, 26, 24
+    height = 200
+    width = (WIDTH - left - right - gap * (len(panels) - 1)) / len(panels)
+    said = "; ".join(
+        f"{title}: " + ", ".join(f"{name} {n}" for name, n in zip(labels, counts))
+        for title, counts in panels
+    )
+    parts = [
+        f'<svg viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" height="{height}" role="img" '
+        f'{FONT} aria-label="{said}.">'
+    ]
+    highest = max(float(counts.max()) for _, counts in panels) or 1.0
+    step = _step(highest)
+    last = math.ceil(highest / step) * step
+    base = height - bottom
+
+    def y(value: float) -> float:
+        return top + (base - top) * (1 - value / last)
+
+    for p, ((title, counts), colour) in enumerate(zip(panels, colours)):
+        start = left + p * (width + gap)
+        parts.append(_text(start, 14, title, "start", strong=True))
+        for t in range(int(round(last / step)) + 1):
+            at = y(t * step)
+            parts.append(
+                f'<line x1="{start:.1f}" x2="{start + width:.1f}" y1="{at:.1f}" y2="{at:.1f}" '
+                f'stroke="{GRID}"/>'
+                + _text(start - 6, at + 4, _label(t * step) if t else "0", "end")
+            )
+        slot = width / len(labels)
+        for i, (name, n) in enumerate(zip(labels, counts)):
+            x = start + slot * i
+            parts.append(
+                f'<rect x="{x + slot * 0.15:.1f}" y="{y(n):.1f}" width="{slot * 0.7:.1f}" '
+                f'height="{base - y(n):.1f}" fill="{colour}"/>'
+                + _text(x + slot / 2, height - 8, name)
+            )
     return "".join(parts) + "</svg>"
 
 

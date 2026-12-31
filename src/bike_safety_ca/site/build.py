@@ -52,7 +52,7 @@ import yaml
 from bike_safety_ca import links
 from bike_safety_ca.checks import change_files, reporting, rough_change
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
-from bike_safety_ca.hospital import charts, pdf
+from bike_safety_ca.hospital import charts, combined, pdf
 from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, movement, ranking
 from bike_safety_ca.report.corner_clues import Source
@@ -4622,8 +4622,8 @@ def _hospital_section(counties: Sequence[County]) -> str:
     links = "".join(f'<li><a class="pill" href="{href}">{e(name)}</a></li>' for name, href in pills)
     return (
         '<section class="hospital" aria-labelledby="hospital">'
-        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
-        "<p>Emergency visits and hospital stays for bike injuries. Hospitals report by where"
+        f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries treated in hospital</h2>'
+        "<p>Emergency visits and hospital stays for people hurt walking and biking. Hospitals report by where"
         " patients live, so these figures are by county and statewide, not by city.</p>"
         f'<ul class="pills">{links}</ul></section>'
     )
@@ -4652,7 +4652,8 @@ HOME_TASKS = (
     (
         "find-bicycle-injury-figures",
         "Find bicycle injury figures",
-        "Emergency visits and hospital stays for bike injuries, by county and statewide.",
+        "Emergency visits and hospital stays for people hurt walking and biking, by county and"
+        " statewide.",
     ),
 )
 
@@ -5307,6 +5308,21 @@ def _injuries(place: str) -> str:
     return f"Bike injuries treated in hospital, {place}"
 
 
+def _county_title(county: County) -> str:
+    """The title of a county's hospital page: what its report covers, bike injuries alone or
+    walking and biking (``hospital.combined``)."""
+    if county.hospital and _title(county.hospital).startswith(f"{combined.TITLE}: "):
+        return f"{combined.TITLE}, {county.name}"
+    return _injuries(county.name)
+
+
+def _state_title(site: Site) -> str:
+    """The title of the state's hospital pages, as ``_county_title``."""
+    if any(_title(p).startswith(f"{combined.TITLE}: ") for p in site.state_reports):
+        return f"{combined.TITLE}, California"
+    return _injuries("California")
+
+
 # How many of each city's corners the regional page lists in each column.
 REGION_TOP = 3
 REGION_TITLE = "Cities side by side"
@@ -5399,8 +5415,12 @@ def state_page(site: Site) -> str:
         f'<li><a href="{p.name}.html">{e(_title(p))}</a> (<a href="{p.name}.pdf">PDF</a>)</li>'
         for p in site.state_reports
     )
+    title = _state_title(site)
+    what = (
+        "Bike injuries" if title == _injuries("California") else "People hurt walking and biking,"
+    )
     body = (
-        f"<h1>{e(_injuries('California'))}</h1><p>Bike injuries treated in emergency"
+        f"<h1>{e(title)}</h1><p>{what} treated in emergency"
         " departments and admitted"
         f" to hospital, statewide.</p>{_headline(site.state_reports)}<ul>{items}</ul>"
     )
@@ -5409,16 +5429,14 @@ def state_page(site: Site) -> str:
         body += (
             "<h2>By county</h2><ul>"
             + "".join(
-                f'<li><a href="../county/{k.id}/index.html">{e(_injuries(k.name))}</a></li>'
+                f'<li><a href="../county/{k.id}/index.html">{e(_county_title(k))}</a></li>'
                 for k in sorted(counties, key=lambda k: k.name)
             )
             + "</ul>"
         )
     body += f"<p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     body += _how(site, "hospital", "How these figures are made", "../")
-    return shell(
-        site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
-    )
+    return shell(site, title, body, depth=1, trail=[(title, None)])
 
 
 def _county_cities(site: Site, county: str) -> str:
@@ -6292,6 +6310,10 @@ def _heading_id(text: str) -> str:
     )
 
 
+# Marks a report that opens with its own summary (``hospital.combined``).
+OWN_LEAD = re.compile(r"<!-- lead -->")
+
+
 def _rail(sections: list[tuple[str, str]], after: str = "") -> str:
     """A page's right rail: "On this page" links to its ``sections`` (id, label), then
     ``after`` (a download button, a link to the method). A narrow screen puts it
@@ -6410,7 +6432,13 @@ def report_page(
         count=1,
     )
     body, sections = _sections(body, topic)
-    if under:  # the findings and the PDF under the title (#312)
+    own = OWN_LEAD.search(body)  # a report that opens with its own summary keeps it
+    if own:
+        link = f'<p><a class="pdf-link" href="{e(printed)}">Download this report (PDF)</a></p>'
+        first_h2 = re.search(r"<h2 id=", body)
+        at = first_h2.start() if first_h2 else len(body)
+        body = body[:at] + link + body[at:]
+    elif under:  # the findings and the PDF under the title (#312)
         line = f'<p class="place">{under}</p>'
         body = body.replace(line, line + _report_lead(body, under, printed), 1)
     how = (  # the site's method page, not part of the printed report
@@ -6431,7 +6459,8 @@ def report_page(
     )
     first = re.search(r"<h2 id=", body)
     body = body[: first.start()] + in_text + body[first.start() :] if first else body + in_text
-    described = _described(body)
+    # The summary, where the report opens with one, says more than the place under the title.
+    described = _described(body[own.end() :] if (own := OWN_LEAD.search(body)) else body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -7880,7 +7909,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                     county.hospital,
                     depth=2,
                     printed=county_pdf(county),
-                    trail=[(_injuries(county.name), None)],
+                    trail=[(_county_title(county), None)],
                     cities=_county_cities(site, county.id),
                 ),
             )
@@ -7895,7 +7924,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 stem,
                 depth=1,
                 printed=f"{stem.name}.pdf",
-                trail=[(_injuries("California"), "index.html"), (_title(stem), None)],
+                trail=[(_state_title(site), "index.html"), (_title(stem), None)],
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")

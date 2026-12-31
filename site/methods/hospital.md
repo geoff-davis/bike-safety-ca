@@ -34,6 +34,20 @@ Since October 2022, the diagnosis codes hospitals use can name an **electric (as
 
 EpiCenter counts a visit once under each cause it is coded with, so a table split by cause adds up to a little more than the number of visits. CDPH confirmed this in November 2026. Where the pages give rates, they use EpiCenter's tables of unique visits, which count each visit once. Where they split by cause, such as e-bike or motor vehicle, the figures are shares of coded injuries.
 
+## Pages that also cover walking
+
+The county pages and the state page also show people hurt while walking. Walking and biking are shown side by side and never added together.
+
+- **Hospital figures for pedestrians** come from EpiCenter's group "MVT-Pedestrian": people on foot hit by a motor vehicle in traffic. The rates by age and by race and ethnicity also include "Pedestrian, Other", such as driveway and parking-lot crashes, because EpiCenter's county tables for those were taken with both groups together. EpiCenter counts people on scooters, skateboards and wheelchairs as pedestrians.
+- **Two places of counting.** Figures are given for people who live in the county, and for people treated at hospitals in it.
+- **Police figures** come from the California Crash Reporting System (CCRS), for crashes in the county from 2022 to 2024. A person counts if the report says they were hurt or killed while walking or cycling and a motor vehicle was involved. Crashes with only property damage are left out. A crash with more than one report is counted once, from the report that replaced the others. People killed are counted separately from people hurt.
+- **Cities with missing reports** are marked, using the same check as the city pages.
+- **City rates** are people police recorded as hurt or killed per 100,000 residents a year. Residents are the Census Bureau's 2024 city estimates, averaged over the three years. A city has no rate if police reports appear to be missing, or if fewer than 20 people were hurt.
+- **Rates by race and ethnicity** are given only for groups with no hidden counts and at least 50 cases in two years. They come with the 95% range for chance. The counts are not shown. Residents are from the Census Bureau's 2024 county estimates.
+- **What cities could do** lists a step only where that county's figures support it. Each suggested street change or program has a link to a source we opened and read, and one without a source is left out. Steps that only gather information say so.
+
+Police and hospital figures are never combined, and one is not used to correct the other.
+
 ## Why the figures are by county and statewide, not by city
 
 EpiCenter's smallest area is the county, and the county is where the patient **lives**, not where the crash happened. The records have no city, ZIP code, street or crash location. So the site can show hospital figures for a county, such as Santa Clara County or San Francisco County, and for all of California, but not for a single city or intersection.
@@ -42,7 +56,7 @@ EpiCenter's smallest area is the county, and the county is where the patient **l
 
 A rate is a count divided by the residents of the same county (or the whole state), age group and years, given per 100,000 residents a year.
 
-The county and state pages cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
+The rates by age and the sections about biking alone, except the trends, cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The yearly averages near the top of the county and state pages cover 2022–2024. For the rates, the two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
 
 The pages show:
 
@@ -61,7 +75,8 @@ The pages follow these rules:
 - A hidden count enters every calculation as "a whole number from 1 to 10". The result is a range: the lowest and highest values the published and hidden counts allow. Ranges are rounded outwards, so the page never claims more than is known.
 - A hidden count is **never** worked out by subtracting other figures from a total, and no single stand-in number (such as 5) is ever used in its place.
 - If a total that must be exact, such as visits in a year, contains a hidden cell, the report stops instead of treating the blank as zero.
-- No count under 11 is published.
+- No count under 11 is published, and no share of a group that could be under 11 people: "0%" or "100%" of a few people would say something about each of them.
+- Totals are exact. Beside an exact total, a detailed split can let a reader work out a hidden count. Before a county or state report is written, a check takes every printed figure as known exactly and finds the lowest and highest each hidden count could be. If any has fewer than five possible values left, the report leaves out its figures by age and sex, and if needed one age from its split by motor vehicle. If that is not enough, it is not written.
 
 ## Intervals and uncertainty
 
@@ -70,7 +85,7 @@ Counts go up and down by chance even when the underlying risk is steady. The cha
 - **Bars**: the figure itself, with a paler end where hidden counts leave a range.
 - **Thin lines**: a 95% interval for chance, treating 2023–2024 as one draw of the underlying risk. For rates this is the exact Poisson interval. For shares (such as the share admitted) it is the Wilson interval. Each runs from the lowest to the highest count the hidden cells allow.
 
-Ranges in the tables cover hidden counts only, not chance. A narrow range is not a precise finding. Neither kind of uncertainty covers differences in how hospitals code injuries.
+Ranges in the tables come from hidden counts, and do not cover chance. A narrow range is not a precise finding. Neither kind of uncertainty covers differences in how hospitals code injuries.
 
 ## E-bikes and trends on the state page
 
