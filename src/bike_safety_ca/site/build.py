@@ -580,8 +580,25 @@ def records_partial(city: City) -> bool:
     return False
 
 
-# How many of a route study's priorities show before the fold under them.
-SHOWN = 3
+# A route study's priority places are crossings and streets, told apart by the letter their
+# tag starts with. They need different fixes and are scored on different points, so each
+# kind is listed apart, in the study's own order (Geoff, 2026-12-30).
+ROUTE_KINDS = {"C": "Crossings", "S": "Streets"}
+SHOWN = 3  # of each kind, for each mode; what a route map shows as it opens
+
+
+def top_route_places(entries: Iterable[Mapping[str, Any]], mode: str) -> dict[str, list[Any]]:
+    """The priority places of a route study shown for ``mode``, wherever the site shows only
+    the first few: by kind (``ROUTE_KINDS``), the first ``SHOWN`` of each. A kind with fewer
+    gives those alone, never made up from the other, and one with none is left out. A place
+    whose tag names no kind goes under "", last."""
+    kinds: dict[str, list[Any]] = {name: [] for name in (*ROUTE_KINDS.values(), "")}
+    for place in entries:
+        if str(place.get("mode", "")) == mode:
+            kind = kinds[ROUTE_KINDS.get(str(place.get("tag") or "")[:1], "")]
+            if len(kind) < SHOWN:
+                kind.append(place)
+    return {name: places for name, places in kinds.items() if places}
 
 
 def _priorities(
@@ -589,13 +606,13 @@ def _priorities(
     study: dict[str, Any] | None = None,
     crashes: Callable[[dict[str, Any]], str] = lambda place: "",
 ) -> list[tuple[str, str, int]]:
-    """Each mode's first ``TOP`` priority places as (mode name, list items, how many).
+    """Each mode's first priority places (``top_route_places``) as (mode name, its lists,
+    how many places are in them).
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
-    never ranked against the other.  The first ``SHOWN`` show and the rest are folded, so
-    a study does not fill a phone's screens (Geoff, 2026-12-28).  A school study's place says how many students the
-    model sends through it (``_students``), under its reason or the reason they all share,
+    never ranked against the other.  A school study's place says how many students the
+    model sends through it (``_students``), under its reason or the reason its list shares,
     then the change the study found would help there and the ``crashes`` on record.
     """
     modes = sorted(
@@ -604,31 +621,34 @@ def _priorities(
     )
     found = []
     for mode in modes:
-        chosen = [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
-        reasons = [_route_words(str(p.get("why", "")), study or {}) for p in chosen]
-        shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
-        counts = [_students(p, study or {}) for p in chosen]
-        items = [
-            f"<li><b>{_on_the_route_map(p, study or {})}</b>"
-            + (
-                ""
-                if shared or not why
-                else f'<span class="sub">{e(why[:1].upper() + why[1:])}</span>'
-            )
-            + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
-            + _under(_found_to_help(p, study or {}))
-            + _under(crashes(p))
-            + "</li>"
-            for p, why, n in zip(chosen, reasons, counts, strict=True)
-        ]
-        listed = f"<ol>{''.join(items[:SHOWN])}</ol>"
-        if rest := items[SHOWN:]:
-            listed += _fold(
-                f"Show {len(rest)} more", f'<ol start="{SHOWN + 1}">{"".join(rest)}</ol>'
-            )
-        said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
-        found.append((MODES.get(mode, mode.capitalize() or "Other"), said + listed, len(chosen)))
+        kinds = top_route_places(entries, mode)
+        lists = "".join(
+            (f"<h4>{e(kind)}</h4>" if kind else "") + _priority_list(chosen, study or {}, crashes)
+            for kind, chosen in kinds.items()
+        )
+        n = sum(map(len, kinds.values()))
+        found.append((MODES.get(mode, mode.capitalize() or "Other"), lists, n))
     return found
+
+
+def _priority_list(
+    chosen: list[dict[str, Any]], study: dict[str, Any], crashes: Callable[[dict[str, Any]], str]
+) -> str:
+    """One kind's priority places for one mode, in order (``_priorities``)."""
+    reasons = [_route_words(str(p.get("why", "")), study) for p in chosen]
+    shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
+    counts = [_students(p, study) for p in chosen]
+    items = "".join(
+        f"<li><b>{_on_the_route_map(p, study)}</b>"
+        + ("" if shared or not why else f'<span class="sub">{e(why[:1].upper() + why[1:])}</span>')
+        + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
+        + _under(_found_to_help(p, study))
+        + _under(crashes(p))
+        + "</li>"
+        for p, why, n in zip(chosen, reasons, counts, strict=True)
+    )
+    said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
+    return f"{said}<ol>{items}</ol>"
 
 
 def _found_to_help(place: dict[str, Any], study: dict[str, Any]) -> str:
