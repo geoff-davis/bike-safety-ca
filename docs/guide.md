@@ -784,6 +784,10 @@ is; the Biking and Walking switch says whose crashes they are (a map without
 the switch says so beside the name). A phone's heading and a print still name
 the view, as do the browser's tab and a shared link's preview.
 
+A pop-up opened from a mark beside the open key steps to the key's right, with
+its tip still on its mark, and the map slides if that is not enough
+(`clearKey` in the page's script). The key stays as the reader left it.
+
 The side panel opens with one sentence on all the crashes the filters keep (how
 many, in which years, fatal and serious apart, and the share at intersections:
 `citySays` in the page's script). Below it are the crashes in view, the five

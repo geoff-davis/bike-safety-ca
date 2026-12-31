@@ -2049,6 +2049,37 @@ def test_a_map_published_on_the_site_keeps_the_site_s_name_in_its_tab() -> None:
     assert not any("Example site" in heading for _tab, heading in found)
 
 
+def test_a_pop_up_beside_the_key_steps_clear_of_it() -> None:
+    """How far a pop-up steps sideways, its tip still on its mark, and how far the map slides
+    for the rest; nothing where the two do not meet or there is no room beside the key."""
+    box = "({left:l,right:l+W,top:t,bottom:t+150,width:W})"
+    found = _node(
+        _page_script([AWAY]),
+        f"const stepOf=(l,t,W,edge)=>pastKey({box},{{left:10,right:250,top:180,bottom:700}},edge,190);"
+        "console.log(JSON.stringify([stepOf(200,200,400,880),stepOf(20,200,400,880),"
+        "stepOf(200,10,400,880),stepOf(260,200,400,880),stepOf(200,200,400,600)]))",
+    )
+    assert found == [[58, 0], [190, 48], None, None, None]
+
+
+def test_a_pop_up_opened_from_the_list_leaves_the_map_where_it_is() -> None:
+    """It was placed beside the panels as it opened; a slide would change the list under the
+    pointer. One opened from its mark still steps clear."""
+    moved = _node(
+        _page_script([AWAY]),
+        "L_.point=o=>o;const box=(l,r)=>({left:l,right:r,top:200,bottom:350,width:r-l});let went=[];"
+        "globalThis.innerWidth=1280;byId('map').getBoundingClientRect=()=>box(0,900);"
+        "lg.getContainer=()=>({getBoundingClientRect:()=>box(10,250)});map.panBy=by=>went.push(by);"
+        "const pop=spot=>{const el={offsetWidth:400,querySelector:q=>q.includes('wrapper')"
+        "?{getBoundingClientRect:()=>box(20,420)}:{style:{}}};"
+        "return {spot,options:{offset:{x:0,y:7}},getElement:()=>el,update(){}};};"
+        "const out=[];for(const spot of [undefined,{lat:1,lon:1}]){went=[];openPop=pop(spot);"
+        "clearKey(openPop);out.push([went.length,openPop.off0!==undefined]);}"
+        "console.log(JSON.stringify(out))",
+    )
+    assert moved == [[1, True], [0, False]]
+
+
 def test_the_header_holds_still_from_view_to_view() -> None:
     # The count's room does not depend on its words, and Filters is as wide as Years.
     assert "@media screen and (min-width:761px){#count{flex:1 1 40em;" in TEMPLATE
