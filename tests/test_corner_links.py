@@ -157,3 +157,35 @@ def test_two_corners_at_one_place_keep_the_first() -> None:
     assert corner_links.table([A, A | {"slug": "other"}], "corner") == {
         "34.050000,-118.050000": "corner/a-b/index.html"
     }
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_card_says_what_is_worth_looking_at_for_its_own_list(tmp_path: Path) -> None:
+    """Under "Most common", or ahead of the students' line with none; once, and drawn again
+    with the card; nothing for a corner off the list or with no suggestion; no page needed."""
+    page = tmp_path / "crash-map.html"
+    page.write_text(f"<html><body>{CARDS}</body></html>")
+    place = "34.050000,-118.050000"
+    look = {"unusual": {place: "<b>Worth</b> odd"}, "risk": {place: "risky </script>"}}
+    assert corner_links.add(page, {}, look) == 0
+    assert "risky <\\/script>" in page.read_text()
+    script = page.read_text().split("<script>")[-1].split("</script>")[0]
+    run = """
+    const SIX=new Map([["34.05000,-118.05000","34.050000,-118.050000"]]);
+    const card=(tag,most,key="34.05000,-118.05000")=>{const put=[];let wl=null;
+      const c={dataset:{card:key},children:[{tagName:"H3",textContent:"Most common: no"},
+        ...(most?[{tagName:"P",textContent:"Most common: x",after(q){wl=q;put.push("most",q.innerHTML);}}]:[])]};
+      const n={append(){},querySelector:q=>({".card":c,".cwhere":{textContent:tag},".wl":wl,
+        ".stu":{before(q){wl=q;put.push("stu",q.innerHTML);}}})[q]||null};
+      const p={options:{},_map:1,_contentNode:n,on(e,f){this.f=f;},update(){}};
+      map.open({popup:p});p.f();return put;};
+    """
+    then = """console.log(JSON.stringify([card("Stand-out, #1 of 3",1),card("Risky, #2 of 3",0),
+      card("Not on the Risky list",1),card("Stand-out, #1 of 3",1,"34.06000,-118.05000")]));"""
+    assert NODE
+    done = subprocess.run(
+        [NODE, "-e", STAND_IN + run + script + then], capture_output=True, text=True, check=True
+    )
+    odd, risky, *none = json.loads(done.stdout)
+    assert odd == ["most", "<b>Worth</b> odd"] and risky == ["stu", "risky </script>"]
+    assert none == [[], []]

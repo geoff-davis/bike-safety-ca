@@ -785,7 +785,8 @@ full length; a row that leads to a place on the map brings the map back into
 view. On such a screen the header keeps the title, the biking and walking
 switch, the views and Filters. Search, Copy link and Print wait behind one
 button, which is open when the address looks for a street (`find=`), and the
-marks that Layers offers are in the map's own layers button. A button on the
+marks that Layers offers are in the map's own layers button, with the choice of
+background map (on a wider screen that choice is in the Layers menu too). A button on the
 map gives it the whole screen (`body.maxed`); the same button or Escape puts
 everything back. Up to 480 pixels the lists are a sheet over the foot of the
 map with three places: its handle and one line, a peek, and the full height
@@ -891,7 +892,13 @@ ranking's corners in the city, the ranking's years, Benjamini-Hochberg at a 10%
 false discovery rate). Each has a green diamond, on by default in the view of
 more crashes than similar intersections and offered in the Layers menu on the
 others. That view's list ends with a table of them, and the pop-up of a corner
-in that list names its kind. "See these
+in that list names its kind. Each of the two lists opens with one line and its
+first ten rows; "How this list is made", under them, unfolds the rest of the
+explanation. A small gray check mark on a stand-out corner's circle or ring is a
+street change on record (`TICK` in the page's script): a tap on it opens the
+corner's pop-up. The site build adds a "Worth looking at" line to a listed
+corner's card, the same words as its row on the city page (`worth_looking` in
+`site/build.py`). "See these
 crashes" in a pop-up or the table opens the corner's crashes with the ones of
 that kind picked out and the rest drawn faint, until the filters or the view
 change.

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 SAY = "See this corner’s page"
@@ -45,7 +46,14 @@ HOOK = (
     "w=n.querySelector('.pm')&&s&&s.getLatLng&&s.getLatLng();"
     "return c?c.dataset.card:p.options.corner||s&&s.corner||"
     "(o&&typeof SITE!=='undefined'&&SITE[o.i]===o?at(o.lat,o.lon):a?a.dataset.see:k?k.lat+','+k.lon:w?w.lat+','+w.lng:'');},"
-    "put=p=>{const n=p._contentNode;if(!n||n.querySelector('.cpg'))return false;const key=keyOf(p,n),to=key&&find(key,!!n.querySelector('.pm')&&!n.querySelector('a[data-kind]'));if(!to)return false;"
+    "put=p=>{const n=p._contentNode;return n?[worth(n),link(p,n)].some(Boolean):false;},"
+    # What is worth looking at, on a listed corner's card, for the list the card is of.
+    "worth=n=>{const c=n.querySelector('.card'),w=c&&n.querySelector('.cwhere'),l=w&&/^\\s*(Stand-out|Risky),/.exec(w.textContent),"
+    "six=l&&typeof SIX!=='undefined'&&SIX.get(c.dataset.card),h=six&&(T.look[l[1]==='Risky'?'risk':'unusual']||{})[six];"
+    "if(!h||n.querySelector('.wl'))return false;const q=document.createElement('p'),stu=n.querySelector('.stu'),"
+    "most=[...c.children].find(x=>x.tagName==='P'&&/^Most common:/.test(x.textContent));"
+    "q.className='wl';q.innerHTML=h;if(most)most.after(q);else if(stu)stu.before(q);else c.append(q);return true;},"
+    "link=(p,n)=>{if(n.querySelector('.cpg'))return false;const key=keyOf(p,n),to=key&&find(key,!!n.querySelector('.pm')&&!n.querySelector('a[data-kind]'));if(!to)return false;"
     "const l=document.createElement('div'),a=document.createElement('a'),go=n.querySelector('.card .go'),"
     "name=(n.querySelector('.cn')||n.querySelector('b')||{}).textContent;"
     "l.className='cpg';a.href=to;a.textContent=T.say;if(name)a.setAttribute('aria-label',T.label.replace('{name}',()=>name));"
@@ -67,16 +75,25 @@ def table(corners: Iterable[Mapping[str, Any]], folder: str) -> dict[str, str]:
     return found
 
 
-def add(crash_map: Path, pages: Mapping[str, str]) -> int:
+def add(
+    crash_map: Path,
+    pages: Mapping[str, str],
+    look: Mapping[str, Mapping[str, str]] = MappingProxyType({}),
+) -> int:
     """Give a published crash map the links to ``pages`` (``table``); returns how many it
-    holds. The page is left as it was for a city with none, or a map drawn before the cards."""
+    holds. ``look``: for each of the map's lists ("unusual", "risk"), what the city page says
+    is worth looking at (HTML) by a corner's place to six decimals (``build.worth_looking``),
+    a line on its card. The page is left as it was for a city with none, or a map drawn before the cards."""
     text = crash_map.read_text()
-    if not pages or "function cornerCard(" not in text:
+    if not (pages or any(look.values())) or "function cornerCard(" not in text:
         return 0
     end = text.rfind("</body>")
     if end < 0:
         raise ValueError(f"{crash_map}: no </body> to add the corner pages' links before")
     # "</" would end the script early, wherever a name brought it.
-    held = json.dumps({"say": SAY, "label": LABEL, "at": pages}, ensure_ascii=False)
+    held = json.dumps(
+        {"say": SAY, "label": LABEL, "at": pages, "look": {k: dict(v) for k, v in look.items()}},
+        ensure_ascii=False,
+    )
     crash_map.write_text(text[:end] + HOOK % held.replace("</", "<\\/") + text[end:])
     return len(pages)

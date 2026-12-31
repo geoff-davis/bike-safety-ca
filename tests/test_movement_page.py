@@ -75,7 +75,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","aboutrk","aboutun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","yrs","yrsay","yrgo","more","moretog","morebox","skipmap","said",
   "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
@@ -857,10 +857,10 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
     assert "More crashes than similar intersections: 2" in seen["panel"]
-    assert (
-        "more bike crashes on record in 2019–2024 than a similar intersection would usually have"
-        in seen["panel"]
-    )
+    assert "Each has more bike crashes than a similar intersection" in seen["panel"]
+    # What the circles are and how the list was made is folded under it (``about``).
+    assert "How this list is made" in seen["panel"]
+    assert "more bike crashes on record in 2019–2024" not in seen["panel"]
     # Redesign: No. · Corner · Recorded · Typical; what the crashes share is in the pop-up.
     assert seen["panel"].index("1 , hard to explain by chance A / B 3 0.4") < seen["panel"].index(
         "2 C / D 2 under 0.1"
@@ -1013,7 +1013,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
         '$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso()'
         in template
     )
-    assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
+    assert '<div class="note screen">${UNNOTE}</div>`)}${kindsTable()}`' in template
     assert template.count('<div class="note">${UNNOTE}</div>') == 0
 
 
@@ -2061,7 +2061,8 @@ def test_the_risk_view_says_what_its_circles_are_once() -> None:
     found = _node(
         LAYERS,
         _page_script([AWAY], ranked=RANKED, circles=circles),
-        "T_.set('view','risk');console.log(JSON.stringify([T_.key(),T_.panel()]));",
+        "T_.set('view','risk');T_.ids.aboutrk.onclick();"
+        "console.log(JSON.stringify([T_.key(),T_.panel()]));",
     )
     key, panel = found
     assert "Expected bike crashes per 10 years" in key and "Outlined and numbered: the top" in key
@@ -3959,9 +3960,9 @@ def test_the_police_reporting_warning_is_at_the_top_of_the_panel_in_every_view()
     )
 
 
-def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
-    # Redesign: Rank · Corner · Recorded · Expected, the top five and "Show all 7", which
-    # gives the focus to the sixth row; the unusual corners likewise. On paper, every row.
+def test_the_corner_tables_show_ten_rows_then_all_of_them() -> None:
+    # Redesign: Rank · Corner · Recorded · Expected, the top ten and "Show all 12", which
+    # gives the focus to the eleventh row; the unusual corners likewise. On paper, every row.
     ranked = [
         {
             "r": i,
@@ -3969,11 +3970,11 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
             "n": f"K{i} / L",
             "lat": 34.05 + i / 1000,
             "lon": -118.05,
-            "o": 8 - i,
-            "e": None if i == 7 else round(3 - i / 4, 1),
+            "o": 13 - i,
+            "e": None if i == 12 else round(3 - i / 4, 1),
             "w": "why",
         }
-        for i in range(1, 8)
+        for i in range(1, 13)
     ]
     corners = {
         "y": "2019–2024",
@@ -3985,10 +3986,10 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
                 "lat": 34.05 + i / 1000,
                 "x": 2 - i / 10,
                 "v": i < 3,
-                "o": 9 - i,
-                "t": 0.03 if i == 6 else 0.5,
+                "o": 14 - i,
+                "t": 0.03 if i == 11 else 0.5,
             }
-            for i in range(1, 7)
+            for i in range(1, 12)
         ],
     }
     found = _node(
@@ -4002,15 +4003,24 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
     )
     few, every, opened, again, closed, unusual, markup, unopened, paper = found
     assert "Rank Intersection Recorded Expected" in few
-    assert "K5 / L 3 1.8" in few and "K6 / L" not in few and "Show all 7" in few
-    assert "K7 / L 1 –" in every and "Show the first 5" in every  # no estimate: a dash
-    assert opened == "rk:6" and closed == "allrk" and again == few
-    assert "No. Intersection Recorded Similar intersection" in unusual and "U6 / V" not in unusual
-    assert "Show all 6" in unusual and unopened == "un:6"
+    assert "K10 / L 3 0.5" in few and "K11 / L" not in few and "Show all 12" in few
+    assert "K12 / L 1 –" in every and "Show the first 10" in every  # no estimate: a dash
+    assert opened == "rk:11" and closed == "allrk" and again == few
+    assert "No. Intersection Recorded Similar intersection" in unusual and "U11 / V" not in unusual
+    assert "Show all 11" in unusual and unopened == "un:11"
     # The badge is the circle's colour: dark purple with a white number, light with ink.
     assert '<span class="badge" style="background:#54278f;color:#fff">1</span>' in markup
     assert '<span class="badge" style="background:#bcb4dd;color:var(--ink)">3</span>' in markup
-    assert "K7 / L" in paper and "Show all" not in paper and "Show the first" not in paper
+    assert (
+        "K10 / L" in paper
+        and "and 2 more, on the map." in paper
+        and "Show all" not in paper
+        and "Show the first" not in paper
+    )
+    # What the list is and how it was made is folded under it; the line over it stays.
+    assert "Where our crash model expects the most bike crashes" in few
+    assert "How this list is made" in few and "Tested on later years" not in few
+    assert few.index("K10 / L") < few.index("How this list is made")
 
 
 def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
@@ -4042,7 +4052,7 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     )
     risk, unusual = found
     assert '<div class="tw"><table>' in risk and "Rank in area" not in risk
-    assert '<td class="n">1<span class="sub">11 in area</span></td>' in risk
+    assert '<td class="n">1<span class="sub">#11 in the wider area</span></td>' in risk
     assert "U1 2 under 0.1" in unusual
     assert "Show the top 50" in unusual and "Show all" not in unusual
 
@@ -6947,3 +6957,48 @@ def test_the_years_choose_the_crashes_drawn_in_the_model_s_views() -> None:
     assert gray["paper"] == "crashes drawn: 2021–2023 only"
     assert (found["grayAll"]["dots"], found["grayNone"]["dots"]) == (2, 0)
     assert {found[k]["ranked"] for k in ("off", "cut", "bad")} == {len(RANKED)}
+
+
+def test_a_tick_opens_its_own_corner_and_paper_explains_it() -> None:
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            ODD | {"c": 1, "n": "Own / V", "o": 6, "t": 0.5},
+            ODD | {"c": 2, "si": 8, "n": "Near / V", "lat": 34.0502, "x": 3.0, "o": 9, "t": 0.5},
+        ],
+    }
+    changed = [
+        {
+            "n": "Own / V",
+            "lat": 34.05,
+            "lon": -118.05,
+            "s": "noted",
+            "m": "2022-05",
+            "t": "Changed: a signal.",
+        }
+    ]
+    script = _page_script([AWAY], unusual=corners, changed=changed)
+    assert "/*?switch*/" not in script and "HERE6" in script
+    # The ticks lie over the rings of the corners round them, which would take the tap.
+    assert 'L_.marker(ll,{pane:"marks",zIndexOffset:1e5,' in script
+    opened, key, six = _node(
+        LAYERS,
+        script,
+        "T_.set('view','unusual');for(const v of [...marked])marked.delete(v);{const out=[];"
+        "for(const [k,c] of unAt){c._map=map;c.openPopup=()=>out.push(k);c.getLatLng=()=>k===at(34.05,-118.05)?"
+        "{lat:0,lng:0}:{lat:1,lng:1};c.getRadius=()=>k===at(34.05,-118.05)?5:40;}"
+        "const px=map.latLngToContainerPoint;map.latLngToContainerPoint=ll=>ll.lat===0?{x:0,y:0}:"
+        "ll.lat===1?{x:10,y:10}:ll.lat===2?{x:4,y:4}:{x:20,y:4};"
+        # Two ticks 16 px apart: the room of either can lie over the other, so each is tapped by way of
+        # its neighbor's marker; then a tap beside both.
+        "const A=at(34.05,-118.05),B=at(34.0502,-118.05);ticks.length=0;"
+        "ticks.push([A,{lat:2,lng:2}],[B,{lat:3,lng:3}]);const tap=(x,y,key)=>"
+        "tickOpen({originalEvent:{x,y},containerPoint:{x:4,y:4}},CHANGED[0],key);map.mouseEventToContainerPoint=e=>e;tap(4,4,B);tap(20,4,A);tap(12,14,A);"
+        "map.latLngToContainerPoint=px;inPrint=true;"
+        "console.log(JSON.stringify([out,mkAlso(),SIX.get(at(34.05,-118.05))]));}",
+    )
+    assert opened == ["34.05000,-118.05000", "34.05020,-118.05000", "34.05020,-118.05000"]
+    # The tick is explained on paper with nothing else drawn over the view.
+    assert "A street change is on record" in key
+    # A map without the biking and walking switch knows its corners to six decimals too.
+    assert six == "34.050000,-118.050000"
