@@ -30,6 +30,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypeGuard
 
+from bike_safety_ca.hospital import combined
 from bike_safety_ca.report import movement, ranking
 from bike_safety_ca.site import (
     build,
@@ -119,7 +120,7 @@ class Hospital:
     """The county's bike injuries treated in hospital (its report's own tables)."""
 
     county: str
-    years: str  # as the report's title gives them, such as 2023–2024
+    years: str  # the years the rates are for, such as 2023–2024
     all_ages: tuple[float, float]  # visits and admissions per 100,000 a year, low and high
     by_age: tuple[tuple[str, float, float], ...]  # age, low, high
     # The most any age group's share with a motor vehicle involved can be, in percent.
@@ -548,6 +549,8 @@ ROW = re.compile(r"^\|(.*)\|\s*$")
 # else is a figure the report does not have.
 RANGE = re.compile(r"^\s*([\d,]+(?:\.\d+)?)%?(?:\s+to\s+([\d,]+(?:\.\d+)?))?%?\s*$")
 TITLE_YEARS = re.compile(r"^#\s.*?,\s*(\d{4}(?:–\d{4})?)\s*$", re.M)
+# A report of walking and biking has other years in its title than its bicycle rates cover.
+BIKE_YEARS = re.compile(rf"{combined.BIKE_ONLY}(\d{{4}}(?:–\d{{4}})?)")
 
 
 def _table(text: str, anchor: str) -> list[list[str]]:
@@ -584,7 +587,8 @@ def hospital(county: build.County) -> Hospital | None:
     if not path.is_file():
         return None
     text = path.read_text()
-    years = TITLE_YEARS.search(text)
+    both_kinds = text.startswith(f"# {combined.TITLE}: ")
+    years = (BIKE_YEARS if both_kinds else TITLE_YEARS).search(text)
     ages: list[tuple[str, float, float]] = []
     all_ages = None
     for row in _table(text, "table-totals"):

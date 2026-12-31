@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from bike_safety_ca.hospital import combined
 from bike_safety_ca.site import build as site
 from bike_safety_ca.site import deck
 
@@ -162,6 +163,28 @@ def test_the_county_s_hospital_figures_are_read_from_its_report(tmp_path: Path) 
     assert deck.hospital(site.County("x", "X County", None)) is None
     (tmp_path / "bare.md").write_text("# Bike injuries: X County, 2023–2024\n")
     assert deck.hospital(site.County("x", "X County", tmp_path / "bare")) is None
+
+
+def test_a_walking_and_biking_report_s_rates_keep_their_own_years(tmp_path: Path) -> None:
+    """Its title gives the years of its headline figures, and its bicycle rates cover fewer."""
+    text = HOSPITAL.replace(
+        "# Bike injuries treated in hospital: Example County, 2023–2024\n",
+        f"# {combined.TITLE}: Example County, 2022–2024\n",
+    )
+    county = site.County("example", "Example County", tmp_path / "h")
+    said = (
+        f"The sections from here to “Limits” are {combined.BIKE_ONLY}2023–2024 except the trends."
+    )
+    (tmp_path / "h.md").write_text(text.replace("Text.", said))
+    h = deck.hospital(county)
+    assert h is not None and h.years == "2023–2024"
+    shown = "".join(
+        deck.slides(_site(tmp_path), _site(tmp_path).cities[0], deck.Facts("X", hospital=h), [])
+    )
+    assert "Example County, 2023–2024</p>" in shown and "2022–2024" not in shown
+    # Without that sentence the years are not known: no slide, rather than the title's years.
+    (tmp_path / "h.md").write_text(text)
+    assert deck.hospital(county) is None
 
 
 def test_hospital_figures_as_the_report_writes_them_and_where_it_lacks_some(

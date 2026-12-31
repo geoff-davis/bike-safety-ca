@@ -56,7 +56,7 @@ EpiCenter's smallest area is the county, and the county is where the patient **l
 
 A rate is a count divided by the residents of the same county (or the whole state), age group and years, given per 100,000 residents a year.
 
-The county and state pages cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
+The rates by age and the sections about biking alone, except the trends, cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The yearly averages near the top of the county and state pages cover 2022–2024. For the rates, the two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
 
 The pages show:
 
