@@ -4379,7 +4379,7 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     page.write_text("<html><head></head><body>window.REPORT_MARKS</body></html>")
     with pytest.raises(Taken):
         site.city_report_page(loaded, city, tmp_path / "out", True)
-    assert band[0]["view"] == "?view=unusual&marks=changed"
+    assert band[0]["view"] == "?view=unusual&all=1&marks=changed"
     assert band[0]["extra"] == site.report_marks(held)
 
 

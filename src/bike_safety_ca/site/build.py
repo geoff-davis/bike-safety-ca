@@ -184,6 +184,11 @@ HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"
 
 
+def _draw_all(n: int) -> str:
+    """For a link that says it shows ``n`` corners on the crash map, which opens on its top 10."""
+    return "&amp;all=1" if n > 10 else ""
+
+
 def away(scope: str) -> str:
     """The CSS rule that marks each link under ``scope`` that leaves the site with an
     arrow, read out as words. CSS cannot read a link's host, so the site's own address
@@ -1850,7 +1855,7 @@ def _unusual(
     if (rows or fold_rows or few) and shows_unusual(city):
         every = "all " + str(len(corners)) if len(corners) > on_page else "these intersections"
         opens = NAMES_OPEN if "<td><a " in listed + fold else "."
-        see = f'<a href="crash-map.html?view=unusual">See {every} on the map</a>{opens} '
+        see = f'<a href="crash-map.html?view=unusual{_draw_all(len(corners))}">See {every} on the map</a>{opens} '
     more = _table_order(corners, len(rows))
     if few:
         # Left out of the table, resting on too few crashes (``few_crashes.weak``); the
@@ -2132,7 +2137,7 @@ def _walking_list(
         ),
         listed,
         fold,
-        f'<p class="sub"><a href="{WALKING_MAP}?view=unusual">See {every} on the walking map</a>'
+        f'<p class="sub"><a href="{WALKING_MAP}?view=unusual{_draw_all(n)}">See {every} on the walking map</a>'
         f"{NAMES_OPEN}</p>"
         if held.corners
         else f'<p class="sub">{see}</p>',
@@ -6691,7 +6696,7 @@ def report_picture(page: Path, target: Path, held: Mapping[str, Any]) -> bool:
         target,
         # The stand-out corners and the changed ones still watched, without the other
         # marks the view opens with, so the caption can say what each mark is.
-        view="?view=unusual&marks=changed",
+        view="?view=unusual&all=1&marks=changed",
         window=",".join(map(str, city_report.BAND_SIZE)),
         size=city_report.BAND_SIZE,
         extra=report_marks(held),

@@ -1957,7 +1957,7 @@ def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
     found = _node(
         LAYERS,
         _page_script([AWAY], ranked=ranked, circles=circles, unusual={"y": "", "c": many}),
-        "const nums=g=>g._items.map(m=>[m.kind,m.at,m.o.icon.html.replace(/<[^>]+>/g,''),m.o.interactive,"
+        "everyOne=true;const nums=g=>g._items.map(m=>[m.kind,m.at,m.o.icon.html.replace(/<[^>]+>/g,''),m.o.interactive,"
         "m.o.icon.html.includes('class=\"nin\"')?'in':'pill']);"
         "const out={crashes:[rkNums._items.length,unNums._items.length]};"
         "T_.set('view','risk');out.risk=nums(rkNums);"
@@ -4067,11 +4067,15 @@ def test_the_corner_tables_show_ten_rows_then_all_of_them() -> None:
     )
     few, every, opened, again, closed, unusual, markup, unopened, paper = found
     assert "Rank Intersection Recorded Expected" in few
-    assert "K10 / L 3 0.5" in few and "K11 / L" not in few and "Show all 12" in few
-    assert "K12 / L 1 –" in every and "Show the first 10" in every  # no estimate: a dash
+    assert (
+        "K10 / L 3 0.5" in few
+        and "K11 / L" not in few
+        and "Show all 12 on the map and in the list" in few
+    )
+    assert "K12 / L 1 –" in every and "Show only the top 10" in every  # no estimate: a dash
     assert opened == "rk:11" and closed == "allrk" and again == few
     assert "No. Intersection Recorded Similar intersection" in unusual and "U11 / V" not in unusual
-    assert "Show all 11" in unusual and unopened == "un:11"
+    assert "top 10 of 11 intersections" in unusual and unopened == "un:11"
     # The badge is the circle's colour: dark purple with a white number, light with ink.
     assert '<span class="badge" style="background:#54278f;color:#fff">1</span>' in markup
     assert '<span class="badge" style="background:#bcb4dd;color:var(--ink)">3</span>' in markup
@@ -4079,7 +4083,7 @@ def test_the_corner_tables_show_ten_rows_then_all_of_them() -> None:
         "K10 / L" in paper
         and "and 2 more, on the map." in paper
         and "Show all" not in paper
-        and "Show the first" not in paper
+        and "Show only" not in paper
     )
     # What the list is and how it was made is folded under it; the line over it stays.
     assert "Where our crash model expects the most bike crashes" in few
@@ -4091,7 +4095,7 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     # MTBL-001: the rank in the wider area goes under the city's rank, not in a column of
     # its own, and the tables scroll inside the panel at worst.  MTBL-002: 0.0499 is
     # "under 0.1", as the pop-up says.  MTBL-003: past the 50 numbered on the map the
-    # button offers the top 50, not "all".
+    # button says the list stops there.
     ranked = [RANKED[0] | {"r": 11}]
     corners = {
         "y": "2019–2024",
@@ -4118,7 +4122,7 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     assert '<div class="tw"><table>' in risk and "Rank in area" not in risk
     assert '<td class="n">1<span class="sub">#11 in the wider area</span></td>' in risk
     assert "U1 2 under 0.1" in unusual
-    assert "Show the top 50" in unusual and "Show all" not in unusual
+    assert "Show all 51 on the map and the top 50 in the list" in unusual
 
 
 def test_roads_are_lighter_at_collision_diagram_zoom() -> None:
@@ -6720,7 +6724,7 @@ def test_the_model_s_circles_as_drawn_at_each_zoom() -> None:
     script = _model()
     found = _node(
         script,
-        "const at0=(m,i)=>[...m.values()].find(c=>c.corner===at(34.05,-118.05+.0005*i)),"
+        "everyOne=true;const at0=(m,i)=>[...m.values()].find(c=>c.corner===at(34.05,-118.05+.0005*i)),"
         "o=c=>[c.o.radius,c.o.weight,c.o.fillOpacity],out={};"
         "const say=()=>({k:modelK(),listed:o(rkAt.get(at(34.05,-118.05))),pale:o(rkAt.get(at(CIRCLES.c[40][0],CIRCLES.c[40][1]))),"
         "least:o(rkAt.get(at(CIRCLES.c[399][0],CIRCLES.c[399][1]))),"
@@ -6807,7 +6811,7 @@ def test_fewer_numbers_are_on_the_map_where_the_circles_are_small() -> None:
     # The first 10 while the circles are under half size, the first 20 while under 0.85.
     found = _node(
         _model(side=30, listed=60, unusual=60),
-        "const nums=g=>g._items.flatMap(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(',').map(Number)).sort((a,b)=>a-b),out={};"
+        "everyOne=true;const nums=g=>g._items.flatMap(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(',').map(Number)).sort((a,b)=>a-b),out={};"
         "for(const v of ['risk','unusual']){T_.set('view',v);out[v]=[];for(let z=12;z<=18;z+=.25){T_.view(z);"
         "out[v].push([modelK(),nums(v==='risk'?rkNums:unNums),T_.key()]);}}console.log(JSON.stringify(out));",
     )

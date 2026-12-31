@@ -288,8 +288,7 @@ def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")
-@pytest.mark.parametrize("calm", [True, False])
-def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
+def test_the_top_corners_are_drawn_first_at_every_width() -> None:
     spread = [{"lat": 34.05, "lon": -118.09 + 0.002 * i} for i in range(12)]
     ranked = [{"r": i + 1, "c": i + 1, "n": f"C{i}", "w": "why", **spread[i]} for i in range(12)]
     page = movement.page(
@@ -299,7 +298,7 @@ def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
         CONFIG,
         (34.05, -118.05),
         ranked=ranked,
-        location=replace(PLACE, calm=calm),
+        location=replace(PLACE),
     )
     script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
     found = _node(
@@ -307,11 +306,10 @@ def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
         "const out=[],sz=T_.map.getSize(),n=()=>[...rkAt.values()].filter(c=>rkLayer.getLayers().includes(c)).length;"
         "byId('view').value='risk';swap();"
         "for(const [x,z] of [[390,14],[1200,14],[390,15],[390,14]]){T_.map._size={...sz,x};T_.view(z);draw();out.push(n());}"
-        "if(typeof everyOne!=='undefined'){everyOne=true;draw();}out.push(n(),state().some(([k])=>k==='all'));"
+        "T_.ids.allrk.onclick();out.push(n(),state().some(([k])=>k==='all'));"
         "console.log(JSON.stringify(out));",
     )
-    few = 10 if calm else 12
-    assert found == [few, 12, 12, few, 12, calm]
+    assert found == [10, 10, 12, 10, 12, True]  # all of them from the neighborhood view in
     # An address with the twelfth's pop-up open, zoomed out: its circle is there under it.
     held = _node(
         "T_.map._size={x:390,y:600};location.search='?view=risk&corner=34.05000,-118.06800';"
@@ -324,8 +322,7 @@ def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
         "T_.map.closePopup();setTimeout(()=>{out.push(n());draw();out.push(n());"
         "console.log(JSON.stringify(out));},5);",
     )
-    drawn = 11 if calm else 12
-    assert held == [True, True, 0, drawn, True, drawn, True, few, few]
+    assert held == [True, True, 0, 11, True, 11, True, 10, 10]
     # MTT-02: All, chosen here, is still in the address among the recorded crashes, which is
     # what the page in the other language is opened with; back here it draws all of them.
     address = _node(
@@ -334,7 +331,7 @@ def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
         "byId('view').value='crashes';swap();draw();"
         "console.log(JSON.stringify(state().map(p=>p.join('=')).join('&')));",
     )
-    assert address == ("all=1" if calm else "")
+    assert address == "all=1"
     again = _node(
         f"T_.map._size={{x:390,y:600}};location.search='?{address}';",
         script,
@@ -342,6 +339,80 @@ def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
         "[...rkAt.values()].filter(c=>rkLayer.getLayers().includes(c)).length));",
     )
     assert again == 12
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_one_press_shows_every_corner_and_its_marks_on_map_list_and_paper() -> None:
+    spread = [{"lat": 34.05, "lon": -118.09 + 0.002 * i} for i in range(14)]
+    odd = [
+        {"c": i + 1, "n": f"U{i}", "o": 5, "t": 1.0, "x": 2.0, "v": True, "w": "why", **spread[i]}
+        for i in range(12)
+    ]
+    # One changed corner among the first ten, one after them, and one still watched, on no list.
+    changed = [
+        {"s": s, "t": "Changed", "m": "2020-01", "n": f"U{i}", **spread[i]}
+        for i, s in ((0, "noted"), (11, "noted"), (13, "watching"))
+    ]
+
+    def script(n: int) -> str:
+        page = movement.page(
+            [_crash(k="a", **spread[0])],
+            {k: [] for k in "MTLSP"},
+            [],
+            CONFIG,
+            (34.05, -118.05),
+            unusual={"y": "2015-2024", "c": odd[:n]},
+            changed=changed if n > 11 else [],
+            location=PLACE,
+        )
+        return page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+
+    look = (
+        "const n=()=>unAll.filter(c=>unLayer.getLayers().includes(c)).length,out=[],"
+        "say=()=>out.push([n(),ticks.length,T_.text(byId('panel').innerHTML),T_.text(fewLine()),"
+        "T_.text(byId('count').textContent),T_.text(markKey(true))]);"
+        "byId('view').value='unusual';swap();T_.view(14);draw();"
+    )
+    short, every, again, paper = _node(
+        script(12),
+        look + "say();T_.ids.allun.onclick();say();T_.ids.allun.onclick();say();"
+        "inPrint=true;draw();say();console.log(JSON.stringify(out));",
+    )
+    assert short[:2] == [10, 1] and every[:2] == [12, 2] and again == short
+    assert "show the top 10 of 12 intersections" in short[2] and "U11" not in short[2]
+    assert "Show all 12 on the map and in the list" in short[2] and "Show all 12" in short[3]
+    assert (
+        short[4].startswith("top 10 of 12") and "still watching (0 of 1, at the top 10)" in short[5]
+    )
+    assert "The map shows all 12 intersections" in every[2] and "U11" in every[2]
+    assert "Show only the top 10" in every[2] and "Show only the top 10" in every[3]
+    assert every[4].startswith("12 intersections") and "still watching (1)" in every[5]
+    # Paper has what the screen has, and says how many of how many.
+    assert paper[0] == 10 and "show the top 10 of 12 intersections" in paper[2]
+    assert "more, on the map" not in paper[2] and "Show all" not in paper[2]
+    # MTT-03: zoomed in, every corner is drawn, and on paper too though its map is zoomed out.
+    # Where the framing still stands, paper is framed on the first ten and draws those.
+    fit = (
+        "T_.map.fitBounds=(p,o)=>{T_.map.setView([34.05,-118.05],Math.min(o.maxZoom,14));};"
+        "T_.map.latLngToContainerPoint=()=>({x:T_.map.getSize().x/2,y:T_.map.getSize().y/2});"
+        "byId('area').selectedOptions=[{text:'x'}];fitOdd();draw();"
+        "const go=()=>{say();toPrint();out.push(map.getZoom());say();fromPrint();say();};"
+    )
+    for zoom, drawn in ((14, 10), (16, 12)):
+        screen, at, sheet, after = _node(
+            "location.search='?view=unusual';",
+            script(12),
+            look + fit + f"T_.view({zoom});draw();go();console.log(JSON.stringify(out));",
+        )
+        assert [screen[0], sheet[0], after[0]] == [drawn] * 3, zoom
+        assert at == 14 and after[2] == screen[2]
+        assert ("the top 10 of 12" in sheet[2]) == (drawn == 10)
+        assert ("and 2 more, on the map." in sheet[2]) == (drawn == 12)
+    # Ten or fewer: all of them, with nothing to press.
+    ((drawn, _, panel, line, count, _),) = _node(
+        script(10), look + "say();console.log(JSON.stringify(out));"
+    )
+    assert (drawn, line) == (10, "") and "Show" not in panel and count.startswith("10 inter")
 
 
 def test_without_directions_a_corner_shares_its_kind_of_crash() -> None:

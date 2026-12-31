@@ -57,9 +57,9 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     ![The crash map showing risky intersections, with the model's top intersections listed](../images/how-to/risk.png)
 
-    In the picture, a bigger and darker blue circle is an intersection where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. In a city with many intersections close together, only the first 10 or 20 show their numbers while you are zoomed out. Zoom in to see the rest. The panel lists the top 10 with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. **How this list is made**, under the list, says more. Click a circle for what the model saw there.
+    In the picture, a bigger and darker blue circle is an intersection where the model expects more bike crashes. The map opens on the top 10, each with a dark outline and its rank. The panel lists the same 10, with the bike crashes recorded and expected at each. To see the rest, press **Show all** under the list or in **Layers**: the map draws every intersection with an estimate, and the list goes on to the top 20. **Show only the top 10** goes back. Zoom in on a neighborhood and every intersection there is drawn either way. **How this list is made**, under the list, says more. Click a circle for what the model saw there.
 
-    The third button is **Stand-out**, our short name for **More crashes than similar intersections**. Busy intersections lead the risky intersections. This view shows the intersections with more crashes than a similar intersection would usually have, busy or not.
+    The third button is **Stand-out**, our short name for **More crashes than similar intersections**. Busy intersections lead the risky intersections. This view shows the intersections with more crashes than a similar intersection would usually have, busy or not. It opens on its top 10 in the same way, and its check marks, dashed rings and diamonds are drawn at those 10 until you press **Show all**. **Copy link** and **Print** keep what you chose.
 
     ![The crash map showing More crashes than similar intersections, with one intersection's pop-up open](../images/how-to/unusual.png)
 
