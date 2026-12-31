@@ -14,7 +14,9 @@ body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
 .callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p.wshort{display:none}.callout p+p{margin-top:6px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
-h1{font-size:16px;margin:0 8px 0 0}
+h1{font-size:16px;margin:0 8px 0 0}@media screen and (min-width:481px){.tv{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media screen and (min-width:481px){#ftog::before,#ftog::after{display:block;height:0;overflow:hidden;visibility:hidden;content:attr(data-a)}#ftog::after{content:attr(data-b)}}
+@media screen and (min-width:481px) and (max-width:760px){#count{min-height:3em}}@media screen and (min-width:761px){#count{flex:1 1 40em;text-align:right}}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
 select,input[type=number]{font:inherit;padding:2px 4px}select{min-width:0;max-width:100%}input[type=number]{width:5em}
 button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
@@ -135,7 +137,7 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}#rkw .seg button{white-space:nowrap}}
 @media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}
 @media screen and (max-width:640px){#rkw{display:inline-flex;flex:1 1 100%;max-width:100%;flex-wrap:wrap;align-items:center;gap:6px 8px}#seg button{padding:3px 8px}}
-@media screen and (max-width:480px){
+@media screen and (max-width:480px){.tm,.vname{display:none}
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden]):not(.yo)~#print{display:none}
   #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}
@@ -293,7 +295,7 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 /*WARN*/
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
-<h1 id="title">Bike crashes, /*CITY*/</h1>
+<h1 id="title"><span class="tv">Bike crashes, </span>/*CITY*//*!switch*/<span class="tm">, bike crashes</span>/*/switch*/</h1>
 /*?switch*//*?walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*//*!walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*/
 <button id="tools" type="button" aria-expanded="false" aria-label="Search, copy link and print"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
 /*/switch*//*?langs*/<span id="langs" class="seg" role="group">/*LANGS*/</span>
@@ -1794,6 +1796,7 @@ document.addEventListener("click",e=>{if(!$("morebox").hidden&&e.target&&e.targe
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden)return;const a=document.activeElement,inside=!!(a&&a.closest&&a.closest("#more"));
   moreOpen(false);if(inside)$("moretog").focus();});
 // On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
+$("ftog").dataset.a="Filters";$("ftog").dataset.b="Years"; // the widths it keeps (see the styles)
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
   document.body.classList.toggle("filtering",open);if(phone()||maxed){if(open)sheet(false);}else draw();}); // beside the map the panel keeps its place, and the map is told its new height (see head)
 // On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
@@ -1992,7 +1995,9 @@ const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections from the crash m
 const SITE_NAME=(document.querySelector('meta[name="crash-map-site"]')||{}).content||"";
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
-  $("title").textContent=titled();document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the heading and the browser's tab name the city and what is shown
+  // The city alone in every view, so that the buttons after it stay where they are: the tab picked says the view, and the switch biking or walking.
+  // The view's name is there for a screen reader, and on a phone, where the heading has a row of its own (.tv).
+  $("title").innerHTML=`<span class="tv">${esc(VIEWS[shown()])}</span>${esc(CITY)}/*!switch*/<span class="tm">, bike crashes</span>/*/switch*/`;document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the browser's tab names the city and what is shown
   const model=shown()!=="crashes";$("filters").hidden=$("ftog").hidden=model&&!DATA.length;document.body.classList.toggle("filtering",!$("filters").hidden&&$("filters").classList.contains("open"));$("ftog").innerHTML=model?"Years"+(yrCut()?`<span class="fx"> (${esc($("y0").value)}–${esc($("y1").value)})</span>`:""):"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("ftog").classList.toggle("on",model?yrCut():set>0);yrSay();seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
@@ -2171,7 +2176,7 @@ function panel(lv,rows,all=rows,more=0){
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
   const beyond=(out?` · ${num(out)} beyond the city boundary, faded`:"")+(more?`<br>${num(more)} more within ${FEET(MARGIN)} of the city boundary.<span class="screen"> <button type="button" class="lk" id="widen" data-f="widen">Show them</button></span>`:"");
-  let h=(inPrint?"":citySays(all))+`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
+  let h=(inPrint||!all.length?"":`<h2 class="vname">Recorded crashes</h2>`+citySays(all))+`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>/*?directions*/Picked pattern:/*/directions*//*!directions*/Picked kind:/*/directions*/</b> ${esc(inWords(hi))}. ${num(rows.filter(r=>r.pk===hi).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unpick" type="button">Show every crash</button></span></div>`;
   if(hk)h+=`<div class="picked"><b>Picked:</b> ${esc(hkName)}. ${num(rows.filter(r=>hk.has(r)).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unkind" type="button">Show every crash</button></span></div>`;
