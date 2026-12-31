@@ -36,7 +36,7 @@ EpiCenter counts a visit once under each cause it is coded with, so a table spli
 
 ## Pages that also cover walking
 
-Some county pages also show people hurt while walking. So far that is Santa Clara County. Walking and biking are shown side by side and never added together.
+The county pages and the state page also show people hurt while walking. Walking and biking are shown side by side and never added together.
 
 - **Hospital figures for pedestrians** come from EpiCenter's group "MVT-Pedestrian": people on foot hit by a motor vehicle in traffic. The rates by age and by race and ethnicity also include "Pedestrian, Other", such as driveway and parking-lot crashes, because EpiCenter's county tables for those were taken with both groups together. EpiCenter counts people on scooters, skateboards and wheelchairs as pedestrians.
 - **Two places of counting.** Figures are given for people who live in the county, and for people treated at hospitals in it.
@@ -56,7 +56,7 @@ EpiCenter's smallest area is the county, and the county is where the patient **l
 
 A rate is a count divided by the residents of the same county (or the whole state), age group and years, given per 100,000 residents a year.
 
-The county and state pages cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
+The rates by age and the sections about biking alone, except the trends, cover **2023–2024**, the first two full years in which hospital records could name an e-bike. The yearly averages near the top of the county and state pages cover 2022–2024. For the rates, the two years are taken together. The population is the residents in 2023 plus the residents in 2024 ("resident-years"), so the result is a yearly rate. On county pages the youngest and oldest groups are joined (0–9 and 65 and over) because county counts are small and more of them are hidden.
 
 The pages show:
 
@@ -75,7 +75,7 @@ The pages follow these rules:
 - A hidden count enters every calculation as "a whole number from 1 to 10". The result is a range: the lowest and highest values the published and hidden counts allow. Ranges are rounded outwards, so the page never claims more than is known.
 - A hidden count is **never** worked out by subtracting other figures from a total, and no single stand-in number (such as 5) is ever used in its place.
 - If a total that must be exact, such as visits in a year, contains a hidden cell, the report stops instead of treating the blank as zero.
-- No count under 11 is published.
+- No count under 11 is published, and no share of a group that could be under 11 people: "0%" or "100%" of a few people would say something about each of them.
 - Totals are exact. Beside an exact total, a detailed split can let a reader work out a hidden count. Before a county or state report is written, a check takes every printed figure as known exactly and finds the lowest and highest each hidden count could be. If any has fewer than five possible values left, the report leaves out its figures by age and sex, and if needed one age from its split by motor vehicle. If that is not enough, it is not written.
 
 ## Intervals and uncertainty

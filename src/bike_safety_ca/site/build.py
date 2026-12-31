@@ -4622,8 +4622,8 @@ def _hospital_section(counties: Sequence[County]) -> str:
     links = "".join(f'<li><a class="pill" href="{href}">{e(name)}</a></li>' for name, href in pills)
     return (
         '<section class="hospital" aria-labelledby="hospital">'
-        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
-        "<p>Emergency visits and hospital stays for bike injuries. Hospitals report by where"
+        f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries treated in hospital</h2>'
+        "<p>Emergency visits and hospital stays for people hurt walking and biking. Hospitals report by where"
         " patients live, so these figures are by county and statewide, not by city.</p>"
         f'<ul class="pills">{links}</ul></section>'
     )
@@ -4652,7 +4652,8 @@ HOME_TASKS = (
     (
         "find-bicycle-injury-figures",
         "Find bicycle injury figures",
-        "Emergency visits and hospital stays for bike injuries, by county and statewide.",
+        "Emergency visits and hospital stays for people hurt walking and biking, by county and"
+        " statewide.",
     ),
 )
 
@@ -5315,6 +5316,13 @@ def _county_title(county: County) -> str:
     return _injuries(county.name)
 
 
+def _state_title(site: Site) -> str:
+    """The title of the state's hospital pages, as ``_county_title``."""
+    if any(_title(p).startswith(f"{combined.TITLE}: ") for p in site.state_reports):
+        return f"{combined.TITLE}, California"
+    return _injuries("California")
+
+
 # How many of each city's corners the regional page lists in each column.
 REGION_TOP = 3
 REGION_TITLE = "Cities side by side"
@@ -5407,8 +5415,12 @@ def state_page(site: Site) -> str:
         f'<li><a href="{p.name}.html">{e(_title(p))}</a> (<a href="{p.name}.pdf">PDF</a>)</li>'
         for p in site.state_reports
     )
+    title = _state_title(site)
+    what = (
+        "Bike injuries" if title == _injuries("California") else "People hurt walking and biking,"
+    )
     body = (
-        f"<h1>{e(_injuries('California'))}</h1><p>Bike injuries treated in emergency"
+        f"<h1>{e(title)}</h1><p>{what} treated in emergency"
         " departments and admitted"
         f" to hospital, statewide.</p>{_headline(site.state_reports)}<ul>{items}</ul>"
     )
@@ -5417,16 +5429,14 @@ def state_page(site: Site) -> str:
         body += (
             "<h2>By county</h2><ul>"
             + "".join(
-                f'<li><a href="../county/{k.id}/index.html">{e(_injuries(k.name))}</a></li>'
+                f'<li><a href="../county/{k.id}/index.html">{e(_county_title(k))}</a></li>'
                 for k in sorted(counties, key=lambda k: k.name)
             )
             + "</ul>"
         )
     body += f"<p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     body += _how(site, "hospital", "How these figures are made", "../")
-    return shell(
-        site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
-    )
+    return shell(site, title, body, depth=1, trail=[(title, None)])
 
 
 def _county_cities(site: Site, county: str) -> str:
@@ -7946,7 +7956,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 stem,
                 depth=1,
                 printed=f"{stem.name}.pdf",
-                trail=[(_injuries("California"), "index.html"), (_title(stem), None)],
+                trail=[(_state_title(site), "index.html"), (_title(stem), None)],
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
