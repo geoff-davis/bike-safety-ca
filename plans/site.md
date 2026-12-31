@@ -657,6 +657,30 @@ with `noindex`, nine of them only once its cache had caught up; 139 old and shor
 lead to a page; and 176 report, briefing, residents', slides and findings addresses return
 404.
 
+Published on 2026-12-31 at 03:40 UTC, from main `06319cd`: deployment `1dbf2650`;
+the one before it, `a904808d`, is the rollback. The nine county hospital pages and the
+California page cover people hurt walking beside people hurt biking, with police figures
+by city, and leave out more detail to protect hidden counts (PRs 631 and 637). The home
+page and "Find bicycle injury figures" say so. The city decks' hospital slide names the
+years its rates are for, 2023–2024 (PR 641), and 17 decks no longer give the most any age
+group's share with a motor vehicle can be, as most county reports no longer print it by
+age. "Improve the street data" links each license to its official page (PR 635). No map
+was remade. 1,098 pages at the same addresses as before: `site/published-corners.txt` is
+unchanged, and all 749 intersection pages are the same files. Checked before the upload:
+no report, briefing or findings files (`site/publishable.py`); `noindex` in `_headers`; no
+broken link; the ten hospital pages and PDFs the same, in text, as the previews Geoff saw;
+the ten reports written again with the merged code, which refuses one that gives a hidden
+count away; no figure in a PDF that its page lacks; and 2023–2024 on all 23 decks. Two
+builds were not used: the first had the title's years on the decks, and the second, made
+while the tests ran, lacked the drawings of 31 Berkeley intersections, which `build.log`
+gives as warnings. Uploaded once, with the `wrangler` command of `make publish`. Checked
+live: all 1,546 files match the upload, apart from what Cloudflare adds or hides (email
+addresses, its scripts), each sent with `noindex`; the hospital pages, home, Los Altos,
+Oakland's deck and the methods page at 1280 and 390 px, with no sideways scroll and no
+script error; every old link into a hospital page still lands; 139 old and short addresses
+lead to a page; and 176 report, briefing, residents', slides and findings addresses return
+404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
