@@ -20,6 +20,11 @@ and cause rows stay on the crash map, which the link opens on that crash.
 
 The words are plain text: the route map escapes them. A line is a string, or
 ``{"lead": ..., "text": ...}`` for one whose first words the crash map sets in bold.
+
+A city's walking map gives a file of the same form, ``crash-map-popups-walking.json``,
+in its own words and with links to itself. Both can be large, so a small third file,
+``crash-map-lists.json`` (``lists``), holds only the corners on the two maps' lists, for
+a route map to read as it opens. All three are described in plans/route-map-popups.md.
 """
 
 from __future__ import annotations
@@ -36,8 +41,15 @@ from typing import Any
 from urllib.parse import quote
 
 FILE = "crash-map-popups.json"
+WALKING_FILE = "crash-map-popups-walking.json"
+LISTS_FILE = "crash-map-lists.json"
 FORMAT = 1
 CRASH_MAP = "crash-map.html"  # the crash map, beside the file: links are relative to it
+WALKING_MAP = "crash-map-walking.html"  # and the walking one, for its own file
+# Each way of getting about, as a route map's address names it: its pop-ups' file.
+FILES = {"biking": FILE, "walking": WALKING_FILE}
+MAPS = {"biking": CRASH_MAP, "walking": WALKING_MAP}
+WALKS = 'const BWHERE="walking"'  # what only a walking map's page holds
 LINK_WORDS = "See this on the crash map"
 # The crash map's severity codes, worst first (``worst`` in movement_map.html).
 WORST_FIRST = ("1", "2", "3", "4", "0")
@@ -190,6 +202,9 @@ class _Map:
     """What one crash map holds, read once, and its pop-ups' words."""
 
     def __init__(self, text: str) -> None:
+        walks = WALKS in text
+        self.crash_map = WALKING_MAP if walks else CRASH_MAP
+        self.crash_word = "pedestrian crash" if walks else "bike crash"
         self.ranked = [k for k in _held(text, "RANKED") or [] if isinstance(k, dict)]
         circles = _held(text, "CIRCLES") or {}
         self.circles = [c for c in circles.get("c", []) if isinstance(c, list) and len(c) >= 4]
@@ -242,7 +257,7 @@ class _Map:
 
     def corner_link(self, view: str, place: str) -> str:
         """The crash map opened in ``view`` with the corner at ``place`` and its pop-up."""
-        return f"{CRASH_MAP}?view={view}&corner={place}"
+        return f"{self.crash_map}?view={view}&corner={place}"
 
     def risk_places(self) -> set[str]:
         return {key(c[0], c[1]) for c in self.circles if _number(c[0]) and _number(c[1])} | set(
@@ -255,7 +270,7 @@ class _Map:
         years = f" in {k['y']}" if k.get("y") else ""
         return (
             f"One kind of crash is unusually common here: {self.in_words(k.get('k'))}. That is"
-            f" {k.get('x')} of its {k.get('of')} bike crashes{years} whose movements are recorded. At the city's"
+            f" {k.get('x')} of its {k.get('of')} {self.crash_word}es{years} whose movements are recorded. At the city's"
             f" other intersections {k.get('pc')}% are of this kind."
         )
 
@@ -268,7 +283,7 @@ class _Map:
         common = k.get("p")
         if isinstance(common, list) and len(common) == 3:
             lines.append(
-                f"{common[0]} of its {common[1]} bike crashes on this map:"
+                f"{common[0]} of its {common[1]} {self.crash_word}es on this map:"
                 f" {self.in_words(common[2])}."
             )
         top = self.rank_at.get(place)
@@ -302,9 +317,9 @@ class _Map:
             "lines": [str(k.get("t", ""))],
             # The crash map's address opens the pop-up of a corner it holds a mark or
             # crashes for, among the recorded crashes (``open=1``).
-            "link": f"{CRASH_MAP}?corner={place}&open=1"
+            "link": f"{self.crash_map}?corner={place}&open=1"
             if place in places
-            else f"{CRASH_MAP}#{place},{CLOSE}",
+            else f"{self.crash_map}#{place},{CLOSE}",
         }
 
     def risky(self, name: str, expected: Any, lat: float, lon: float) -> dict[str, Any]:
@@ -325,7 +340,9 @@ class _Map:
         else:
             head = None
             shown = fixed(expected, 1) if _number(expected) else "–"
-            lines = [f"Our estimate for this intersection: about {shown} bike crashes {self.per}."]
+            lines = [
+                f"Our estimate for this intersection: about {shown} {self.crash_word}es {self.per}."
+            ]
             across = self.line_at.get(place)
         return {
             "at": [lat, lon],
@@ -357,7 +374,7 @@ class _Map:
         k = self.rank_at.get(place)
         if k is not None:
             rank, e = f"Risky intersection, rank {k.get('c')}.", k.get("e")
-            text = f"Our estimate for this intersection: {about(e)} bike crashes {self.per}."
+            text = f"Our estimate for this intersection: {about(e)} {self.crash_word}es {self.per}."
             # A rank from the blend has no estimate to give.
             said.append({"lead": rank, "text": text} if _number(e) else rank)
             if place in self.risky_note:
@@ -374,7 +391,7 @@ class _Map:
         after_dark = sum(r.get("lt") in self.dark for r in rows)
         n = len(rows)
         lines: list[Any] = [
-            f"{n} bike crash{'' if n == 1 else 'es'}{span}"
+            f"{n} {self.crash_word}{'' if n == 1 else 'es'}{span}"
             + (f"; {after_dark} after dark" if after_dark else "")
         ]
         hurt = counted(self.sev.get(str(r.get("sv"))) for r in rows if r.get("sv"))
@@ -394,7 +411,7 @@ class _Map:
             ],
             "more": self.model_says(place),
             # Among the recorded crashes, with the intersection's pop-up open (``open=1``).
-            "link": f"{CRASH_MAP}?corner={place}&open=1",
+            "link": f"{self.crash_map}?corner={place}&open=1",
         }
 
     def crash(self, r: Mapping[str, Any]) -> dict[str, Any]:
@@ -413,9 +430,9 @@ class _Map:
             )
         crash_key = r.get("k")
         link = (
-            f"{CRASH_MAP}?crash={quote(str(crash_key), safe='')}"
+            f"{self.crash_map}?crash={quote(str(crash_key), safe='')}"
             if crash_key
-            else f"{CRASH_MAP}#{key(r['lat'], r['lon'])},{CLOSE}"
+            else f"{self.crash_map}#{key(r['lat'], r['lon'])},{CLOSE}"
         )
         return {
             "at": [r["lat"], r["lon"]],
@@ -472,7 +489,7 @@ class _Map:
         ]
         return {
             "format": FORMAT,
-            "crash_map": CRASH_MAP,
+            "crash_map": self.crash_map,
             "link_words": LINK_WORDS,
             "years": self.years,
             "per": self.per,
@@ -491,13 +508,64 @@ def popups(text: str) -> dict[str, Any] | None:
     return _Map(text).file()
 
 
-def write(crash_map: Path) -> Path | None:
-    """Write ``FILE`` beside the crash map at ``crash_map`` (``popups``), if it is one;
-    returns the file written. Nothing in the file can close a script block that holds it."""
+def write(crash_map: Path, mode: str = "biking") -> Path | None:
+    """Write the pop-ups' file beside the crash map at ``crash_map`` (``popups``), if it is
+    one: ``FILE``, or ``WALKING_FILE`` for the walking map; returns the file written.
+    Nothing in the file can close a script block that holds it."""
     made = popups(crash_map.read_text())
-    target = crash_map.with_name(FILE)
+    target = crash_map.with_name(FILES[mode])
     if made is None:
         target.unlink(missing_ok=True)
         return None
-    target.write_text(json.dumps(made, ensure_ascii=False, separators=(",", ":")))
+    if made["crash_map"] != MAPS[mode]:
+        raise ValueError(f"{crash_map} is not a {mode} map")
+    target.write_text(_json(made))
+    return target
+
+
+def _json(held: Any) -> str:
+    return json.dumps(held, ensure_ascii=False, separators=(",", ":"))
+
+
+def lists(text: str | None, pages: Mapping[str, str]) -> dict[str, Any]:
+    """The corners on a crash map's two lists, in order, from its page: where each is, its
+    name, its crashes on record (``n``, the number in the corner's own words there and on the
+    city's page), and its own page, if it has one. ``pages`` are ``corner_links.table``'s.
+    A changed corner still being watched is on no list. No map (``None``), or one that is
+    not a crash map, gives empty lists."""
+    if text is None or popups(text) is None:
+        return {"years": "", "standout": [], "risky": []}
+    held = _Map(text)
+
+    def entry(k: Mapping[str, Any], **more: Any) -> dict[str, Any]:
+        return {
+            "at": [k["lat"], k["lon"]],
+            "title": str(k.get("n", "")),
+            **more,
+            "page": pages.get(f"{k['lat']:.6f},{k['lon']:.6f}"),
+        }
+
+    def listed(corners: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return sorted((k for k in corners if held._placed(k)), key=lambda k: k["c"])
+
+    return {
+        "years": held.years,
+        "standout": [entry(k, n=k.get("o"), few=bool(k.get("f"))) for k in listed(held.unusual)],
+        "risky": [entry(k, rank=k["c"], n=k.get("o")) for k in listed(held.ranked)],
+    }
+
+
+def write_lists(folder: Path, pages: Mapping[str, str]) -> Path | None:
+    """Write ``LISTS_FILE`` (``lists``) for the crash maps in ``folder``, a city's on the
+    site; a way of getting about with no map has empty lists. Returns the file, or
+    ``None`` where neither map gave its pop-ups' file (``write``)."""
+    target = folder / LISTS_FILE
+    if not any((folder / name).is_file() for name in FILES.values()):
+        target.unlink(missing_ok=True)
+        return None
+    made: dict[str, Any] = {"format": FORMAT}
+    for mode, name in MAPS.items():
+        page = folder / name
+        made[mode] = lists(page.read_text() if page.is_file() else None, pages)
+    target.write_text(_json(made))
     return target

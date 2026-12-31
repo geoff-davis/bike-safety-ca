@@ -2472,6 +2472,11 @@ def test_a_route_map_finds_its_crash_map_s_pop_ups(tmp_path: Path) -> None:
     assert made["format"] == 1 and made["standout"] == made["risky"] == []
     assert len(made["crashes"]) == 13
     assert not (out / "plainville" / "crash-map-popups.json").exists()
+    # And the short lists, written before the block of links that names them.
+    assert links["crash_map"]["lists"] == "../crash-map-lists.json"
+    short = json.loads((out / "exampleton" / "crash-map-lists.json").read_text())
+    assert short["biking"]["standout"] == short["walking"]["risky"] == []
+    assert not (out / "plainville" / "crash-map-lists.json").exists()
 
 
 def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:

@@ -499,6 +499,40 @@ def test_route_maps_are_told_the_mode_where_there_are_two_maps(tmp_path: Path) -
     assert '"../m.html#{mode}"' in told and '"../m.html#{mode},{lat},{lng},{zoom}"' in told
 
 
+def test_route_maps_find_the_walking_files_beside_the_biking_ones(tmp_path: Path) -> None:
+    def drawn(lat: float) -> str:
+        return f'<script>const DATA=[{{"lat": {lat}, "lon": -122.0}}];</script>'
+
+    def told() -> dict[str, Any]:
+        block = site.host_links(tmp_path / "crash-map.html", "../crash-map.html", "Alder")
+        links: dict[str, Any] = json.loads(block.split(">", 1)[1].split("</script>")[0])
+        return links["crash_map"]
+
+    (tmp_path / "crash-map.html").write_text(drawn(37.0))
+    plain = told()
+    assert not {"popups", "popups_by_mode", "covers_by_mode", "lists"} & set(plain)
+    (tmp_path / "crash-map-popups.json").write_text("{}")
+    bike = told()
+    assert bike["popups_by_mode"] == {"biking": "../crash-map-popups.json"}  # no walking data
+    (tmp_path / "crash-map-walking.html").write_text(drawn(38.0))
+    (tmp_path / "crash-map-popups-walking.json").write_text("{}")
+    (tmp_path / "crash-map-lists.json").write_text("{}")
+    both = told()
+    assert both["popups_by_mode"] == {
+        "biking": "../crash-map-popups.json",
+        "walking": "../crash-map-popups-walking.json",
+    }
+    assert both["covers_by_mode"] == {
+        "biking": [[37.0, -122.0], [37.0, -122.0]],
+        "walking": [[38.0, -122.0], [38.0, -122.0]],
+    }
+    assert both["lists"] == "../crash-map-lists.json"
+    # What route maps read before is as it was.
+    old = ("area", "place", "label", "covers", "popups")
+    assert [both[k] for k in old] == [bike[k] for k in old]
+    assert both["covers"] == both["covers_by_mode"]["biking"]
+
+
 def test_a_walking_map_without_a_ranking_has_no_ranked_views_and_says_why() -> None:
     why = "Too few crashes to rank them. This map shows recorded crashes and streets."
     drawn = movement.page([], {}, [], SETTINGS, (34.1, -117.7), walking=True, other=walking.NONE, notes=[why], warnings=["Reports fell. More."])  # fmt: skip
