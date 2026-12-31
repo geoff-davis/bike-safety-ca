@@ -44,6 +44,16 @@ def site(tmp_path: Path) -> Path:
         '{"crash_map":"crash-map.html","risky":[{"title":"index.html",'
         '"link":"crash-map.html?corner=1,2"}]}'
     )
+    (place / "oak" / route_popups.WALKING_FILE).write_text(
+        '{"crash_map":"crash-map-walking.html","risky":[]}'
+    )
+    (place / "oak/crash-map-walking.html").write_text("walking")
+    (place / "oak/corner/elm").mkdir(parents=True)
+    (place / "oak/corner/elm/index.html").write_text("a corner")
+    (place / "oak" / route_popups.LISTS_FILE).write_text(
+        '{"format":1,"biking":{"risky":[{"title":"index.html","page":"corner/elm/index.html"},'
+        '{"title":"Oak","page":null}]}}'
+    )
     (place / "_headers").write_text(build.NO_INDEX)
     return place
 
@@ -74,6 +84,13 @@ def test_links_name_the_addresses_pages_are_served_at(site: Path) -> None:
     # A route map reads these against the file's own address.
     assert (out / "oak" / route_popups.FILE).read_text() == (
         '{"crash_map":"crash-map","risky":[{"title":"index.html","link":"crash-map?corner=1,2"}]}'
+    )
+    assert (out / "oak" / route_popups.WALKING_FILE).read_text() == (
+        '{"crash_map":"crash-map-walking","risky":[]}'
+    )
+    assert (out / "oak" / route_popups.LISTS_FILE).read_text() == (
+        '{"format":1,"biking":{"risky":[{"title":"index.html","page":"corner/elm/"},'
+        '{"title":"Oak","page":null}]}}'
     )
     # The page for a missing address is served anywhere; its links start from the root.
     assert '<a href="./">' in (out / "404.html").read_text()
