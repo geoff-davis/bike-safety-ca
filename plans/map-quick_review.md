@@ -100,3 +100,18 @@ Round 3 ends this loop. MQ-01 remains open pending the user's decision on anothe
 - MQ-01 verified fixed. In Chrome on a synthetic 390 px map at zoom 15 with two ticks 16 px apart, each tick was above the SVG rings and opened its own corner in Recorded crashes. In Stand-out, tapping A/B still opened A/B when C/D's overlapping target received the event. The marks pane remains below pop-ups. No regression found in scope.
 - Verification: 448 tests passed across two runs covering test_corner_links, test_movement_page, test_route_links and test_walking_map. All 17 changed files matched the staged diff's blob IDs.
 - Verdict: accepted
+
+## Handoff, map-quick-3, round 1
+
+- Tree: 6b5c12da1a89b243d612fcffed81cff7fa196a41
+- Snapshot: `/tmp/bsc-review/map-quick-r1/`; reviewer: `bsc-reviewer` (Codex); implementer: `bsc-implementer` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:21:58Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 629 was accepted in the loop above. Pull requests squash-merge into main, so 629 has to be brought up to date once the one below it is in. This brings in main's commit 7809285, the publish log (plans/site.md alone).
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, map-quick-3, round 1
+
+- Reviewer: bsc-reviewer
+- Tree: 6b5c12da1a89b243d612fcffed81cff7fa196a41
+- Merge only. The staged diff was empty, so I independently computed the snapshot's Git tree ID and verified it matches the handoff. Omitting the review record and removing only the 2026-12-30 21:30 UTC publish entry from plans/site.md in memory reproduced the accepted tree 85db65ff93e1e72c20fc90b50611e21211ad7da4 exactly. No accepted work was lost or changed. No tests rerun for this documentation-only merge.
+- Verdict: accepted
