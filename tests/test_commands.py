@@ -1461,8 +1461,8 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     # This ranking has no background, so no corner can be above one: the page has no view
     # of corners with unusually many crashes, and none is printed.
     assert not (out / "unusual_corners.pdf").exists()
-    assert not any(c[-1].endswith("?view=unusual") for c in printed)
-    risk = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=risk"))
+    assert not any("?view=unusual" in c[-1] for c in printed)
+    risk = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=risk&all=1"))
     assert "--virtual-time-budget=15000" in risk  # the map draws itself before printing
     profiles = [a for c in printed for a in c if a.startswith("--user-data-dir=")]
     assert len(set(profiles)) == len(printed) == 2  # a fresh profile for each print
@@ -1555,7 +1555,7 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     listed = (out / "unusual_list.md").read_text()
     assert listed.startswith("# More crashes than similar intersections: ") and "| 1 | " in listed
     assert "| 3 | about 0.4 | Hard to explain by chance |" in listed
-    odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
+    odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual&all=1"))
     assert "--virtual-time-budget=15000" in odd
     # Without --pdf the map still has the view, and nothing is printed.
     (out / "unusual_corners.pdf").unlink()
@@ -1589,7 +1589,7 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
         out,
     )
     assert not (out / "predicted_risk.pdf").exists()
-    assert not any(c[-1].endswith("?view=risk") for c in printed)
+    assert not any("?view=risk" in c[-1] for c in printed)
 
     # Without --pdf, or without a ranking, nothing is printed.
     printed.clear()

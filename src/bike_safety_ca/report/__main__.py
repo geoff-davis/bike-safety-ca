@@ -628,7 +628,9 @@ def main() -> None:
                 from bike_safety_ca.hospital import pdf as printer
 
                 risk = written.parent / "predicted_risk.pdf"
-                printer.print_url(written.resolve().as_uri() + "?view=risk", risk, wait_ms=15000)
+                printer.print_url(
+                    written.resolve().as_uri() + "?view=risk&all=1", risk, wait_ms=15000
+                )
                 logging.info("wrote %s", risk)
         # The page has that view only if the ranking names such a corner (one from the
         # hand-built blend has no background to be above, and a small city may have none).
@@ -641,7 +643,9 @@ def main() -> None:
             from bike_safety_ca.hospital import pdf as printer
 
             odd = written.parent / "unusual_corners.pdf"
-            printer.print_url(written.resolve().as_uri() + "?view=unusual", odd, wait_ms=15000)
+            printer.print_url(
+                written.resolve().as_uri() + "?view=unusual&all=1", odd, wait_ms=15000
+            )
             logging.info("wrote %s", odd)
         if args.pdf and config.prints:
             ranked = top is not None and not top.empty  # the map has a risk view

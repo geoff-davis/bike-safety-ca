@@ -73,7 +73,7 @@ def main() -> None:
             # A copy, so that nothing is written into the city's folder.
             copy = Path(shutil.copy(page, there / f"{name}.html"))
             # The stand-out corners alone, without the other marks the view opens with.
-            view = f"?view=unusual&marks=none#{args.view}"
+            view = f"?view=unusual&all=1&marks=none#{args.view}"
             window = ",".join(map(str, MAP_SIZE))
             if not site.small_map(copy, there / f"{name}.webp", view, window, MAP_SIZE):
                 raise SystemExit("no Chrome or Chromium found")

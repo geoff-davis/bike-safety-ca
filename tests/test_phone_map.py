@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -234,12 +233,9 @@ T_.meta={'#bwsw a[aria-current]':T_.el('a'),'.bwp':T_.el('i')};T_.ids.bwboth=T_.
 """
 
 
-@pytest.mark.parametrize("calm", [True, False])
 @pytest.mark.parametrize("width", [390, 1200])
 @pytest.mark.parametrize("view", ["risk", "unusual"])
-def test_a_second_border_is_drawn_only_round_its_own_circle(
-    calm: bool, width: int, view: str
-) -> None:
+def test_a_second_border_is_drawn_only_round_its_own_circle(width: int, view: str) -> None:
     # On a map that draws the first 10 of a list at first, the corners on both maps' lists had
     # their second border with no circle in it: an empty ring for each one after the tenth.
     spread = [{"lat": 34.05, "lon": -118.09 + 0.002 * i} for i in range(16)]
@@ -262,7 +258,7 @@ def test_a_second_border_is_drawn_only_round_its_own_circle(
     page = movement.page(
         [_crash()], {k: [] for k in "MTLSP"}, [], CONFIG, (34.05, -118.05), ranked=ranked,
         unusual={"y": "2015 to 2025", "c": odd}, other={"risk": names, "unusual": names},
-        location=replace(CALIFORNIA, calm=calm),
+        location=CALIFORNIA,
     )  # fmt: skip
     script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
     other = "unusual" if view == "risk" else "risk"
@@ -278,12 +274,10 @@ def test_a_second_border_is_drawn_only_round_its_own_circle(
         # "Both" left on, over to the other list and back: each list's own shared circles.
         f"bwFlip();byId('view').value='{other}';swap();draw();bwTick();T_see();"
         f"byId('view').value='{view}';swap();draw();bwTick();T_see();bwFlip();"
-        "if(typeof everyOne!=='undefined'){everyOne=true;draw();}T_see();console.log(JSON.stringify(out));",
+        "everyOne=true;draw();T_see();console.log(JSON.stringify(out));",
     )
     # Circles drawn, those on both lists, borders with no circle, circles without their border.
-    first_ten = calm and width == 390
-    at_first = [10, 2, 0, 0] if first_ten else [16, 4, 0, 0]
-    with_both = [12, 4, 0, 0] if first_ten else [16, 4, 0, 0]
+    at_first, with_both = [10, 2, 0, 0], [12, 4, 0, 0]
     assert found == [at_first, with_both, at_first, with_both, with_both, [16, 4, 0, 0]]
 
 
