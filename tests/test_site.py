@@ -1494,6 +1494,15 @@ def test_a_top_corner_print_is_named_by_its_printed_place(tmp_path: Path) -> Non
     assert ">Map of Birch Street / Pine Road</a>" in page and "corner-2" not in page
 
 
+def test_a_study_names_its_places_as_the_route_maps_do() -> None:
+    places = [{"where": f"{m} St", "why": "w", "mode": m} for m in ("walk", "bike")]
+    study = {"study": "Demo schools", "destinations": [], "priority": places}
+    page = site._study(study, ())
+    assert "<summary>Priority places for walking (1)</summary>" in page
+    assert "<summary>Priority places for biking (1)</summary>" in page
+    assert "Walking priorities" not in page and "Biking priorities" not in page
+
+
 def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
     # The export puts every walking place before any cycling one.
     entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]
