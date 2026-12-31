@@ -1,0 +1,134 @@
+# The Experimental page (/experimental/): draft maps of places outside California, what each
+# needs to be more polished, and good candidates for new ones. Built by site/experimental.py.
+# Plain text throughout. A map gets its link only once it is public: add `link:` (an https
+# address, or a path from the site's root such as experimental/toronto/) and nothing else changes.
+# Before adding a place, check that its records may be used this way (docs/guide.md).
+
+# Questions about data rights, right after the maps. `place` names the email.
+rights:
+  - place: Finland, privacy
+    ask: Do European privacy rules allow a public map that shows single crashes?
+    about: Our Finnish maps show each crash police recorded, with its place, month and hour, the vehicles involved, the kind of crash and whether someone died. They give no names, ages or exact dates. Everything comes from files that Statistics Finland and the Finnish Transport Infrastructure Agency already publish, which we joined together.
+    want: Does that count as personal data under the GDPR? If it does, what would we have to change? For example, would showing only a total for each intersection be enough?
+  - place: Finland, license
+    ask: Do Finland’s 2022 to 2024 crash files have the same open license as the earlier ones?
+    about: These are the Finnish Transport Infrastructure Agency’s yearly files (Väylävirasto, tieliikenneonnettomuudet). The files for 2014 to 2021 say CC BY 4.0. The newer ones don’t say, although the agency’s download site shows that license.
+    want: Is there a page that confirms it, or someone at the agency who could?
+  - place: Pennsylvania, Massachusetts and Virginia
+    ask: May we publish maps made from crash records in Pennsylvania, Massachusetts or Virginia?
+    about: Philadelphia, Cambridge and Richmond are good candidates for new maps. We haven’t found a license for any of the three states’ public crash files.
+    want: Is there a license, a state law or a contact that settles it for one of them?
+
+maps:
+  - name: Toronto
+    crashes: 3,336 bike crashes and 4,118 pedestrian crashes
+    years: January 2023 to September 2026
+    # The map starts in 2023 because the way crashes were reported changed in 2018 and 2022.
+    data:
+      - The police file doesn’t say which way anyone was going or who was turning. With that, we could draw how each crash happened.
+      - Most e-bike crashes and some e-scooter crashes are recorded as bike crashes, and we can’t tell them apart.
+      - Police move each crash to an intersection to protect privacy, so we can’t study the stretches between intersections.
+    local:
+      - Have any protected bike lanes been removed since 2023, besides Bloor Street West from Clissold to Royal York? The city’s file doesn’t record removals.
+      - Which lanes were added in 2026? The city’s file stops at 2025.
+      - Which intersections have been rebuilt, with new curbs or turn lanes, and when? We have dates for only a few.
+    words:
+      - Which of our words or spellings aren’t what people in Toronto would use?
+    rights:
+      - Settled. The police and city records have open licenses that allow this use, and the map credits both.
+  - name: Melbourne
+    crashes: 2,791 bike crashes and 1,922 pedestrian crashes
+    years: 2012 to 2025
+    data:
+      - The map covers only the City of Melbourne council area. The same records would let us add neighbors such as Yarra and Port Phillip.
+      - Late 2025 is still being filled in.
+      - We have no list of finished street changes, so an intersection near the top may already have been fixed.
+    local:
+      - Which of the top intersections have been rebuilt since 2012, and when? Start with Elizabeth Street and Lonsdale Street.
+      - Where do drivers make hook turns? We draw those as ordinary right turns.
+    words:
+      - The map uses American words such as “sidewalk” and “curb”. Which others read oddly?
+    rights:
+      - Settled. The state’s crash records have an open license (CC BY 4.0), and the map credits them.
+  - name: Helsinki
+    crashes: 1,341 bike crashes and 1,060 pedestrian crashes
+    years: 2011 to 2024
+    data:
+      - The records don’t say which way anyone was going, so there are no crash drawings.
+      - The kind of crash is missing before 2014 and for most of 2023.
+      - Before 2024, e-scooters are counted as bikes. Is there a public record that separates them?
+    local:
+      - Has the roundabout at Kullervonkatu and Käpyläntie, approved in October 2025, been built?
+      - When were the lanes and bike path at Malminkaari and Eskolankaari finished? They were approved in October 2020.
+      - When was the rebuilt intersection at Helsinginkatu, Kolmas linja and Sturenkatu finished? The work was due to end in December 2022.
+      - When did the new bike paths on Paciuksenkatu reach Meilahdentie? Work began in July 2017.
+      - Were traffic signals added at Mannerheimintie and Tilkanvierto, and when? Police first mention them in a 2023 crash.
+      - Were traffic signals added at Kaisaniemenranta, Pitkäsilta and Siltavuorenranta, and when? Police first mention them in 2019.
+    words:
+      - Could you help us add Swedish, including the Swedish street names?
+    rights:
+      - Not settled. This is the main thing holding the map back. Our two questions about Finland are below the maps.
+  - name: Oulu
+    crashes: 474 bike crashes and 165 pedestrian crashes
+    years: 2011 to 2024
+    data:
+      - The records have the same gaps as Helsinki’s.
+      - There are too few pedestrian crashes to rank intersections for walking.
+      - Oulu has a large network of paths. We don’t yet study the places where paths cross streets away from an intersection.
+    local:
+      - What changed at Joutsentie and Paljetie around 2017? Bike crashes fell sharply then, four years before the traffic signals. Were the islands and warning lights in the 2017 traffic safety plan built?
+      - Was the underpass planned at Kaarnatie and Tervahovintie built, and when?
+      - Were the traffic signals planned at Koulukatu and Saaristonkatu added, and when?
+      - Were the islands planned at Länsikehä and Revontie built, and when?
+      - When was the bike route on Leevi Madetojan katu, by Kainuuntie, finished? The plan was September 2020.
+    rights:
+      - Not settled. This is the main thing holding the map back. Our two questions about Finland are below the maps.
+
+# Wording questions two or more maps share.
+shared:
+  - name: Finnish wording, on both maps
+    words:
+      - Do our names for the kinds of crash match what the police or road agency say? For example, “Kylkikosketus, sama ajosuunta” and “Peräänajo jarruttavaan ajoneuvoon”.
+      - For crashes involving someone walking, which is better, “jalankulkijaonnettomuus” or “jalankulkuonnettomuus”?
+      - Do our descriptions of street changes read naturally? For example, “Liikennevalot otettiin käyttöön” and “yksisuuntaiset pyörätiet”.
+
+# Places whose crash records we have opened and tried our method on, the strongest first.
+candidates:
+  - name: Bristol and other cities in Great Britain
+    why: One open set of records covers England, Scotland and Wales, and says what each person was doing. In Bristol, our method found more of the later crashes than past counts did on longer lists, and about the same on short ones.
+    need: Street names (the records give road numbers), more years, and a local reader for the first city.
+  - name: Philadelphia
+    why: It has the most crashes of the places we’ve tried, about 4,400 bike crashes at intersections in 14 years. The records say which way each person was going, and our method did better than counting past crashes. The same records cover all of Pennsylvania.
+    need: Confirmation from the state that we may publish maps made from its records.
+  - name: More of Melbourne, starting with Yarra and Port Phillip
+    why: We already read these records for our Melbourne map, and their license is open. This would be the least work.
+    need: Someone local to check it. Our method does only a little better than counting past crashes here.
+  - name: Cambridge, Massachusetts
+    why: It’s a small city with detailed records, and our method did better than counting past crashes.
+    need: Confirmation that we may use the records. Before going further into Massachusetts, we’d need to learn why Boston has fewer recorded bike crashes than much smaller Cambridge.
+  - name: Richmond, Virginia
+    why: Our method did clearly better than past counts for the few intersections at the top of the list, though the numbers are small.
+    need: Confirmation that we may use the records. They don’t say which way people were going, so there would be no crash drawings.
+  - name: Brisbane
+    why: The records have an open license and cover all of Queensland.
+    need: A better method. For a short list, simply counting past crashes worked better here than our estimates. Counts of how many people ride would help.
+
+# Places we have only read about.
+promising:
+  - name: New Zealand
+    why: One open file covers every crash police reported nationwide since 2000, including crashes with cars only. It has no exact dates and no turning movements.
+  - name: France
+    why: Yearly national files since 2005 give locations and what each vehicle was doing. They cover injury crashes only.
+  - name: Germany
+    why: A national file gives the location of injury crashes and says whether a bike was involved. It has no exact dates.
+
+# Places where we think records exist and have checked least.
+leads:
+  - where: United States
+    places: Austin, Chicago, New York City, Seattle and Washington, DC, and the states of Colorado, Connecticut, Delaware, Georgia, Illinois, Iowa, Maryland, Minnesota, Nevada, Ohio, Oklahoma, Oregon, South Dakota, Tennessee, Utah, Vermont and Washington
+  - where: Canada
+    places: Montreal
+  - where: Australia
+    places: New South Wales
+  - where: Europe
+    places: Barcelona, Geneva, Madrid, the Netherlands, Rome, and Finnish cities besides Helsinki and Oulu
