@@ -1310,8 +1310,8 @@ function counted(rs,key){const n={};for(const r of rs){const k=key(r);if(k)n[k]=
 // Its zoom link (below diagram zoom) ends at the right of a pop-up at least 300px wide (.pop .zoom), so that the open key,
 // which reaches 250px into the map there and is drawn over pop-ups, never covers all of it, however the pop-up was opened (see fitPop).
 // What the model's lists say of a corner, in its crashes' pop-up: stand-out, and its rank among the risky intersections.
-const modelSays=key=>{const u=unBy.get(key),k=rankAt.get(key),s=[];if(u)s.push(`<div class="meta"><b>More crashes than similar intersections, number ${u.c}:</b> ${esc(u.w)}</div>`);
-  if(k)s.push(`<div class="meta"><b>Risky intersection, rank ${k.c}.</b>${Number.isFinite(k.e)?` Our estimate for this intersection: ${abt(k.e)} bike crashes ${esc(PER)}.`:""}</div>`+rkLine(key,"meta"));return s.join("");};
+const modelSays=key=>{const u=unBy.get(key),k=rankAt.get(key),s=[];if(u)s.push(`<div class="meta"><b>More crashes than similar intersections, ${rankNo(u.c)}:</b> ${esc(u.w)}</div>`);
+  if(k)s.push(`<div class="meta"><b>Risky intersection, ${rankNo(k.c)}.</b>${Number.isFinite(k.e)?` Our estimate for this intersection: ${abt(k.e)} bike crashes ${esc(PER)}.`:""}</div>`+rkLine(key,"meta"));return s.join("");};
 function sitePopup(s,rs){
   const ys=rs.map(r=>r.y),sev=counted(rs,r=>r.sv&&SEV[r.sv]),pats=counted(rs,r=>r.pk).slice(0,3),nd=rs.filter(dark).length;
   return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(up(atCorner(inWords(k))))}</td></tr>`).join("")}</table>`:""}${modelSays(at(s.lat,s.lon))}${level()<2||shutAt(s.i)?`<div class="meta zoom"><a href="#" data-zoom="${s.lat},${s.lon}">Zoom in to its collision diagrams</a></div>`:""}</div>`;
@@ -1731,7 +1731,7 @@ const ur=x=>Math.max(13.5,24*Math.sqrt(Math.max(0,x)/(UMAX||1))); // never under
 const KCOL="#0f7b6c",kindBy=new Map(KINDS.map(k=>[at(k.lat,k.lon),k]));
 const kindLine=k=>`One kind of crash is unusually common here: ${esc(inWords(k.k))}. That is ${k.x} of its ${k.of} bike crashes${k.y?` in ${esc(k.y)}`:""} whose movements are recorded. At the city's other intersections ${k.pc}% are of this kind.`;
 const kindSee=k=>`<a href="#" data-kind="${k.c}">See these ${k.x} crashes</a>`;
-const kindPop=k=>`<div class="pm">One kind of crash unusually common, ${k.c} of ${KINDS.length}</div><b>${esc(k.n)}</b><div class="pl">${kindLine(k)}</div>${kindSee(k)}`;
+const kindPop=k=>`<div class="pm">One kind of crash unusually common, ${rankOf(k.c,KINDS.length)}</div><b>${esc(k.n)}</b><div class="pl">${kindLine(k)}</div>${kindSee(k)}`;
 const plainSt=n=>n.replace(/^(North|South|East|West|N|S|E|W)\.? (?=\S)/,"").toLowerCase(),streetNote=k=>{if(!k.sn)return"";const s=STUDY.find(x=>plainSt(x.name)===plainSt(k.sn[0]));
   return `<div class="pl sn">${esc(k.sn[1])} ${esc(k.sn[2])}${s?` <a href="?view=streets&amp;find=${encodeURIComponent(s.name)}">See ${esc(k.sn[0])} in Streets to study</a>`:""}</div>`;};
 const unPop=k=>cornerCard({v:"unusual",n:k.n,k,la:k.lat,lo:k.lon});
@@ -1752,9 +1752,12 @@ function howBad(rs){const n=rs.length,f=rs.filter(r=>r.sv==="1").length,s=rs.fil
   if(u&&!(f&&s))return (s?`${s} ${isAre(s,"was","were")} serious.`:`${f} ${isAre(f,"was","were")} fatal.`)+lost;
   return (f&&s?`${s} ${isAre(s,"was","were")} serious and ${f} ${isAre(f,"was","were")} fatal.`:s?`${s} ${isAre(s,"was","were")} serious, none fatal.`:`${f} ${isAre(f,"was","were")} fatal, no others serious.`)+lost;}
 const sevKey=rs=>[...new Set(rs.map(r=>SEV[r.sv]?String(r.sv):"0"))].sort((a,b)=>(a==="0")-(b==="0")||a-b).map(v=>`<span><i style="background:${sevc(v)};border-color:${edge(v)}"></i>${esc(SEV[v]||"injury not recorded")}</span>`).join(" ");
+// A place in a list, "#3 of 20": a screen reader hears "Rank 3 of 20".
+const rankNo=c=>`<span aria-hidden="true">#${c}</span><span class="vh">Rank ${c}</span>`;
+const rankOf=(c,n)=>`<span aria-hidden="true">#${c} of ${n}</span><span class="vh">Rank ${c} of ${n}</span>`;
 function cornerCard({v,n,e,k,la,lo}){const key=at(la,lo),odd=v==="unusual",rs=crashesAt(key),N=rs.length,ev=k&&EV.get(key)||[],T=k?timeline(rs,TIMELINE,sevc,edge,ev,true):{},
   mate=odd?rankAt.get(key):unBy.get(key),kd=kindBy.get(key),ch=odd?chNoted(key):rkCh.get(key),few=odd&&!!k.f,est=k?k.e:e,p=k&&k.p,
-  tag=odd?`Stand-out, ${k.c} of ${UNUSUAL.c.length}`:k?`Risky, ${k.c} of ${RANKED.length}`:"Not on the Risky list",
+  tag=odd?`Stand-out, ${rankOf(k.c,UNUSUAL.c.length)}`:k?`Risky, ${rankOf(k.c,RANKED.length)}`:"Not on the Risky list",
   rest=odd?k.w.replace(/^.*?\. (?=[A-Z])/,""):"",last=ev[ev.length-1],top=Math.max(N,odd?k.t:0,1),bar=(x,c)=>`<i style="width:${Math.max(2,Math.round(x/top*100))}px;background:${c}"></i>`;
   // One dated line, the latest change; the fold lists every one with its source.
   const changed=last?`${last[4]} (${monthOf(last[2])}${last[3]&&last[3]!==last[2]?`–${monthOf(last[3])}`:""})`:ch?ch.t.replace(/^Changed: /,""):"";
@@ -1766,7 +1769,7 @@ function cornerCard({v,n,e,k,la,lo}){const key=at(la,lo),odd=v==="unusual",rs=cr
 few?`<p><b>Too few to be sure.</b> It is listed because similar corners usually have fewer.</p>`:odd&&N?`<div class="cmp"><span>This corner</span><span>${bar(N,UCOL[1])}${N}</span><span>Similar corners</span><span>${bar(k.t,"#9aa5aa")}${whole(k.t)}</span></div>`:
 est?`<p>Our estimate: ${whole(est)} ${isAre(est<1?1:Math.round(est),"bike crash","bike crashes")} ${esc(PER)}.</p>`:""}${
 p&&N?`<p><b>Most common:</b> ${esc(k.m||inWords(p[2]))} (${p[0]} of ${p[1]}).</p>`:""}${changed&&!(ch&&ch.s==="risky")?`<p><b>Changed:</b> ${esc(changed)}${/[.]$/.test(changed)?"":"."}</p>`:""}<div class="stu">${few&&k.sd?`<p>${esc(k.w.split(/\. (?=[A-Z])/).pop())}</p>`:""}</div><div class="go" data-go="${key}">${yrGo(key)}</div>${T.svg?`<div class="tl">${T.svg}<div class="tl-key">${sevKey(rs)}</div></div>`:""}${
-""}${mate?`<p>${odd?`Also on the Risky list, ${mate.c} of ${RANKED.length}.`:`Also a stand-out, ${mate.c} of ${UNUSUAL.c.length}.`}</p>`:""}
+""}${mate?`<p>${odd?`Also on the Risky list, ${rankOf(mate.c,RANKED.length)}.`:`Also a stand-out, ${rankOf(mate.c,UNUSUAL.c.length)}.`}</p>`:""}
 <details class="abt"><summary>About these numbers</summary>${fold}${odd?streetNote(k):""}${kd?`<p>${kindLine(kd)} ${kindSee(kd)}</p>`:""}<div class="stf"></div>${T.list||""}</details></div>`;}
 const monthOf=s=>{const [y,m]=s.split("-"),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return m?`${M[+m-1]} ${y}`:y;};
 
@@ -1945,7 +1948,7 @@ function yrSay(){const v=shown(),on=yrOn(),bad=yearFault().says,cut=yrCut(),box=
     cut?`Crashes drawn: ${yrSpan()} only. Ranks, rings and lists stay the same.`:"The years choose which recorded crashes are drawn. Ranks, rings and lists stay the same.";
   if($("yrsay").textContent!==says)$("yrsay").textContent=says;
   box.classList.toggle("on",!!bad||on&&cut);go.hidden=!bad&&on&&!cut;go.dataset.do=bad||on?"all":"show";go.textContent=bad||on?"Every year":"Show them";
-  for(const g of document.querySelectorAll("[data-go]"))g.innerHTML=yrGo(g.dataset.go);}
+  for(const g of document.querySelectorAll("[data-go]")){const kept=[...g.querySelectorAll(".rl")];g.innerHTML=yrGo(g.dataset.go);g.append(...kept);}}
 // The recorded crashes in a model's view: a dot per place, sized by its crashes and coloured by the worst injury, under the circles.
 const WORST={"1":0,"2":1,"3":2,"4":3,"0":4},ovCrash=L_.layerGroup();let ovMade=null; // the years its dots are of
 const ovPop=(la,lo,n,sv,name)=>`<b>${esc(name||"Recorded bike crashes")}</b><br>${n} bike crash${n===1?"":"es"} on this map; worst injury: ${esc(SEV[sv]||SEV["0"]||"none recorded")}.${yrCut()?` Crashes drawn: ${yrSpan()} only.`:""}${see(la,lo)}`;

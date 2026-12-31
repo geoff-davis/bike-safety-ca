@@ -51,7 +51,7 @@ def _text(card: str) -> str:
     ],
 )
 def test_the_card_counts_the_crashes_and_how_bad_they_were(crashes: list[str], says: str) -> None:
-    assert _text(_card(crashes)).startswith(f"A / B Stand-out, 1 of 1 {says}")
+    assert _text(_card(crashes)).startswith(f"A / B Stand-out, #1 of 1 Rank 1 of 1 {says}")
 
 
 def test_the_card_compares_whole_numbers_and_offers_the_crashes() -> None:
@@ -135,7 +135,7 @@ def test_a_risky_card_has_one_estimate_and_its_wider_rank_in_the_fold() -> None:
             "console.log(JSON.stringify(riskPop('A / B',7.6,RANKED[0],34.05,-118.05)));",
         )
     )
-    assert "Risky, 1 of 1 1 bike crash" in card
+    assert "Risky, #1 of 1 Rank 1 of 1 1 bike crash" in card
     assert "Our estimate: about 8 bike crashes per 10 years." in card
     assert card.index("About these numbers") < card.index("Number 4 in the wider area.")
     assert "This corner" not in card
