@@ -231,6 +231,25 @@ def _shared(entry: dict[str, Any], contact: str) -> str:
     )
 
 
+def card(words: dict[str, list[dict[str, Any]]]) -> str:
+    """The home page's card for the page, named after the maps a reader can open. With none
+    yet it offers only the page. The whole card is the link."""
+    public = [str(entry["name"]) for entry in words["maps"] if entry.get("link")]
+    names = " and ".join(filter(None, [", ".join(public[:-1]), *public[-1:]]))
+    title = f"{TITLE}: {names}" if public else "We’re exploring other places"
+    go = (
+        f"See the experimental map{'' if len(public) == 1 else 's'}"
+        if public
+        else ("See where, and how you can help")
+    )
+    return (
+        f'<a class="elsewhere" id="experimental" href="{PAGE}"><b>{html.escape(title)}</b>'
+        "<span>This site covers the San Francisco Bay Area for now, but we’re trying our maps"
+        f' in other places too.</span><span class="go">{go}'
+        ' <span aria-hidden="true">→</span></span></a>'
+    )
+
+
 def body(words: dict[str, list[dict[str, Any]]], contact: str, up: str = "../") -> str:
     """The page between the site's bar and its footer. ``up`` leads to the site's root."""
     e = html.escape

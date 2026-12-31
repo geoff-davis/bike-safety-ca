@@ -5259,14 +5259,9 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     )
     hero.append(_city_menu(shown))
     if site.experimental:
-        # Said by the menu, where someone from elsewhere finds their city isn't listed
-        # (Geoff, 2026-12-31). It offers maps only once one of them can be opened.
-        ready = any(m.get("link") for m in experimental.read(site.experimental)["maps"])
-        hero.append(
-            '<p id="experimental" class="sub">This site covers the San Francisco Bay Area for now.'
-            f' We’re also exploring other places: <a href="{experimental.PAGE}">see'
-            f" {'our experimental maps' if ready else 'where, and how you can help'}</a>.</p>"
-        )
+        # By the menu, where someone from elsewhere finds their city isn't listed; a card,
+        # because the line it was at first was easy to miss (Geoff, 2026-12-31).
+        hero.append(experimental.card(experimental.read(site.experimental)))
     # What the site is, its search and its menu of cities on the left; at a desktop width the
     # map of the cities and the figures sit beside them rather than under them (#315).
     bay = _bay_map(shown, feet)
