@@ -9,10 +9,22 @@ from pathlib import Path
 import pytest
 from test_site import _outputs
 
+from bike_safety_ca.report import words
 from bike_safety_ca.site import experimental, layout
 from bike_safety_ca.site.build import TOP_FOLDERS, build, check, load
 
-WORDS = Path(__file__).parent.parent / "site" / experimental.SOURCE
+SOURCE = Path(__file__).parent.parent / "site" / experimental.SOURCE
+
+
+@pytest.fixture(autouse=True)
+def _words(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The page's own words, without the maps: a test's folder does not hold them."""
+    words = tmp_path_factory.mktemp("words") / experimental.SOURCE
+    words.write_text(re.sub(r"    folder: .*\n", "", SOURCE.read_text(encoding="utf-8")))
+    monkeypatch.setattr(f"{__name__}.WORDS", words)
+
+
+WORDS = SOURCE
 
 
 def test_a_map_is_linked_only_once_it_has_an_address() -> None:
@@ -110,3 +122,99 @@ def test_local_questions_are_folded_and_the_maps_come_first() -> None:
     assert page.index('id="maps"') < page.index('id="rights"') < page.index('id="candidates"')
     assert "<summary>6 questions for people who know Helsinki</summary>" in page
     assert "<details open" not in page
+
+
+HEADER = '<div class="trial" role="note"><strong>Experimental map</strong></div>'
+
+
+def _with_maps(tmp_path: Path, header: str = HEADER) -> Path:
+    config = _outputs(tmp_path)
+    (config.parent / experimental.SOURCE).write_text(
+        WORDS.read_text().replace(
+            "  - name: Toronto\n", "  - name: Toronto\n    folder: out/toronto\n", 1
+        )
+    )
+    folder = tmp_path / "out" / "toronto"
+    folder.mkdir()
+    for name, other in (("bike", "pedestrian"), ("pedestrian", "bike")):
+        (folder / experimental.MAPS[name]).write_text(
+            f"<html><head><title>{name} crashes, Toronto</title></head><body>{header}"
+            f'<a href="{experimental.MAPS[other]}">the other</a></body></html>'
+        )
+    return config
+
+
+def test_a_places_two_maps_are_copied_into_the_site(tmp_path: Path) -> None:
+    config, out = _with_maps(tmp_path), tmp_path / "site"
+    site = load(config, tmp_path)
+    build(site, out, thumbnails=False)  # its checks find every page linked
+    page = (out / experimental.PAGE).read_text()
+    assert '<a class="button" href="../experimental/toronto/crash-map.html">Open the' in page
+    assert "None of the maps is public yet." not in page
+    assert "see our experimental maps" in (out / "index.html").read_text()
+    for name in experimental.MAPS.values():
+        copied = out / "experimental" / "toronto" / name
+        text = copied.read_text()
+        assert HEADER in text
+        assert "| Safer Corners</title>" in text
+        # It is not a map of the Bay Area, so nothing on it names or pictures the area.
+        assert site.title not in text
+        assert "TIMS" not in text and "og:image" not in text
+        assert "nobody local has fully checked" in text
+        assert 'href="../index.html"' in text
+        assert check(out, [copied], site) == []  # each of its links opens a file
+    sent = (out / "_redirects").read_text()
+    assert "/experimental/toronto/ /experimental/toronto/crash-map 302\n" in sent
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "",
+        f"<!-- {HEADER} -->",
+        f"<script>const a='{HEADER}';</script>",
+        f"<template><template></template>{HEADER}</template>",
+        HEADER.replace("Experimental map", ""),
+        HEADER.replace("Experimental map", '<script>const a="Experimental map"</script>'),
+        HEADER.replace("Experimental map", "<template>Experimental map</template>"),
+        HEADER.replace("Experimental map", "<!-- Experimental map -->"),
+        HEADER.replace('role="note"', 'role="note" hidden'),
+    ],
+)
+def test_a_map_without_its_header_stops_the_build(tmp_path: Path, header: str) -> None:
+    config = _with_maps(tmp_path, header=header)
+    with pytest.raises(ValueError, match="no experimental header"):
+        build(load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_a_map_in_several_languages_stops_the_build(tmp_path: Path) -> None:
+    config = _with_maps(tmp_path)
+    page = f"<html><head></head><body>{HEADER}<script>1</script></body></html>"
+    both = words.together({"en": page, "fi": page}, "Toronto").replace("<body>", f"<body>{HEADER}")
+    (tmp_path / "out" / "toronto" / "crash-map.html").write_text(both)
+    with pytest.raises(ValueError, match="several languages"):
+        build(load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_a_folder_outside_the_root_stops_the_build(tmp_path: Path) -> None:
+    (tmp_path / "root").mkdir()
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "crash-map.html").write_text(HEADER)
+    root = tmp_path / "root"
+    (root / "linked").symlink_to(tmp_path / "other")
+    for folder in ("../other", str(tmp_path / "other"), str(root), "linked"):
+        entry = {"name": "Toronto", "folder": folder}
+        with pytest.raises(ValueError, match="is not under"):
+            experimental.source(root, entry, "crash-map.html")
+
+
+def test_a_map_takes_a_link_or_a_folder_not_both(tmp_path: Path) -> None:
+    bad = tmp_path / "experimental.yaml"
+    both = "  - name: Toronto\n    link: https://example.org/\n    folder: out/toronto\n"
+    bad.write_text(WORDS.read_text().replace("  - name: Toronto\n", both, 1))
+    with pytest.raises(ValueError, match="not both"):
+        experimental.read(bad)
+
+
+def test_only_the_maps_with_a_settled_license_are_held() -> None:
+    assert [m["name"] for m in experimental.held(SOURCE)] == ["Toronto", "Melbourne"]

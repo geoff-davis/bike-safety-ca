@@ -35,7 +35,7 @@ import subprocess
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
@@ -315,6 +315,8 @@ class Site:
     guide: Path | None = None
     # The Experimental page's words (``site/experimental.yaml``), if there are any.
     experimental: Path | None = None
+    # Where the ``output/`` paths of ``site/experimental.yaml`` start (``--root``).
+    root: Path = Path(".")
     # The folder of pictures those pages show (``site/images``), if there is one.
     images: Path | None = None
     # The known street redesigns (``config/streets/changes.yaml``) the city reports note.
@@ -509,6 +511,7 @@ def load(path: Path, root: Path) -> Site:
             if (path.parent / experimental.SOURCE).is_file()
             else None
         ),
+        root=root,
         images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
         changes=path.parent.parent / CHANGES if (path.parent.parent / CHANGES).is_file() else None,
         local=(
@@ -7137,23 +7140,54 @@ CRASH_MAP_SITE = "crash-map-site"
 CRASH_MAP_DRESS = f"<style>:root{{--link:{ACCENT}}}</style>"
 
 
-def dress_crash_map(page: Path, site: Site, city: str, crashes: str = "bike") -> None:
+def dress_crash_map(
+    page: Path,
+    site: Site,
+    city: str,
+    crashes: str = "bike",
+    up: str = "../",
+    records: str = "the TIMS and CCRS crash records",
+) -> None:
     """Make a published crash map of ``city`` a page of the site: the site's name after
     its title, a description and share tags (``share_tags``), the site's icons and the
     site's link colour (``CRASH_MAP_DRESS``), at the end of its head after its own
-    styles. A page with no head is left as it is."""
+    styles. ``up`` leads to the site's root. A page with no head is left as it is."""
     text = page.read_text()
     head = _Head(text)
     if head.end is None:
         return
-    described = (
-        f"A map of the {crashes} crashes police recorded in {city}, from the TIMS and CCRS"
-        " crash records."
-    )
+    described = f"A map of the {crashes} crashes police recorded in {city}, from {records}."
     # The map names the site after its own title in the browser's tab, as it redraws.
     named = f'<meta name="{CRASH_MAP_SITE}" content="{e(site.title)}">'
     text = text[: head.end] + named + CRASH_MAP_DRESS + text[head.end :]
-    page.write_text(_site_head(text, head, site, "../", described))
+    page.write_text(_site_head(text, head, site, up, described))
+
+
+def add_experimental_maps(site: Site, out: Path) -> None:
+    """Copy each experimental place's two maps (``experimental.held``) into the site, with
+    the site's bar and tags. They are outside the Bay Area, so they carry the site's name
+    alone, without the area its title names or its picture of an intersection there."""
+    assert site.experimental is not None
+    plain = replace(
+        site, title=forwarding.NAME, share=site.share and replace(site.share, image="", alt="")
+    )
+    for entry in experimental.held(site.experimental):
+        for crashes, name in experimental.MAPS.items():
+            page = out / experimental.place(entry) / name
+            source = experimental.source(site.root, entry, name)
+            experimental.check_header(source)
+            _copy(source, page)
+            trail: list[tuple[str, str | None]] = [
+                (experimental.TITLE, "../index.html"),
+                (entry["name"], None),
+            ]
+            add_bar(page, "../../", trail, insert=True, guide=bool(site.guide))
+            records = "public crash records. An early draft that nobody local has fully checked"
+            dress_crash_map(page, plain, entry["name"], crashes, "../../", records)
+            if crashes == "bike" and MODEL_PAGE in methods(site):
+                local_model_links(page, "../../", methods(site)[MODEL_PAGE][1])
+            if crashes == "bike" and CRASH_PAGE in methods(site):
+                local_crash_links(page, "../../", methods(site)[CRASH_PAGE][1])
 
 
 MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
@@ -8065,6 +8099,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         page(GUIDE_PAGE, guide_page(site))
     if site.experimental:
         page(experimental.PAGE, experimental_page(site))
+        add_experimental_maps(site, out)
     if route_guide(site):
         page(MAPS_GUIDE, maps_guide_page(site))
         for address, image in _guide_pictures(site).items():
@@ -8091,6 +8126,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
     moved = site.layout.redirects(redirects(site, out))
+    if site.experimental:
+        moved += experimental.redirects(site.experimental)
     if moved:
         (out / REDIRECTS).write_text(moved)
     # All is written: from here on, each file is where the site has it.

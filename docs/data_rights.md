@@ -19,6 +19,18 @@ are under [Crash records](guide.md#crash-records) in the guide.
 its crash records. Anything else a city supplies, such as its own street, signal
 or project files, has its own terms: read them first.
 
+## Toronto and Melbourne (experimental maps)
+
+| Source | Terms | What we must do | Read |
+| --- | --- | --- | --- |
+| Toronto Police Service, traffic collisions | [Open Government Licence – Ontario](https://www.tps.ca/data-maps/resources/licence/), also stated on the file itself. The [site's terms](https://www.tps.ca/data-maps/resources/terms-use/) forbid trying to work out exact addresses | "Contains information licensed under the Open Government Licence – Ontario", with a link; suggest no endorsement; use no personal information or logos | December 2026 |
+| City of Toronto, serious-injury collisions, traffic signals and cycling network | [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/), stated on each dataset | The same, naming the Toronto licence | December 2026 |
+| Victoria Road Crash Data, Department of Transport and Planning | [CC BY 4.0](https://discover.data.vic.gov.au/dataset/victoria-road-crash-data) | Name the State of Victoria, link the licence, and say the data was changed | December 2026 |
+| Overture Maps: streets and bus stops, and shops for the walking model | [Streets and bus stops: ODbL, from OpenStreetMap. Shops: CDLA Permissive 2.0 and Apache 2.0](https://docs.overturemaps.org/attribution/), from Meta, Microsoft, Foursquare and others | Credit OpenStreetMap as above; name Overture Maps for the shops | December 2026 |
+
+The maps show each crash's month and hour, never its exact date, and no ages beyond
+child or adult.
+
 ## Finland (nothing published yet)
 
 | Source | Terms | What we must do | Read |
