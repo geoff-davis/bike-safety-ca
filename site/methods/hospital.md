@@ -2,7 +2,7 @@
 
 ## The method in brief
 
-1. Download published counts of bicycle injuries treated in emergency departments and admitted to hospital from the California Department of Public Health (CDPH). The counts are grouped by the patient's county of residence, age and sex.
+1. Download published counts of walking and biking injuries treated in emergency departments and admitted to hospital from the California Department of Public Health (CDPH). The counts are grouped by the patient's county of residence, age and sex.
 2. Divide each count by the number of residents of the same place, ages and years, from the U.S. Census Bureau, and give it as a rate per 100,000 residents a year.
 3. Where CDPH hides a small count, treat it as "some whole number from 1 to 10" and show the result as a range. Never guess the hidden number or work it out from other figures.
 4. On the charts, add an interval showing how much the figure could move by chance alone.
