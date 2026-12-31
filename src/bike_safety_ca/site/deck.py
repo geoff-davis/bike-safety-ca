@@ -1073,7 +1073,7 @@ def bike_slides(
         )
         age = most_hurt(h)
         lead = (
-            f"<h2>Ages {e(age[0])} have the highest injury rate</h2>"
+            f"<h2>Ages {e(age[0])} have the highest bike injury rate</h2>"
             f'<p class="big">{_figure(age[1], age[2])}</p><p class="what">treated in hospital'
             f" per 100,000 people aged {e(age[0])} a year, against {_figure(*h.all_ages)} for all"
             f" ages, {e(h.county)}, {e(h.years)}</p>"

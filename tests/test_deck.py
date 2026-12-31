@@ -241,7 +241,9 @@ def test_the_age_group_hurt_most_is_named_only_where_it_clearly_is() -> None:
             _site(Path(".")), _site(Path(".")).cities[0], deck.Facts("X", hospital=clear), []
         )
     )
-    assert "Ages 10–14 have the highest injury rate" in page and '<p class="big">245</p>' in page
+    assert (
+        "Ages 10–14 have the highest bike injury rate" in page and '<p class="big">245</p>' in page
+    )
     assert "against 100–110 for all ages" in page
 
 

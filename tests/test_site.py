@@ -778,7 +778,7 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     names = {
-        "hospital": "Bike injuries treated in hospital",
+        "hospital": "Walking and biking injuries across the county",
         "crashes": "Crash map",
         "model": "Risky intersections",
         "routes": "Walking and cycling routes",
@@ -2949,7 +2949,7 @@ def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
     # Headings as Markdown allows them: emphasis inside, closing hashes, underlined.
     (tmp_path / "how-to.md").write_text(
         "# Using the site\n\n## Check a street _or_ intersection ##\n\nZoom in.\n\n"
-        "Find bicycle injury figures\n---\n\nOpen the county.\n\n"
+        "Find walking and biking injury figures\n---\n\nOpen the county.\n\n"
         "## Find intersections to investigate\n\nOpen the list.\n\n"
         "## Look at routes to a school\n\nPick a school.\n"
     )
@@ -2958,7 +2958,7 @@ def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
     guide = (out / "how-to" / "index.html").read_text()
     for section in (
         "check-a-street-or-intersection",
-        "find-bicycle-injury-figures",
+        "find-walking-and-biking-injury-figures",
     ):
         assert f'href="../how-to/index.html#{section}"' in city
         assert f'id="{section}"' in guide  # the link lands on the heading
@@ -3137,6 +3137,16 @@ def test_a_city_page_says_where_the_records_end_and_how_to_credit_it(tmp_path: P
     assert "records to" not in plain and "from crash records 2020 to 2021 in TIMS" in plain
 
 
+def test_the_injury_figures_task_keeps_its_old_link() -> None:
+    """Its heading now says walking too; people may have the address it had before."""
+    page = site._render(Path("site/how-to.md").read_text())
+    assert (
+        '<span id="find-bicycle-injury-figures"></span>'
+        '<h2 id="find-walking-and-biking-injury-figures">' in page
+    )
+    assert page.count('href="#find-walking-and-biking-injury-figures"') == 1
+
+
 def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -3153,7 +3163,13 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     assert ">More crashes than similar intersections</h2>" in city
     assert "not the risky intersections' figure" not in city
     # The hospital figures follow the crash counts, and say so.
-    assert "should not be added to the police counts above." in city
+    assert (
+        "</svg>Walking and biking injuries across the county</h2><p>How many people are hurt"
+        " walking and biking, from hospital and police records, for Example County as a whole"
+        " and for California. Most hospital figures count people by where they live, and"
+        " police figures by where the crash happened. Don’t add these figures to the counts"
+        " above.</p>" in city
+    )
     # The hand-built blend gives no expected count, and the page promises none.
     table.assign(expected_bike_crashes=float("nan")).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
@@ -3238,12 +3254,15 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     # What the headline total covers, in one line under the figures, and in full over the
     # table of cities.
     assert (
-        '<p class="sub coverage">Records run to 2021; hospital figures count each county\'s'
+        '<p class="sub coverage">Records run to 2021; most hospital figures count each county\'s'
         ' residents. <a href="#cities">More</a></p>'
     ) in home
     table = home[home.index('<h2 id="cities">') :]
     assert "The crash total counts bike injury crashes police" in table
-    assert "Hospital figures count each county's residents, wherever they were hurt." in table
+    assert (
+        "Most hospital figures count each county's residents, wherever they were hurt. The county"
+        " pages also count people treated at the county's hospitals, wherever they live." in table
+    )
 
 
 def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
