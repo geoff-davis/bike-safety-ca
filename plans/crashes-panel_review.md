@@ -54,3 +54,18 @@
 - MP-02 resolved. With two synthetic matches just outside the city, the panel reports zero in the city and both outside, omits the intersection share, and still counts both in view.
 - All 470 focused tests passed. I also checked both cases together in the Node harness and found no new blocking issues.
 - Verdict: accepted
+
+## Handoff, crashes-panel-2, round 1
+
+- Tree: 3102c66ecc0e72825e68f40c1c259c2509d776c1
+- Snapshot: `/tmp/bsc-review/crashes-panel-r1/`; reviewer: `bsc-reviewer` (Codex); implementer: `bsc-implementer` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:23:05Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 630 was accepted in the loop above. Pull requests squash-merge into main, so 630 has to be brought up to date once the one below it is in. This brings in 629's branch as just brought up to date: the publish log (plans/site.md) and 629's review record, nothing else.
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, crashes-panel-2, round 1
+
+- Reviewer: bsc-reviewer
+- Tree: 3102c66ecc0e72825e68f40c1c259c2509d776c1
+- The staged diff was empty. I verified the snapshot's Git tree ID independently. In memory, excluding the panel review record and removing only the latest map-quick review section and the 2026-12-30 21:30 UTC publish entry reproduced the accepted tree 654971ee72306813490acb40627497ff3d54d2a1 exactly. The merge preserved all accepted work. No tests rerun for this documentation-only change.
+- Verdict: accepted
