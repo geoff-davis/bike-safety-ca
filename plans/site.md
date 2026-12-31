@@ -724,6 +724,36 @@ at 390 and 1280 px, with no sideways scroll, missing picture or script error; th
 to the guide's injury section still lands on it; 139 old and short addresses lead to a page;
 and 176 report, briefing, residents', slides and findings addresses return 404.
 
+Published on 2026-12-31 at 20:12 UTC, from main `5c3907e`, as Safer Corners in a new Pages project,
+`safer-corners`: deployment `60052a2d`, the project's first, at `safer-corners.pages.dev`. Its own
+domain and the forwarding of old links were not set up then, and the old project,
+`bike-safety-ca`, was left as it was at `a2f9deb1`. Places are under `ca/` and the name, logo and
+addresses are new (PR 649); the how-to pictures show them (PR 651); and there is an Experimental
+page, with walking and biking maps of Toronto and Melbourne (PRs 650, 652 and 653). No other map was
+made again. 1,103 pages. All 749 published corner pages are among them, now under `ca/`; none is new,
+so `site/published-corners.txt` is unchanged. Checked before the upload: no report, briefing or
+findings files (`site/publishable.py`); `noindex` in `_headers`; no old name or address in a page; no
+broken link; and every address in the old site's map, every published corner page and 139 old file
+names, forwarded, reach a page. Uploaded with the `wrangler` command of `make publish`, from the same
+folder as the preview `258ede02` that Geoff had looked at: every file was already there. Checked
+online: 60 files picked at random match the upload; 19 pages and the four new maps at 390 and 1280 px,
+with no sideways scroll, missing picture or script error; 60 old addresses, forwarded, open; `/ca/`
+goes to the home page; and two report and findings addresses return 404.
+
+Published again on 2026-12-31 at 20:35 UTC, from main `bdb86b6`: deployment `1a3afdc1`; the one before
+it, `60052a2d`, is the rollback, and the preview `49fae3b1` is the same files. The home page has a card
+for the experimental maps in place of a line that was easy to miss (PR 654). Against the build before,
+only the home page, the style sheet, 22 small map pictures drawn again and the order of two street
+names in the search file differ. 1,103 pages at the same addresses, so `site/published-corners.txt` is
+unchanged. The checks before the upload were the same as for the first, and main's own had passed.
+Checked online: six pages and the four experimental maps at 390 and 1280 px, with no sideways scroll,
+missing picture or script error; 60 files picked at random match the upload; 60 old addresses,
+forwarded, open; and two report and findings addresses return 404.
+
+Between the two, at about 20:31 UTC, Geoff connected `safercorners.org` to the project in the
+Cloudflare dashboard, with the redirect rule for `www` and `us` (302). The second publish was checked
+there too. The rules that forward bikesafetyca.org were not on yet.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
