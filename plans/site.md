@@ -705,6 +705,25 @@ caught up; 11 pages at three sizes, with no sideways scroll and no script error;
 short addresses lead to a page; and 176 report, briefing, residents', slides and findings
 addresses return 404.
 
+Published on 2026-12-31 at 16:33 UTC, from main `7108295`: deployment `a2f9deb1`; the one
+before it, `33fd6762`, is the rollback. No map was made again. The city pages and the home page say walking and biking where they point to
+the injury figures by county, and say whom those figures count; the decks' slide on ages says
+its rate is for bike injuries (PR 646). The main how-to guide matches the city pages and
+crash maps as they are now, with nine of its pictures retaken from the demo city (PR 647).
+The guide to the route maps changed in walkbike-routes (its PR 237), but that is not on the
+site yet: the build reads the copy in the newest route export. 1,098 pages at the same
+addresses as before, all 749 published corner pages among them; none is new, so
+`site/published-corners.txt` is unchanged. Checked before the upload: no report, briefing or
+findings files (`site/publishable.py`); `noindex` in `_headers`; no broken link; and,
+against the build before, only the wording of those two changes, the guide's pictures, and
+21 small map pictures that were drawn again differ, with the maps, county pages and PDFs the
+same. Uploaded once, with the `wrangler` command of `make publish`, from a build of the same
+files as that main. Checked live: all 1,568 files match the upload, apart from what
+Cloudflare adds or hides (email addresses, its scripts), each sent with `noindex`; ten pages
+at 390 and 1280 px, with no sideways scroll, missing picture or script error; the old link
+to the guide's injury section still lands on it; 139 old and short addresses lead to a page;
+and 176 report, briefing, residents', slides and findings addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
