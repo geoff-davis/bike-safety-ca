@@ -657,8 +657,8 @@ def test_long_tables_say_how_many_rows_were_left_out() -> None:
     panel = _run(rows, "console.log(JSON.stringify(T_.panel()));")
     assert "and 2 more streets with 3 or more crashes." in panel
     assert "S11 Street" in panel and "S12 Street" not in panel  # ties go by name, not record order
-    # The redesign shows the first six patterns and a button for the other eleven.
-    assert "and 11 more" in panel
+    # The first four kinds of crash, and a button for the other thirteen.
+    assert "and 13 more" in panel
 
 
 def test_what_a_streets_crashes_have_in_common_has_a_row_of_its_own() -> None:
@@ -1661,7 +1661,7 @@ def test_each_row_of_a_list_holds_a_button() -> None:
     button = '<button type="button" class="rb'
     # A pattern's button holds its count, its words and a bar (redesign).
     assert (
-        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{up(hook)}'
+        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{up(movement.brief(hook))}'
         in found["city"]
     )
     assert (
@@ -3914,9 +3914,9 @@ def test_the_repeated_patterns_open_to_the_whole_list_and_back() -> None:
     few, every, opened, again, closed, markup = found
     # Opened, the focus goes to the first new row, so Tab goes on through the new rows
     # (MPNL-001); closed, it stays on the button.
-    assert opened == "k:pattern 06" and closed == "morepats"
-    assert "Pattern 05" in few and "Pattern 06" not in few and "and 2 more" in few
-    assert "Pattern 07" in every and "Show fewer" in every and "and 2 more" not in every
+    assert opened == "k:pattern 04" and closed == "morepats"
+    assert "Pattern 03" in few and "Pattern 04" not in few and "and 4 more" in few
+    assert "Pattern 07" in every and "Show fewer" in every and "and 4 more" not in every
     assert again == few
     assert 'style="width:100%"' in markup and 'style="width:50%"' in markup  # 4 crashes, then 2
 
@@ -5087,7 +5087,7 @@ def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> No
     # Redesign section 14: the lowered sheet shows the headline count, then the data warning
     # in one line. The count's block is drawn first on a phone (it follows the warning in
     # the markup, which a desktop keeps); its heading is hidden from sight while lowered.
-    assert 'let h=`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
+    assert '`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
     assert "body:not(.printing) #panel .ivb{order:-1}" in TEMPLATE
     assert "body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;" in TEMPLATE
     assert (
@@ -7002,3 +7002,102 @@ def test_a_tick_opens_its_own_corner_and_paper_explains_it() -> None:
     assert "A street change is on record" in key
     # A map without the biking and walking switch knows its corners to six decimals too.
     assert six == "34.050000,-118.050000"
+
+
+def test_every_short_kind_of_crash_is_its_own() -> None:
+    moves = ["going straight", "left turn", "right turn", "traveling wrong way", "entering traffic"]
+    ways = [
+        "same direction",
+        "opposite direction",
+        "from the cyclist's left",
+        "from the cyclist's right",
+        "direction not stated",
+    ]
+    kinds = [
+        f"cyclist{lost} {rider}; {other}"
+        for rider in [*moves, "not stated"]
+        for lost in ("", ", direction not stated,")
+        for other in [
+            "no other party",
+            "2 other parties",
+            *(
+                f"{p} {m}, {w}"
+                for p in movement.PARTY_WORDS
+                for m in [*moves, "parked"]
+                for w in ways
+            ),
+        ]
+    ]
+    who = ["driver turning left", "driver making another or unstated movement", "vehicle stopped"]
+    where = [
+        "in a crosswalk at an intersection",
+        "in a crosswalk away from an intersection",
+        "crossing outside a crosswalk",
+        "in the road or on its shoulder",
+        "not in the road",
+        "action not stated",
+    ]
+    kinds += [f"{a}; pedestrian {b}" for a in who for b in where]
+    # Two kinds may share their short words only where their whole sentence is one too.
+    held: dict[str, str] = {}
+    for kind in kinds:
+        assert held.setdefault(movement.brief(kind), movement.plain(kind)) == movement.plain(kind)
+    turn = "cyclist going straight; car or truck right turn, same direction"
+    assert movement.brief(turn) == "car or truck turning right, same direction"
+    assert movement.brief("driver turning left; pedestrian in a crosswalk at an intersection") == (
+        "driver turning left; pedestrian in intersection crosswalk"
+    )
+    # The wording settled for two whose paths crossed at a right angle is kept whole.
+    cross = "cyclist going straight; car or truck going straight, from the cyclist's left"
+    assert movement.brief(cross) == movement.plain(cross)
+
+
+def test_the_crashes_panel_opens_on_the_city_and_its_busiest_corners() -> None:
+    found = _node(
+        _page_script([*AT_CORNER, _crash(si=7, sv="1"), AWAY], sites=[CORNER]),
+        "const a=T_.panel(),n=DATA.length;console.log(JSON.stringify([a,citySays(DATA),"
+        "citySays([]),share(0,3),share(3,3),share(1,3),share(1,1)]))",
+    )
+    panel, says, nothing, none, every, third, one = found
+    assert "4</b> bike crashes recorded" in says and "<b>1</b> fatal" in says and nothing == ""
+    # Its class is its own: ``cs`` is the phone's short credits, hidden on a wider screen.
+    assert says.startswith('<p class="citysum">')
+    assert not re.search(r"[.]citysum[^{}]*[{]display:none", TEMPLATE)
+    assert panel.index("bike crashes recorded") < panel.index("In view")
+    assert panel.index("In view") < panel.index("Intersections with the most crashes in view")
+    assert "not a list of the most dangerous" in panel and "Fatal: 1" in panel
+    assert none == "None were at an intersection." and every == "All were at an intersection."
+    assert third == "About 33% were at an intersection." and one == "It was at an intersection."
+
+
+def test_the_opening_sentence_counts_the_city_as_its_page_does() -> None:
+    # One of these is drawn just past the city's line, which the city's page leaves out.
+    rows = [_crash(si=1), _crash(si=2, sv="1"), {**_crash(si=3, sv="1"), "eg": True}]
+    says, city, wide = _node(
+        _page_script(rows, sites=[CORNER]),
+        "const v=x=>{$('area').value=x;return citySays(DATA);};"
+        "console.log(JSON.stringify([v('la'),(DATA[2].eg=false,v('la')),(DATA[2].eg=true,v('all'))]))",
+    )
+    assert "<b>2</b> bike crashes recorded" in says and "<b>1</b> fatal" in says
+    assert says.endswith("The map also shows 1 just outside the city.</p>")
+    assert "<b>3</b> bike crashes recorded" in city and "just outside" not in city
+    assert "<b>3</b> bike crashes recorded" in wide and "just outside" not in wide
+    # With only such a crash left, the city has none, and the one drawn is still accounted for.
+    only = _node(
+        _page_script([{**_crash(si=1), "eg": True}], sites=[CORNER]),
+        "$('area').value='la';console.log(JSON.stringify(citySays(DATA)))",
+    )
+    assert "no bike crashes recorded" in only and "The map also shows 1 just outside" in only
+    assert "at an intersection" not in only
+
+
+@pytest.mark.parametrize(("zoom", "short"), [(12, True), (19, False)])
+def test_a_repeated_kind_is_said_in_full_among_the_diagrams(zoom: int, short: bool) -> None:
+    panel = _run(
+        [_crash(lon=-118.05), _crash(lon=-118.0501)],
+        f"T_.view({zoom});console.log(JSON.stringify(T_.panel()));",
+    )
+    title = "Most common kinds of crash" if short else "Repeated patterns"
+    repeated = panel[panel.index(title) :].split("Crashes in view")[0]
+    assert ("Car or truck turning right, same direction" in repeated) is short
+    assert ("unless it says otherwise" in repeated) is short

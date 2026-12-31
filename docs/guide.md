@@ -777,8 +777,16 @@ Zoomed in to the diagrams, the key shows each of these marks with its picture, u
 "Marks on a diagram"; "How to read a diagram" there explains them at length. A print
 carries that long list where it fits the sheet, and otherwise the short one.
 Crashes are placed at intersections by the same rules as the hold-out check.
-The side panel lists the crashes in view and the repeated patterns among them,
-such as a cyclist going straight and a car turning right the same way. On a
+The side panel opens with one sentence on all the crashes the filters keep (how
+many, in which years, fatal and serious apart, and the share at intersections:
+`citySays` in the page's script). Below it are the crashes in view, the five
+intersections with the most of them (`topHere`; a count of records, not the
+model's estimate, that follows the map as it moves) and the four most common
+kinds of crash, each with a button for the rest. A kind is named in a few words
+there (`brief` in `report/movement.py` shortens the full sentence by rule) and
+in full in its details and in print; the kinds where two paths crossed at a
+right angle keep the full sentence. Crashes with no other party recorded are
+folded under their own line. On a
 screen narrower than 760 pixels, such as a phone's, the panel is under the map
 and the page scrolls as a whole: the controls, the map, then the panel at its
 full length; a row that leads to a place on the map brings the map back into

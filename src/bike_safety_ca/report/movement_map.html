@@ -102,7 +102,7 @@ main{flex:1;display:flex;min-height:0}
 .pop .ones{list-style:none;margin:6px 0 0;padding:0;max-height:170px;overflow-y:auto}.pop .ones li{padding:2px 0;font-size:12.5px}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:6px}.pop td{padding:2px 8px 2px 0;vertical-align:top;font-size:12.5px}
 .pop .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-.pop .meta{color:var(--muted);font-size:12.5px}.leaflet-popup-content .pl{margin-top:4px}.sn{background:#eef3ee;border-left:3px solid #17643a;padding:4px 8px}.chtick{background:#5b6470;color:#fff;border:1px solid #fff;border-radius:50%;width:12px;height:12px;font:700 8px/10px system-ui,sans-serif;text-align:center;box-sizing:border-box}.chhit{display:flex;align-items:center;justify-content:center}.leaflet-popup-content .pm{color:var(--muted);font-size:12.5px}
+.citysum{margin:0 0 8px;font-size:14.5px}.tops td{vertical-align:top}.pop .meta{color:var(--muted);font-size:12.5px}.leaflet-popup-content .pl{margin-top:4px}.sn{background:#eef3ee;border-left:3px solid #17643a;padding:4px 8px}.chtick{background:#5b6470;color:#fff;border:1px solid #fff;border-radius:50%;width:12px;height:12px;font:700 8px/10px system-ui,sans-serif;text-align:center;box-sizing:border-box}.chhit{display:flex;align-items:center;justify-content:center}.leaflet-popup-content .pm{color:var(--muted);font-size:12.5px}
 .tl{margin:6px 0 2px}.tl svg{display:block;overflow:visible}.tl text{font-size:10px;fill:var(--muted)}.tl text.tl-n{fill:#2e7d4f;font-weight:600}.tl-key{color:var(--muted);font-size:11.5px;line-height:1.35;max-width:260px}
 .tl-ev{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:11.5px;line-height:1.35;max-width:242px}.tl-ev li{margin:1px 0}.tl-key span{white-space:nowrap}.tl-key i{display:inline-block;width:12px;height:4px;margin:0 3px 0 6px;vertical-align:2px}
 .leaflet-popup-content-wrapper{position:relative}.leaflet-popup-content-wrapper.more::after{content:"More below \2193";position:absolute;left:1px;right:1px;bottom:0;height:2.6em;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;box-sizing:border-box;border-radius:0 0 12px 12px;background:linear-gradient(rgba(255,255,255,0),#fff 65%);color:var(--muted);font-size:12px;pointer-events:none}
@@ -330,7 +330,7 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
 // CROSS: "whose paths crossed at a right angle" is "on cross streets" in a line about one intersection.
-const DATA=/*DATA*/;const TOWN=/*TOWN*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k,CROSS=/*CROSS*/,atCorner=t=>t.replace(...CROSS);const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
+const DATA=/*DATA*/;const TOWN=/*TOWN*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k,BRIEF=/*BRIEF*/,shortKind=k=>Object.hasOwn(BRIEF,k)?BRIEF[k]:inWords(k),CROSS=/*CROSS*/,atCorner=t=>t.replace(...CROSS);const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
 /*?walking*/const NOTES=/*NOTES*/; // the first of REPORTING, which are the city's own
 /*/walking*//*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
 // "18 bike crashes since 2015. Similar corners average about 10.", then what the list adds.
@@ -2040,6 +2040,19 @@ const drawnPx=r=>{const lv=level();const p=map.latLngToContainerPoint(where(r));
 // standIn: what the mark that it is in stands for (a mark's `of`), and markAgain: the mark of this drawing that stands for what a mark of the last one did.
 const cornerDot=r=>level()===1?r.si!==null&&!!SITE[r.si]:level()===2&&!!r.g&&(r.g.t==="c"||r.g.t==="m"||r.g.n>1),
   standIn=r=>!cornerDot(r)?r:level()===2&&r.g.t!=="c"?r.g.rs[0]:SITE[r.si],markAgain=old=>layer.getLayers().find(m=>m.of===old.of&&!m.many===!old.many);
+// What the panel opens on: the crashes the filters keep, in one sentence. The city's own unless the wider area is chosen, counted as on the city's page: without those placed just past its line (eg).
+function citySays(held){const la=$("area").value==="la",all=la?held.filter(r=>!r.eg):held,past=held.length-all.length;if(!held.length)return "";const n=all.length,sv=v=>all.filter(r=>r.sv===v).length,f=sv("1"),s=sv("2"),at=all.filter(r=>r.si!==null&&SITE[r.si]).length,
+    on=START.some(([i,v])=>!["area","y0","y1"].includes(i)&&asIs(i)!==v),out=$("area").value!=="la"&&all.some(outside);
+  const beyond=past?` The map also shows ${num(past)} just outside the city.`:"";
+  if(!n)return `<p class="citysum">${on?"With the filters on, ":""}<b>${esc(CITY)}</b>: no bike crashes recorded, ${yrSpan()}.${beyond}</p>`;
+  return `<p class="citysum">${on?"With the filters on, ":""}<b>${esc(CITY)}</b>${out?` and the streets within ${FEET(MARGIN)} of it`:""}: <b>${num(n)}</b> bike crash${n===1?"":"es"} recorded, ${yrSpan()}/*?deaths*/, <b>${num(f)}</b> fatal/*/deaths*//*?worst*/, <b>${num(f)}</b> fatal and <b>${num(s)}</b> serious/*/worst*/. ${share(at,n)}${beyond}</p>`;}
+const share=(k,n)=>n===1?(k?"It was at an intersection.":"It was not at an intersection."):k===n?"All were at an intersection.":!k?"None were at an intersection.":`About ${Math.min(99,Math.max(1,Math.round(100*k/n)))}% were at an intersection.`;
+// The intersections with the most crashes among those in view, five and then the rest: they follow the map. A count, not the model's estimate.
+const TOPS=5;
+function topHere(sites){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length||(+a[0])-(+b[0])).slice(0,40),all=open.has("moretop");listed=Object.fromEntries(top);if(!top.length)return "";
+  if(top.length>TOPS)firstHidden.moretop="si:"+top[TOPS][0];const hurt=rs=>{const n=v=>rs.filter(r=>r.sv===v).length;return [/*?deaths*/n("1")?`Fatal: ${num(n("1"))}`:"",/*/deaths*//*?worst*/n("1")?`Fatal: ${num(n("1"))}`:"",n("2")?`Serious: ${num(n("2"))}`:""/*/worst*/].filter(Boolean).join(", ");};
+  return `<h2>Intersections with the most crashes in view</h2><div class="note">A count of recorded crashes. Busy places have more, so it is not a list of the most dangerous.</div><table class="tops"><tr><th class="n">Crashes</th><th>Intersection</th></tr>${(all?top:top.slice(0,TOPS)).map(([i,rs])=>`<tr data-si="${i}"><td class="n">${num(rs.length)}</td><td><button type="button" class="rb go" data-f="si:${i}">${esc(SITE[i].n||"unnamed")}</button>${hurt(rs)?`<div class="mut">${hurt(rs)}</div>`:""}</td></tr>`).join("")}</table>`+
+    (top.length>TOPS?`<button type="button" class="lk" id="moretop" data-f="moretop" aria-expanded="${all}">${all?`Show the first ${TOPS}`:`Show ${num(top.length-TOPS)} more`}</button>`:"")+(all&&Object.keys(sites).length>top.length?`<div class="note">Zoom in to list the rest.</div>`:"");}
 function draw(){
   if(sizing)return; // the map, told its size by a drawing in hand: that drawing goes on, with the new size. Or the map being framed: it is drawn once the framing is done (see fitTo)
   unspot();
@@ -2151,14 +2164,14 @@ function panel(lv,rows,all=rows,more=0){
   // A pattern is a button with its count and a bar as long as its share of the list's largest count.
   const patRow=(k,n,label,most)=>`<li class="pat${k===hi?" on":""}" data-k="${esc(k)}"><button type="button" class="rb" data-f="k:${esc(k)}" aria-pressed="${k===hi}"><span class="pn">${num(n)}</span><span>${esc(label+ways(k))}</span><span class="bar" style="width:${+(100*n/most).toFixed(1)}%" aria-hidden="true"></span></button></li>`;
   // The first PATS of a list, and a button for the rest (and back); on paper, the whole list.
-  const patList=(ps,label,id)=>{const all=inPrint||open.has(id),most=ps.length?ps[0][1]:1,more=ps.length-PATS;if(more>0)firstHidden[id]="k:"+ps[PATS][0];
-    return `<ul class="pats">${(inPrint?ps.slice(0,PRINTN):all?ps:ps.slice(0,PATS)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
+  const patList=(ps,label,id,cap=PATS)=>{const all=inPrint||open.has(id),most=ps.length?ps[0][1]:1,more=ps.length-cap;if(more>0)firstHidden[id]="k:"+ps[cap][0];
+    return `<ul class="pats">${(inPrint?ps.slice(0,PRINTN):all?ps:ps.slice(0,cap)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
       (more>0&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${all}">${all?"Show fewer":`and ${num(more)} more`}</button>`:inPrint&&ps.length>PRINTN?onMap(ps.length-PRINTN):"");};
   // The header counts every crash that matches the filters; this counts those in the window.
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
   const beyond=(out?` · ${num(out)} beyond the city boundary, faded`:"")+(more?`<br>${num(more)} more within ${FEET(MARGIN)} of the city boundary.<span class="screen"> <button type="button" class="lk" id="widen" data-f="widen">Show them</button></span>`:"");
-  let h=`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
+  let h=(inPrint?"":citySays(all))+`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>/*?directions*/Picked pattern:/*/directions*//*!directions*/Picked kind:/*/directions*/</b> ${esc(inWords(hi))}. ${num(rows.filter(r=>r.pk===hi).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unpick" type="button">Show every crash</button></span></div>`;
   if(hk)h+=`<div class="picked"><b>Picked:</b> ${esc(hkName)}. ${num(rows.filter(r=>hk.has(r)).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unkind" type="button">Show every crash</button></span></div>`;
@@ -2175,8 +2188,9 @@ function panel(lv,rows,all=rows,more=0){
   const chk=piece(at);at=h.length;
 /*?calm*/  if(calmed&&!inPrint)h+=`<div class="note">${calmNote()}</div>`;
 /*/calm*/  h+=mkNote();
-  h+=`<h2>${tip(/*?directions*/"Repeated patterns"/*/directions*//*!directions*/"Kinds of crash"/*/directions*/,TIPS.repeated)}</h2>`+(pats.length?patList(pats,k=>up(inWords(k)),"morepats"):`<div class="note">/*?directions*/No pattern with another party repeats in view./*/directions*//*!directions*/No kind of crash repeats in view./*/directions*/</div>`);
-  if(na)h+=`<h2>No other party recorded: ${num(na)}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;
+  const full=inPrint||lv===2; // among the diagrams, and on paper, a kind is said in full
+  h+=`<h2>${tip(/*?directions*/full?"Repeated patterns":"Most common kinds of crash"/*/directions*//*!directions*/full?"Kinds of crash":"Most common kinds of crash"/*/directions*/,TIPS.repeated)}</h2>`+(pats.length?(/*?directions*/full||!pats.some(([k])=>Object.hasOwn(BRIEF,k))?"":`<div class="note">The cyclist was going straight unless it says otherwise.</div>`/*/directions*//*!directions*/""/*/directions*/)+patList(pats,k=>up(full?inWords(k):shortKind(k)),"morepats",full?PATS:4):`<div class="note">/*?directions*/No pattern with another party repeats in view./*/directions*//*!directions*/No kind of crash repeats in view./*/directions*/</div>`);
+  if(na){const x=`<h2>No other party recorded: ${num(na)}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;h+=inPrint?x:sec("secsolo",`No other party recorded: ${num(na)}`,x);}
   if((pats.length||na)&&!hi)h+=`<div class="note screen">/*?directions*/Click a pattern to pick out its crashes./*/directions*//*!directions*/Click a kind to pick out its crashes./*/directions*/</div>`;
   const pat=piece(at);at=h.length;
   // Corridors: streets with several crashes in view, and what their crashes have in common.
@@ -2190,9 +2204,10 @@ function panel(lv,rows,all=rows,more=0){
       /*?directions*/`<details class="sec" data-sec="secws"${inPrint?' data-print="1"':""}${wsOpen?" open":""}><summary data-f="sec:secws"><b>Side of road, by street</b></summary><table class="st"><tr><th>Street</th><th class="n">${tip("Report: wrong side",TIPS.wrong)}</th><th class="n">${tip("Facing traffic",TIPS.wrong)}</th>/*?cited*/<th class="n">${tip("Cited, not the cyclist",TIPS.wrong)}</th>/*/cited*/</tr>${streets.map(([c])=>{const t=street(rowsOf(c));
       return `<tr><td>${esc(c)}</td><td class="n">${t.coded}</td><td class="n">${t.suggested}</td>/*?cited*/<td class="n">${t.unclear}</td>/*/cited*/</tr>`;}).join("")}</table><div class="note">Report, wrong side: the police report has the cyclist traveling the wrong way/*?cited*/, or at fault with the cause wrong side of road/*/cited*/. Facing traffic: the report does not say which side the cyclist was on, but its directions and movements put them facing oncoming traffic; a direction may be wrong./*?cited*/ Cited, not the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault./*/cited*/ A crash is in one column at most.</div></details>`/*/directions*//*!directions*/""/*/directions*/;}
   const sts=piece(at);
-  if(lv<2)h+=chk+pat+sts;
-  if(lv===0){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,inPrint?PRINTN:40);listed=Object.fromEntries(top);
+  if(lv<2)h+=(inPrint?"":topHere(sites))+chk+pat+sts;
+  if(lv===0&&inPrint){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,inPrint?PRINTN:40);listed=Object.fromEntries(top);
     h+=`<h2>Intersections, most crashes first</h2><table><tr><th class="n">Crashes</th><th>Intersection</th>/*?worst*/<th>Worst</th>/*/worst*/<th class="n">Dark</th></tr>${top.map(([i,rs])=>`<tr data-si="${i}"><td class="n">${rs.length}</td><td><button type="button" class="rb go" data-f="si:${i}">${esc(SITE[i].n||"unnamed")}</button></td>/*?worst*/<td><span class="sevdot" style="background:${sevc(worst(rs))}"></span>${esc(SEV[worst(rs)]||"not recorded")}</td>/*/worst*/<td class="n">${rs.filter(dark).length}</td></tr>`).join("")}</table>${ns>top.length?`<div class="note">and ${num(ns-top.length)} more${inPrint?" intersections, none with more crashes than the last one listed.":"; zoom in to list them."}</div>`:""}`;}
+  else if(lv===0);
   else if(lv===2){const list=rows.slice().sort((a,b)=>when(b)-when(a)),all=inPrint||open.has("morecr"),more=list.length-CROWS;
     if(more>0)firstHidden.morecr="cr:"+IDX.get(list[CROWS]);
     h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note screen">Choose a crash to pick /*?directions*/out its diagram/*/directions*//*!directions*/it out/*/directions*/ on the map.</div><ul class="crows">${list.slice(0,inPrint?PRINTN:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
@@ -2219,7 +2234,7 @@ function panel(lv,rows,all=rows,more=0){
   {const wb=$("widen");if(wb)wb.onclick=()=>{$("area").value="all";want="";draw();legend();};} // the margin's crashes, shown
   // A section's open or closed, as the reader leaves it. One drawn open for paper fires its toggle late, after printing: not theirs.
   for(const d of p.querySelectorAll?p.querySelectorAll("details.sec"):[])d.ontoggle=()=>{if(inPrint||d.dataset.print)return;if(d.open)open.add(d.dataset.sec);else open.delete(d.dataset.sec);};
-  for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun","aboutrk","aboutun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
+  for(const id of ["moretop","morepats","morealone","morecr","warnmore","allrk","allun","aboutrk","aboutun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
   {const b=$("toodd");if(b)b.onclick=()=>{spot="";showView("unusual");};} // the crashes panel's way to the stand-out list
   // In the lowered phone sheet the warning is one line: "Read more" also raises the sheet, so what it opens is in sight (MPK-01).
   {const wm=$("warnmore");if(wm){const f=wm.onclick;wm.onclick=()=>{const raise=phone()&&!document.body.classList.contains("sheet-up")&&!open.has("warnmore");f();if(raise)lay(true);};}}

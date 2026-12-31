@@ -173,7 +173,7 @@ def test_the_page_runs_at_every_zoom(page: str) -> None:
         "undefined",
     ):
         assert word not in said, word
-    assert "Kinds of crash" in found["14"][1] and WANTED in found["14"][1]
+    assert "Most common kinds of crash" in found["14"][1] and WANTED in found["14"][1]
     assert "Jun 2019, hour not stated" in found["pop"][0]
     assert "injury, how bad not stated" in found["pop"][0]
     assert "Traffic control: traffic lights." in found["pop"][2]
