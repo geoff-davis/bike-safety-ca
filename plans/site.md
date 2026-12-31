@@ -681,6 +681,30 @@ script error; every old link into a hospital page still lands; 139 old and short
 lead to a page; and 176 report, briefing, residents', slides and findings addresses return
 404.
 
+Published on 2026-12-31 at 06:34 UTC, from main `6e2f345`: deployment `33fd6762`;
+the one before it, `1dbf2650`, is the rollback, and the only older version still at
+Cloudflare. Both crash maps of all 22 cities were made again, into the folders dated
+2026-12-30d, and the 14 route studies' maps come from their folders dated 2026-12-30b
+(PR 644). Risky and Stand-out open on the top 10, on the map and in the list, with a button
+for all of them (PR 642). The route maps open on the top 3 streets and top 3 crossings, and
+their crash layers follow Biking and Walking (PR 639, with walkbike-routes PRs 234 and 235).
+The city pages list each study's top crossings and top streets apart (PR 640). The guide's
+two route map pictures are retaken. The crashes, ranks, lists and data files are the same in
+every city; `corner_states.json` differs in the 11 cities with route studies, in the route
+folders' names alone. 1,098 pages at the same addresses as before. The 22 new files are
+`crash-map-popups-walking.json` and `crash-map-lists.json`, which the route maps read, in
+those 11 cities. Checked before the upload: no report, briefing or findings files (`site/publishable.py`); `noindex` in
+`_headers`; no broken link; the 25 hospital files the same as the live ones; the city pages'
+places the same as the route maps' in all 14 studies, walking and biking; the crash layers in
+Mountain View, Oakland and San Francisco against the crash maps, in both modes at 390, 820
+and 1280 px; all 32 links from "Also a stand-out intersection"; and the top 10, its button,
+shared links and print. Uploaded once, with the `wrangler` command of `make publish`. Checked
+live: all 1,568 files match the upload, apart from what Cloudflare adds or hides (email
+addresses, its scripts), each sent with `noindex`, three of them only once its cache had
+caught up; 11 pages at three sizes, with no sideways scroll and no script error; 139 old and
+short addresses lead to a page; and 176 report, briefing, residents', slides and findings
+addresses return 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
