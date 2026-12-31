@@ -1,7 +1,9 @@
 # The Experimental page (/experimental/): draft maps of places outside California, what each
 # needs to be more polished, and good candidates for new ones. Built by site/experimental.py.
 # Plain text throughout. A map gets its link only once it is public: add `link:` (an https
-# address, or a path from the site's root such as experimental/toronto/) and nothing else changes.
+# address, or a path from the site's root), or a `folder:` under --root with its crash-map.html and
+# crash-map-walking.html, which the build copies to experimental/<name>/. Either one makes the map
+# public with the next publish.
 # Before adding a place, check that its records may be used this way (docs/guide.md).
 
 # Questions about data rights, right after the maps. `place` names the email.
@@ -21,6 +23,7 @@ rights:
 
 maps:
   - name: Toronto
+    folder: output/experimental/toronto
     crashes: 3,336 bike crashes and 4,118 pedestrian crashes
     years: January 2023 to September 2026
     # The map starts in 2023 because the way crashes were reported changed in 2018 and 2022.
@@ -37,7 +40,8 @@ maps:
     rights:
       - Settled. The police and city records have open licenses that allow this use, and the map credits both.
   - name: Melbourne
-    crashes: 2,791 bike crashes and 1,922 pedestrian crashes
+    folder: output/experimental/melbourne
+    crashes: 2,791 bike crashes and 1,762 pedestrian crashes
     years: 2012 to 2025
     data:
       - The map covers only the City of Melbourne council area. The same records would let us add neighbors such as Yarra and Port Phillip.

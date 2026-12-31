@@ -2,13 +2,15 @@
 what each needs to be more polished, and good candidates for new ones.
 
 Its words are in ``site/experimental.yaml``, plain text. A map is linked only once its entry
-has a ``link``, so the page can be public before the maps are.
+has a ``link`` (a page elsewhere) or a ``folder`` (its two maps, which the build copies to
+``experimental/<name>/``), so the page can be public before the maps are.
 """
 
 from __future__ import annotations
 
 import html
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,8 @@ from bike_safety_ca.site import change_tips
 SOURCE = "experimental.yaml"
 PAGE = "experimental/index.html"
 TITLE = "Experimental maps"
+# A place's two maps, by who was hit. They link to each other by these names.
+MAPS = {"bike": "crash-map.html", "pedestrian": "crash-map-walking.html"}
 # What a map needs, in the page's order: the entry's key and its heading.
 NEEDS = (
     ("rights", "Permission"),
@@ -28,7 +32,7 @@ NEEDS = (
 )
 KEYS = {
     "rights": ({"place", "ask", "about", "want"}, set()),
-    "maps": ({"name", "crashes", "years"}, {"link", *(k for k, _ in NEEDS)}),
+    "maps": ({"name", "crashes", "years"}, {"link", "folder", *(k for k, _ in NEEDS)}),
     "shared": ({"name", "words"}, set()),
     "candidates": ({"name", "why", "need"}, set()),
     "promising": ({"name", "why"}, set()),
@@ -78,7 +82,82 @@ def read(path: Path) -> dict[str, list[dict[str, Any]]]:
         for entry in raw[part]:
             if "link" in entry and not LINK.fullmatch(str(entry["link"])):
                 raise ValueError(f"{path}: {entry['name']}: link {entry['link']!r}")
+            if "folder" in entry:
+                if "link" in entry:
+                    raise ValueError(f"{path}: {entry['name']}: takes a link or a folder, not both")
+                entry["link"] = f"{place(entry)}/"
     return raw
+
+
+def place(entry: dict[str, Any]) -> str:
+    """Where a map with a ``folder`` is on the site."""
+    slug = re.sub(r"[^a-z0-9]+", "-", str(entry["name"]).lower()).strip("-")
+    return f"{PAGE.rsplit('/', 1)[0]}/{slug}"
+
+
+def held(path: Path) -> list[dict[str, Any]]:
+    """The maps this site holds itself: the entries with a ``folder``."""
+    return [entry for entry in read(path)["maps"] if "folder" in entry]
+
+
+def source(root: Path, entry: dict[str, Any], name: str) -> Path:
+    """The file of a map with a ``folder``, which is under ``root`` and nowhere else, so that
+    a mistyped folder cannot put some other file on the site."""
+    file = (root / entry["folder"] / name).resolve()
+    if Path(entry["folder"]).is_absolute() or not file.is_relative_to(root.resolve()):
+        raise ValueError(f"{entry['name']}: the folder {entry['folder']} is not under {root}")
+    return file
+
+
+class _Header(HTMLParser):
+    """The words a reader sees in a map's experimental header, the ``div`` that
+    ``report/movement_map.html`` writes: one hidden or restyled is another element. What a
+    comment, a script or a template holds is not shown, wherever it is, and not counted."""
+
+    UNSEEN = frozenset({"script", "style", "template", "noscript"})
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.unseen, self.depth, self.words = 0, 0, ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.UNSEEN:
+            self.unseen += 1
+        elif tag == "div" and not self.unseen:
+            if self.depth or dict(attrs) == {"class": "trial", "role": "note"}:
+                self.depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.UNSEEN:
+            self.unseen = max(0, self.unseen - 1)
+        elif tag == "div" and self.depth and not self.unseen:
+            self.depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self.depth and not self.unseen:
+            self.words += data
+
+
+def check_header(file: Path) -> None:
+    """Stop at a map whose readers would not see that it is experimental, and at one in
+    several languages (``report.words.together``): its pages are in a script, which writes
+    them over this one, so the site's bar and tags would not be on them."""
+    text = file.read_text(encoding="utf-8")
+    if "window.MAPLANG=" in text and "document.write(pages[" in text:
+        raise ValueError(f"{file}: the site cannot hold a map in several languages yet")
+    header = _Header()
+    header.feed(text)
+    if "Experimental map" not in header.words:
+        raise ValueError(f"{file} has no experimental header")
+
+
+def redirects(path: Path) -> str:
+    """Cloudflare's lines that open a place's bike map at its folder's own address."""
+    return "".join(
+        f"/{place(m)}{end} /{place(m)}/{MAPS['bike'].removesuffix('.html')} 302\n"
+        for m in held(path)
+        for end in ("", "/")
+    )
 
 
 def _needs(entry: dict[str, Any]) -> str:
@@ -123,7 +202,8 @@ def _map(entry: dict[str, Any], contact: str, up: str) -> str:
     e = html.escape
     link = str(entry.get("link", ""))
     # A page of this site is named as a file, as every link here is, so the checks can find it.
-    href = link if link.startswith("https://") else f"{up}{link}index.html"
+    file = MAPS["bike"] if "folder" in entry else "index.html"
+    href = link if link.startswith("https://") else f"{up}{link}{file}"
     opened = (
         f'<p class="open"><a class="button" href="{e(href)}">Open the {e(entry["name"])} map</a></p>'
         if link

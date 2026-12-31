@@ -1324,8 +1324,10 @@ so it only adds to the link's name and never holds anything a reader needs.
 each needs, open questions about data rights, and candidates for new maps. When
 the file is there the build writes the page, and a line at the top of the home page
 points to it, as maps once one is linked and as places we are exploring until then. A map
-is linked only once its entry has a `link`, so add one only after that map is
-public. Local questions are folded; questions about rights follow the maps.
+is linked only once its entry has a `link` to a public page, or a `folder` under `--root` with
+its `crash-map.html` and `crash-map-walking.html`. The build copies a folder's two maps to
+`experimental/<name>/` and stops if one has no experimental header, so a `folder` makes the
+map public with the next publish. Build those maps with `offline=True`. Local questions are folded; questions about rights follow the maps.
 
 `site/how-to.md` is the guide to using the site, written for the people who
 use it and not for people who build it. When the file is there the build
