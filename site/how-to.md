@@ -7,7 +7,7 @@ Pick what you came to do:
 - **[Check a street or intersection](#check-a-street-or-intersection):** what has happened there, crash by crash.
 - **[Look at routes to a school](#look-at-routes-to-a-school):** which streets the trips to a school share, and where they meet traffic.
 - **[Find intersections to investigate](#find-intersections-to-investigate):** the intersections in a city worth a closer look.
-- **[Find bicycle injury figures](#find-bicycle-injury-figures):** how many people are hurt, from hospital records.
+- **[Find walking and biking injury figures](#find-walking-and-biking-injury-figures):** how many people are hurt in a county, from hospital and police records.
 - **[Taking it to a meeting](#taking-it-to-a-meeting):** what to check first, prints, links and sources.
 - **[Improve the street data](street-data.html):** for city staff and residents, how to share a city's street data and fix OpenStreetMap.
 
@@ -26,7 +26,7 @@ Each city has one page, with up to four parts. Its counts and the lists of inter
 | **Crash maps** | Every injury crash involving a cyclist that police recorded, on a map you can filter. A second map does the same for people walking | Seeing what has happened on a street or at an intersection, and how |
 | **The lists of intersections** | At the top of the page, with a map. **Stand-out** lists the ones with more bike crashes on record than a similar intersection would usually have. **Risky** lists the ones a crash model ranks highest, from each one's own record and the record of similar intersections. **Walking** lists the ones with more pedestrian crashes than similar ones | Finding intersections worth a look, including busy ones with no bike crash on record and quiet ones with more crashes than similar intersections |
 | **Walking and cycling routes** | Where people would walk or cycle to a school or a downtown, and where those routes meet traffic | Finding the streets and crossings that many routes share, and the changes that would open better routes |
-| **Bike injuries treated in hospital** | Emergency visits and admissions for bicycle injuries, for the county and the state | Showing how many people are hurt, including in the falls and crashes that police reports miss |
+| **Walking and biking injuries across the county** | How many people are hurt walking and biking, from hospital and police records, for the county and the state | Showing how many people are hurt, including in the falls and crashes that police reports miss |
 
 Not every city has every part. The route maps are drafts, and so far only some cities have them.
 
@@ -137,13 +137,15 @@ The city page's count of crashes and the crash map's can differ by a few, becaus
 
 A high estimate says an intersection sees many crashes. A count well above the figure for similar intersections says it sees more than its traffic explains, and that is often where a change does the most good.
 
-## Find bicycle injury figures
+## Find walking and biking injury figures
 
-Start from a city's page, under **Bike injuries treated in hospital**, or the [California figures](../state/index.html).
+Start from a city's page, under **Walking and biking injuries across the county**, or the [California figures](../state/index.html).
 
-1. The county's page gives emergency visits and hospital admissions for bicycle injuries, year by year, and the rate per 100,000 residents.
-2. The figures are by **county of residence**. They count people by where they live, not where they were hurt. They are not a total for one city, and a visitor hurt in the county is counted in their home county.
-3. Compare the county with the state's figures on the California page.
+1. The county's page opens with a summary. **How many people are hurt** then sets walking beside biking: people treated in hospital, and people police recorded as hurt or killed.
+2. Next come what police recorded about crashes with drivers, such as darkness and turning, and who is hurt, by age. Most counties also have a table of their cities, with a rate per resident where the police records allow one.
+3. The later sections, from **Bike injuries treated in hospital, by age**, are about biking only: rates by age, and trends since 2016.
+4. Check whom each figure counts. Most hospital figures count **residents**: people who live in the county, wherever they were hurt. The row **Treated in the county** counts people treated at the county's hospitals, wherever they live. **Police figures** count people hurt or killed in crashes in the county, wherever they live. None of the hospital figures is for one city.
+5. Compare the county with the state's figures on the California page.
 
 Hospital figures show how many people are hurt, including in the falls and crashes that police reports miss. They measure something different from the crash map, so the two are never added together.
 

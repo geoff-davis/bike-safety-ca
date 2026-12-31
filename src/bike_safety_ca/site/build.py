@@ -3355,8 +3355,8 @@ def _hint(section: str, city: City) -> str:
     look = glance(city)
     years = f", {look.years[0]}–{look.years[1]}" if look.years else ""
     hints = {
-        "hospital": "Emergency visits and admissions for bicycle injuries, by where the"
-        " patient lives",
+        "hospital": "How many people are hurt walking and biking in the county, from hospital and"
+        " police records",
         "crashes": f"Every police-recorded bike crash in {city.name}{years}, on a map"
         " you can filter",
         "on_foot": f"Every police-recorded pedestrian crash in {city.name}{years}, on a map"
@@ -4049,14 +4049,18 @@ def city_page(
     # County figures, which link away from the page, come after the city's own.
     parts.append(
         '<section class="callout"><div>'
-        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
-        "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
-        " patients live, so these are by county and statewide. They are not a city total and"
-        " should not be added to the police counts above.</p>"
+        f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries across the county</h2>'
+        "<p>How many people are hurt walking and biking, from hospital and police records, for"
+        f" {e(county.name) + ' as a whole and for California' if county.hospital else 'California'}."
+        " Most hospital figures count people by where they live, and police figures by where"
+        " the crash happened. Don’t add these figures to the counts above.</p>"
         + _more(
             _how_link(site, "hospital", "How these figures are made", "../"),
             _guide_link(
-                site, "find-bicycle-injury-figures", "Guide: finding bicycle injury figures", "../"
+                site,
+                "find-walking-and-biking-injury-figures",
+                "Guide: finding injury figures",
+                "../",
             ),
         )
         + '</div><p class="buttons">'
@@ -4162,7 +4166,7 @@ SHORTER = (
     (": streets to study", ": streets"),
     ("Walking and cycling routes", "Routes"),
     ("Changed, still watching", "Changed"),
-    ("Bike injuries treated in hospital", "Hospital"),
+    ("Walking and biking injuries across the county", "County figures"),
 )
 
 
@@ -4638,7 +4642,7 @@ def _cities_intro(shown: Sequence[City], both: bool = False) -> str:
 
 
 def _hospital_section(counties: Sequence[County]) -> str:
-    """The home page's way to the hospital figures, after the index of cities: what they
+    """The home page's way to the hospital and police figures, after the index of cities: what they
     are, why they are by county and not by city, and a link for the state, then for each
     county listed that has a report. ``id="hospital"``, where links to #hospital lead."""
     pills = [("California", "state/index.html")] + [
@@ -4647,9 +4651,10 @@ def _hospital_section(counties: Sequence[County]) -> str:
     links = "".join(f'<li><a class="pill" href="{href}">{e(name)}</a></li>' for name, href in pills)
     return (
         '<section class="hospital" aria-labelledby="hospital">'
-        f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries treated in hospital</h2>'
-        "<p>Emergency visits and hospital stays for people hurt walking and biking. Hospitals report by where"
-        " patients live, so these figures are by county and statewide, not by city.</p>"
+        f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries by county</h2>'
+        "<p>How many people are hurt walking and biking, from hospital and police records."
+        " Hospital figures are by county and statewide, not by city. Most count people by"
+        " where they live. Police figures count people by where the crash happened.</p>"
         f'<ul class="pills">{links}</ul></section>'
     )
 
@@ -4675,10 +4680,10 @@ HOME_TASKS = (
         " meet traffic.",
     ),
     (
-        "find-bicycle-injury-figures",
-        "Find bicycle injury figures",
-        "Emergency visits and hospital stays for people hurt walking and biking, by county and"
-        " statewide.",
+        "find-walking-and-biking-injury-figures",
+        "Find walking and biking injury figures",
+        "How many people are hurt walking and biking, from hospital and police records, by"
+        " county and statewide.",
     ),
 )
 
@@ -4690,7 +4695,7 @@ TASK_ICONS = {
     "find-intersections-to-investigate": '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="4"/>',
     "look-at-routes-to-a-school": '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/>'
     '<path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
-    "find-bicycle-injury-figures": '<rect x="4" y="4" width="16" height="16" rx="3"/>'
+    "find-walking-and-biking-injury-figures": '<rect x="4" y="4" width="16" height="16" rx="3"/>'
     '<path d="M12 8v8M8 12h8"/>',
 }
 
@@ -4808,7 +4813,7 @@ def _answers(
         _task(
             hospital,
             "",
-            "Bike injuries treated in hospital, by where patients live, not a city total",
+            "Walking and biking injuries across the county, not a city total",
             where[0],
             f"See {where[1]}",
         )
@@ -4999,7 +5004,7 @@ def _ends(shown: Sequence[City]) -> list[int]:
 
 def _in_brief(shown: Sequence[City]) -> str:
     """The home page's fine print under its figures, one line: how far the records run,
-    and that hospital figures count residents. The table's note says it in full."""
+    and that most hospital figures count residents. The table's note says it in full."""
     ends = _ends(shown)
     if not ends:
         return ""
@@ -5010,14 +5015,14 @@ def _in_brief(shown: Sequence[City]) -> str:
     else:
         run = f"Records run to between {ends[0]} and {ends[-1]} by city"
     return (
-        f'<p class="sub coverage">{run}; hospital figures count each county\'s residents.'
+        f'<p class="sub coverage">{run}; most hospital figures count each county\'s residents.'
         ' <a href="#cities">More</a></p>'
     )
 
 
 def _coverage(shown: Sequence[City], walked: int = 0) -> str:
     """What the home page's headline total covers (#306): police records of crashes in
-    the cities listed, whose latest year differs from city to city; hospital figures
+    the cities listed, whose latest year differs from city to city; most hospital figures
     count a county's residents instead. Said in full above the table of cities.
     ``walked``: how many have pedestrian counts, too; with only some, there is no total."""
     ends = _ends(shown)
@@ -5039,8 +5044,9 @@ def _coverage(shown: Sequence[City], walked: int = 0) -> str:
     return (
         f" The crash {'totals count bike and pedestrian' if every else 'total counts bike'}"
         " injury crashes police recorded"
-        f" at places in the cities listed.{some}{last} Hospital figures count each county's"
-        " residents, wherever they were hurt."
+        f" at places in the cities listed.{some}{last} Most hospital figures count each"
+        " county's residents, wherever they were hurt. The county pages also count people"
+        " treated at the county's hospitals, wherever they live."
     )
 
 
@@ -5269,10 +5275,10 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     note = _coverage(shown, len(walked)).strip()
     index = (
         '<div class="cities-head"><h2 id="cities">Cities</h2>'
-        '<a class="to-hospital wide-only" href="#hospital">Hospital figures by county'
+        '<a class="to-hospital wide-only" href="#hospital">Injury figures by county'
         ' <span aria-hidden="true">↓</span></a></div>'
         f'<p class="sub">{_cities_intro(shown, both)}</p>'
-        '<p class="to-hospital phone-only"><a href="#hospital">Looking for hospital figures?'
+        '<p class="to-hospital phone-only"><a href="#hospital">Looking for injury figures?'
         " They’re by county, below.</a></p>"
         f'<div class="wide"><table class="index{" both" if both else ""}"><thead><tr>'
         '<th scope="col">City</th>'
@@ -5552,6 +5558,7 @@ LEGACY_IDS = {
     "intersections-on-the-city-boundary": ("corners-on-the-city-line",),
     "what-a-city-can-do": ("what-a-city-can-publish",),
     "2-send-us-your-finished-projects": ("send-us-your-finished-projects",),
+    "find-walking-and-biking-injury-figures": ("find-bicycle-injury-figures",),
 }
 
 

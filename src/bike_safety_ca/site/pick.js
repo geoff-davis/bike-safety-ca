@@ -203,7 +203,7 @@
     if (!document.getElementById("hospital")) return null;
     var link = document.createElement("a");
     link.setAttribute("href", "#hospital");
-    link.textContent = "See hospital figures by county or for California.";
+    link.textContent = "See injury figures by county or for California.";
     return link;
   }
   function locate(at) {
