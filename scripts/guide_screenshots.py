@@ -141,6 +141,14 @@ def run(module: str, *args: object) -> None:
     )
 
 
+def walking_config(work: Path) -> Path:
+    """The demo city's settings with walking on, which adds made-up pedestrian crashes."""
+    path = work / "demo.yaml"
+    text = CONFIG.read_text().replace("../demo/", f"{ROOT}/demo/")
+    path.write_text(f"{text}\nwalking: true\n")
+    return path
+
+
 def part(first: str, last: str) -> str:
     return PART % {"first": first, "last": last, "words": json.dumps(MADE_UP)}
 
@@ -216,6 +224,47 @@ def readme_pictures() -> None:
         shot(page, "demo_collision_diagram", (1400, 820), README_CORNER, folder=README_IMAGES)
 
 
+def site_pictures(www: Path, table: Path) -> None:
+    """The guide's pictures of the demo city's pages in the built site ``www``."""
+    city, crash_map = www / "demo" / "index.html", www / "demo" / "crash-map.html"
+    text = crash_map.read_text()
+    if SYNTHETIC not in text:
+        raise SystemExit("the crash map does not say its crashes are made up")
+    corner, pattern, count = example(table, text)
+    lat, lon = float(corner.latitude), float(corner.longitude)
+
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    # The page's first screen, cut under the second row of its list; then its block of the
+    # two lists alone.
+    lists = 'at(".toplists")'
+    shot(city, "city-page", (PAGE, 1560), script=part("0", f"{lists}+1"))
+    shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
+    shot(crash_map, "crash-map", (WIDE, 800), script=CLEAR)
+    # The corner sits below the middle, so that its pop-up is all in the picture.
+    popup = POPUP % {"lat": lat, "lon": lon}
+    shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
+    # Narrower than the guide's column, so the diagrams are shown at their full size;
+    # the corner sits clear of the map's own boxes at the top and the bottom.
+    shot(crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE)
+    # The controls as the page opens: the filters wait behind their button.
+    shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
+    shot(crash_map, "risk", (WIDE, 800), "?view=risk", CLEAR)
+    # The corner's number in the list is its number on the map (``unOf`` in the page).
+    opened = f"unOf.get({int(corner.name) + 1}).openPopup();"
+    # The corner sits below the middle, so that its pop-up is all in the picture.
+    shot(
+        crash_map,
+        "unusual",
+        (WIDE, 800),
+        f"?view=unusual#{lat - 0.004:.5f},{lon:.5f},13",
+        opened,
+    )
+
+    print(f"\nThe guide's corner: {corner.streets}")
+    print(f"  on the page: {ranking.stands_out(corner)}")
+    print(f"  on the map: {count} of its crashes are: {pattern}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--routes", type=Path, help="a site built with the real config")
@@ -227,55 +276,25 @@ def main() -> None:
         work = Path(folder)
         tables, out = work / "data" / "processed", work / "out"
         table = out / "ranking" / "intersection_ranking.csv"
-        places = ("--config", CONFIG, "--crashes", tables / "crashes", "--processed", tables)
-        run("demo", "--config", CONFIG, "--out", work / "data")
+        on_foot = out / "ranking" / "intersection_ranking_walking.csv"
+        config = walking_config(work)
+        places = ("--config", config, "--crashes", tables / "crashes", "--processed", tables)
+        run("demo", "--config", config, "--out", work / "data")
         run("model", *places, "--no-neighbours", "--out", out / "ranking")
-        run("report", *places, "--out", out, "--ranking", table)
+        run("model", *places, "--no-neighbours", "--walking", "--out", out / "ranking")
+        # Before the maps: the biking one's Streets to study comes from this table.
+        run("checks.corridors", *places, "--out", out / "corridors")
+        run("report", *places, "--out", out, "--ranking", table, "--other-ranking", on_foot)
+        run(
+            *("report", "map", "--walking", *places, "--out", out),
+            *("--ranking", on_foot, "--other-ranking", table),
+        )
         (work / "cities.yaml").write_text(SITE)
         # A stand-in guide, so that the pages' bar has its "How to use" link.
         (work / "how-to.md").write_text("# How to use this site\n")
         www = work / "www"
         site.build(site.load(work / "cities.yaml", work), www)
-
-        city, crash_map = www / "demo" / "index.html", www / "demo" / "crash-map.html"
-        text = crash_map.read_text()
-        if SYNTHETIC not in text:
-            raise SystemExit("the crash map does not say its crashes are made up")
-        corner, pattern, count = example(table, text)
-        lat, lon = float(corner.latitude), float(corner.longitude)
-
-        IMAGES.mkdir(parents=True, exist_ok=True)
-        # The page's first screen, cut under the third row of its list; then its block of the
-        # two lists alone.
-        lists = 'at(".toplists")'
-        shot(city, "city-page", (PAGE, 1209), script=part("0", f"{lists}+1"))
-        shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
-        shot(crash_map, "crash-map", (WIDE, 800), script=CLEAR)
-        # The corner sits below the middle, so that its pop-up is all in the picture.
-        popup = POPUP % {"lat": lat, "lon": lon}
-        shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
-        # Narrower than the guide's column, so the diagrams are shown at their full size;
-        # the corner sits clear of the map's own boxes at the top and the bottom.
-        shot(
-            crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE
-        )
-        # The controls as the page opens: the filters wait behind their button.
-        shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
-        shot(crash_map, "risk", (WIDE, 800), "?view=risk", CLEAR)
-        # The corner's number in the list is its number on the map (``unOf`` in the page).
-        opened = f"unOf.get({int(corner.name) + 1}).openPopup();"
-        # The corner sits below the middle, so that its pop-up is all in the picture.
-        shot(
-            crash_map,
-            "unusual",
-            (WIDE, 800),
-            f"?view=unusual#{lat - 0.004:.5f},{lon:.5f},13",
-            opened,
-        )
-
-    print(f"\nThe guide's corner: {corner.streets}")
-    print(f"  on the page: {ranking.stands_out(corner)}")
-    print(f"  on the map: {count} of its crashes are: {pattern}")
+        site_pictures(www, table)
 
 
 if __name__ == "__main__":

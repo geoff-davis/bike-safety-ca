@@ -47,6 +47,7 @@ from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.config import Config
+from bike_safety_ca.model import nearby
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import codes
@@ -89,6 +90,20 @@ SCENARIOS = {
 # each one's bike crashes changed.
 PLANTED = ("right hook", "left cross", "after dark")
 PLANTED_SHARE = 0.8
+# People on foot, made up only for a config with ``walking: true``: how many crashes a year,
+# how much corners of the same traffic differ (the spread of a lognormal), and what drivers
+# and people walking were doing (SWITRS movement and pedestrian action codes) with a weight.
+WALK_PER_YEAR, WALK_SPREAD = 35.0, 1.0
+WALK_SCENARIOS = {
+    ("E", "B"): 35,  # a driver turning left, a person in the crosswalk
+    ("D", "B"): 20,  # turning right, in the crosswalk
+    ("B", "B"): 20,  # going straight, in the crosswalk
+    ("B", "D"): 15,  # going straight, crossing outside a crosswalk
+    ("B", "E"): 6,  # going straight, in the road or on its shoulder
+    ("G", "F"): 4,  # backing, not in the road
+}
+# At the planted intersections more people are hurt on foot too, most of them the same way.
+WALK_PLANTED, WALK_PLANTED_SHARE = 4.0, 0.6
 
 
 @dataclass(frozen=True)
@@ -444,6 +459,102 @@ def make(
     return Demo(crashes, parties, truth)
 
 
+def _on_foot(demo: Demo, seed: int, years: int) -> Demo:
+    """``demo`` with made-up pedestrian crashes added after its own, which stay as they are.
+
+    Each takes its place, year, agency and record's form from one of the two-car crashes at
+    an intersection, so busy corners have more, and has its own day, people and case number.
+    """
+    rng = np.random.default_rng([seed, 2])
+    crashes, parties, truth = demo.crashes, demo.parties, demo.truth
+    cars = crashes[~crashes.bike_involved & crashes.INTERSECTION.eq("Y")]
+    corner, away = truth.sindex.nearest(cars.geometry, return_all=False, return_distance=True)
+    site = truth.index.to_numpy()[corner[1]]
+    planted = truth.planted.notna()
+    draw = np.exp(rng.normal(0, WALK_SPREAD, len(truth))) * np.where(planted, WALK_PLANTED, 1)
+    weight = pd.Series(draw, index=truth.index).reindex(site).to_numpy() * (away < 30)
+    n = int(WALK_PER_YEAR * years)
+    pick = rng.choice(len(cars), n, p=weight / weight.sum())
+    rows = cars.iloc[pick].reset_index(drop=True)
+    # Another day of the same month, so the record keeps the form its agency used then.
+    month = rows.collision_date.dt.to_period("M").dt.to_timestamp()
+    rows["collision_date"] = month + pd.to_timedelta(rng.integers(0, 28, n), unit="D")
+    rows["geometry"] = gpd.GeoSeries.from_xy(
+        rows.geometry.x + rng.normal(0, 4, n),
+        rows.geometry.y + rng.normal(0, 4, n),
+        crs=crashes.crs,
+    )
+    serial = pd.Series(np.arange(n))
+    in_tims = rows.CASE_ID.notna().to_numpy()
+    case = PREFIX + "7" + serial.map("{:07d}".format)
+    rows["CASE_ID"] = case.where(in_tims, None).astype("string")
+    rows["merged_id"] = case
+    rows["ccrs_collision_id"] = (9_500_000_000 + serial).where(~in_tims).astype("Int64")
+    rows["COLLISION_SEVERITY"] = _draw(rng, {"4": 40, "3": 40, "2": 17, "1": 3}, n)
+    rows["TYPE_OF_COLLISION"] = "G"  # vehicle against pedestrian
+    rows["PCF_VIOL_CATEGORY"] = _draw(rng, {"10": 65, "11": 20, "03": 15}, n)
+    rows["ped_involved"] = True
+
+    kinds = list(WALK_SCENARIOS)
+    odds = np.array(list(WALK_SCENARIOS.values()), dtype=float)
+    kind = rng.choice(len(kinds), n, p=odds / odds.sum())
+    at_planted = planted.reindex(site[pick]).to_numpy()
+    kind = np.where(at_planted & (rng.random(n) < WALK_PLANTED_SHARE), 0, kind)
+    driver = parties[parties.PARTY_NUMBER.eq("1")].set_index("CASE_ID")
+    heading = driver.DIR_OF_TRAVEL.reindex(cars.merged_id.iloc[pick]).to_numpy()
+    drivers = pd.DataFrame(
+        {
+            "CASE_ID": rows.merged_id,
+            "ccrs_collision_id": rows.ccrs_collision_id,
+            "PARTY_NUMBER": "1",
+            "PARTY_TYPE": "1",
+            "AT_FAULT": "Y",
+            "PARTY_AGE": rng.integers(17, 85, n).astype(str),
+            "DIR_OF_TRAVEL": heading,
+            "MOVE_PRE_ACC": [kinds[k][0] for k in kind],
+            "STWD_VEHICLE_TYPE": "A",
+            "source": rows.source,
+        }
+    )
+    walkers = drivers.assign(
+        PARTY_NUMBER="2",
+        PARTY_TYPE="2",
+        AT_FAULT="N",
+        PARTY_AGE=np.where(
+            rng.random(n) < 0.2, rng.integers(6, 19, n), rng.integers(19, 90, n)
+        ).astype(str),
+        DIR_OF_TRAVEL=None,
+        MOVE_PRE_ACC=None,
+        STWD_VEHICLE_TYPE=None,
+    )
+    # What the person was doing is a column of the crash, as in the merged tables.
+    crashes = crashes.assign(PED_ACTION="A")
+    rows["PED_ACTION"] = [kinds[k][1] for k in kind]
+    return Demo(
+        gpd.GeoDataFrame(pd.concat([crashes, rows], ignore_index=True), crs=crashes.crs),
+        pd.concat([parties, drivers, walkers], ignore_index=True).sort_values(
+            ["CASE_ID", "PARTY_NUMBER"], ignore_index=True
+        ),
+        truth,
+    )
+
+
+def _nearby(truth: gpd.GeoDataFrame, seed: int) -> pd.DataFrame:
+    """A made-up table of the bus stops and shops near each intersection (``model.nearby``):
+    more of both where the traffic is heavier."""
+    rng = np.random.default_rng([seed, 3])
+    busy = (truth.car_rate / truth.car_rate.mean()).clip(upper=6).to_numpy()
+    return pd.DataFrame(
+        {
+            "x": truth.geometry.x,
+            "y": truth.geometry.y,
+            "stops": np.log1p(rng.poisson(0.5 * busy)),
+            "places": np.log1p(rng.poisson(1.5 * busy)),
+        },
+        index=truth.index,
+    )
+
+
 def paths(out: Path, crs: str) -> dict[str, Path]:
     """Where ``write`` puts each table under ``out``."""
     processed = out / "processed"
@@ -456,7 +567,9 @@ def paths(out: Path, crs: str) -> dict[str, Path]:
 
 
 def build(config: Config, out: Path, seed: int = 0) -> dict[str, Path]:
-    """Build the demo city's street table and made-up crash tables under ``out``."""
+    """Build the demo city's street table and made-up crash tables under ``out``. With
+    ``walking: true`` in the config they have pedestrian crashes too, and a made-up table of
+    the shops and bus stops nearby, for the walking model and map."""
     if not config.synthetic:
         raise ValueError("the config must say `synthetic: true` to make demo data")
     if config.streets_file is None or config.area_file is None or config.city_limit_file is None:
@@ -468,6 +581,11 @@ def build(config: Config, out: Path, seed: int = 0) -> dict[str, Path]:
     limit = read_shapes(config.city_limit_file).to_crs(config.crs).union_all()
     demo = make(config, ways, area, limit, seed)
     written["crashes"].parent.mkdir(parents=True, exist_ok=True)
+    if config.walking:
+        years = demo.crashes.year.nunique()
+        demo = _on_foot(demo, seed, years)
+        written["nearby"] = out / "processed" / nearby.FILE
+        _nearby(demo.truth, seed).to_parquet(written["nearby"])
     demo.crashes.to_parquet(written["crashes"], index=False)
     demo.parties.to_parquet(written["parties"], index=False)
     demo.truth.to_parquet(written["truth"])

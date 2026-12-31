@@ -1340,8 +1340,10 @@ uv run --locked python scripts/guide_screenshots.py
 
 It needs Chrome or Chromium. It also retakes the README's two pictures of the
 demo map in `docs/demo/`, which is rebuilt first when the map has changed. It
-builds the demo city's tables, ranking, crash
-map and a one-city site in a temporary folder, photographs them, and prints
+builds the demo city's tables, rankings, crash
+maps and a one-city site in a temporary folder, with walking on
+(`walking: true` in its copy of the demo's config, which adds made-up
+pedestrian crashes), photographs them, and prints
 the corner and the figures the guide quotes from the pictures, to check
 against the guide's words. The route maps' own guide, with its pictures, is
 walkbike-routes' `docs/using-the-maps.md`; the two are written the same way
