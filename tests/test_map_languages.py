@@ -20,7 +20,7 @@ from test_movement_page import NODE, _crash, _node
 from test_other_place import CONFIG, WANTED, _built
 from test_other_place import PLACE as ELSEWHERE
 
-from bike_safety_ca.report import movement, ranking, words
+from bike_safety_ca.report import movement, ranking, walking, words
 from bike_safety_ca.report.places import CALIFORNIA, Place
 
 KEEP = re.compile(r"(<[^>]*>|/\*[A-Z_]+\*/|&\w+;|\{\d+\})")
@@ -206,7 +206,13 @@ console.log(JSON.stringify([at("",["fi-FI","en"]),at("",["sv","en-GB","fi"]),at(
 def test_the_finnish_table_has_every_piece_and_no_other() -> None:
     fi = json.loads(resources.files("bike_safety_ca.report").joinpath("words/fi.json").read_text())
     place = replace(PLACE, severity={"1": "fatal"}, calm=True, languages=("fi", "en"))
-    assert set(fi["page"]) == set(words.pieces(movement.for_place(TEMPLATE, place, own=True)))
+    tried = replace(place, experimental=True, experimental_page="https://example.org/")
+    # A city's one map; and the two of a city with a walking map, which is worded as it is drawn.
+    alone = movement.for_place(TEMPLATE, place, own=True)
+    biking = movement.for_place(TEMPLATE, tried, own=True, switch=True)
+    walks = movement.for_place(TEMPLATE, tried, own=True, switch=True, walking=True)
+    pages = (alone, biking, walking.reword(walks))
+    assert set(fi["page"]) == {piece for page in pages for piece in words.pieces(page)}
 
 
 def _finnish(sentence: str) -> str:

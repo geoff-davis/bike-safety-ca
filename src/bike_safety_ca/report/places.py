@@ -24,8 +24,9 @@ from crash_corners.names import StreetKeys
 #   them a crash is a dot, and a corner's crashes are grouped by the kind of crash.
 # - ``fault``: the party judged at fault.   - ``ages``: the cyclist's age.
 # - ``cause``: the recorded cause.          - ``commute``: the map's school-commute flag.
+# - ``light``: daylight or dark.
 # - ``spot`` and ``control``: the standard table's optional columns of those names.
-RECORDS = frozenset({"directions", "fault", "ages", "cause", "commute", "spot", "control"})
+RECORDS = frozenset({"directions", "fault", "ages", "cause", "commute", "light", "spot", "control"})
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,10 @@ class Place:
     named_by_corner: bool = False
     # Causes (the standard table's ``cause``) that say someone was on the wrong side.
     wrong_side_causes: frozenset[str] = frozenset()
+    # A place still being tried out: a large banner says so over its map, and its titles do.
+    # ``experimental_page`` is the address of a page on what is unsettled, if there is one.
+    experimental: bool = False
+    experimental_page: str = ""
     # Months shaded on every corner's timeline: the first, the last, and the page's name
     # for the reason.
     low_months: tuple[str, str, str] | None = None

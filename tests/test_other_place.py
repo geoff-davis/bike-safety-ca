@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point, box
-from test_movement_page import CONFIG, NODE, _crash, _node
+from test_movement_page import CONFIG, NODE, STREET, _crash, _node
 
 from bike_safety_ca.report import crashes as crash_tables
 from bike_safety_ca.report import movement
@@ -29,7 +30,7 @@ X, Y = 403_089.6, 3_768_197.1  # the middle of the stand-in browser's window
 PLACE = Place(
     credit="crash records: the made-up Office of Roads",
     short_credit="Crash records: made up.",
-    records=frozenset({"spot", "control"}),
+    records=frozenset({"light", "spot", "control"}),
     severity={"1": "fatal", "2": "serious injury", "5": "injury, how bad not stated"},
     names=ANY,
     feet=False,
@@ -587,3 +588,85 @@ def test_of_two_corners_at_one_place_only_the_one_opened_is_added_to_the_first_t
     first = [list(range(10, 0, -1)), list(range(1, 11))]
     added = [[25, *first[0]], [*first[1], 25]]
     assert found == [first, first, first, first, added, added, first]
+
+
+def test_an_experimental_place_says_so_over_the_map_and_in_its_titles() -> None:
+    template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+    plain = movement.for_place(template, CALIFORNIA)
+    assert "xperimental" not in plain and "trial" not in plain
+    place = replace(CALIFORNIA, experimental=True)
+    tried = movement.for_place(template, place)
+    assert tried.index('class="trial"') < tried.index("<header>")
+    assert "<title>Experimental: bike crashes, " in tried
+    assert tried.count('"Experimental: "+titled()') == 2  # the browser's tab and the printed sheet
+    assert "What still needs checking" not in tried
+    page = movement.page(
+        [_crash()],
+        {key: [] for key in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        location=replace(place, experimental_page="https://example.org/tried?a=1&b=2"),
+    )
+    assert 'href="https://example.org/tried?a=1&amp;b=2"' in page
+
+
+def test_a_place_that_records_no_light_says_nothing_of_the_dark() -> None:
+    template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+    records = RECORDS - {"light", "directions"}
+    less = movement.for_place(template, replace(CALIFORNIA, records=records))
+    assert '<input type="checkbox" id="dk" hidden disabled>' in less
+    for words in ("after dark only</label>", '<th class="n">Dark</th>', "which were after dark"):
+        assert words in template and words not in less, words
+    # The key of the diagrams, and the list of crashes where injuries are not recorded either.
+    drawn = movement.for_place(template, replace(CALIFORNIA, records=RECORDS - {"light"}))
+    for words in ('"ring round the dot","after dark"', "ring: after dark"):
+        assert words in template and words not in drawn, words
+    deaths = replace(CALIFORNIA, records=records, severity={"1": "fatal"})
+    assert 'tip("Light",TIPS.light)' not in movement.for_place(template, deaths)
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+@pytest.mark.parametrize(("box_id", "missing"), [("dk", "light"), ("com", "commute")])
+def test_an_address_cannot_filter_by_what_the_place_does_not_record(
+    box_id: str, missing: str
+) -> None:
+    def shown(records: frozenset[str], asked: str) -> int:
+        page = movement.page(
+            [_crash(lt="", com=False)],
+            {key: [] for key in "MTLSP"},
+            [],
+            CONFIG,
+            (34.05, -118.05),
+            location=replace(CALIFORNIA, records=records),
+        )
+        script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+        return _node(
+            f"location.search='{asked}';",
+            script,
+            "console.log(JSON.stringify(DATA.filter(r=>keep(r)).length));",
+        )
+
+    less = RECORDS - {missing}
+    assert [shown(less, asked) for asked in ("", f"?{box_id}=1")] == [1, 1]
+    assert shown(RECORDS, f"?{box_id}=1") == 0  # where it is recorded, the filter applies
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+@pytest.mark.parametrize("feet", [True, False])
+def test_the_table_of_streets_to_study_is_in_the_places_units(feet: bool) -> None:
+    page = movement.page(
+        [_crash()],
+        {key: [] for key in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        study=[STREET],
+        location=replace(CALIFORNIA, feet=feet),
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    table = _node(script, "console.log(JSON.stringify(studyTable()));")
+    assert ('<th scope="col">Miles (km)</th>' in table) == feet
+    assert ('<th scope="col">Km</th>' in table) != feet
+    km = f"{STREET['km']:.1f}"
+    assert (f"({km})</td>" in table) == feet and (f"<td>{km}</td>" in table) != feet
