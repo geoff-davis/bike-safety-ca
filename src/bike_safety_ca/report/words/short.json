@@ -43,5 +43,8 @@
  " ({1}<span class=\"fx\"> set</span>)",
  " (all {1})",
  " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">source</a>)",
- "+{1} more"
+ "+{1} more",
+ "top {1} of {2}",
+ "{1} intersections",
+ "risky top {1}"
 ]

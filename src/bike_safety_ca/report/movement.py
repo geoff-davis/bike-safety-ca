@@ -1272,6 +1272,7 @@ def for_place(
     ``deaths`` (that someone died, and nothing of other injuries) and ``cited`` (a cause
     against a party at fault) are marked the same way, as are ``calm``, fewer marks on a phone,
     ``left``, traffic keeping left, ``eight``, directions in eight compass points,
+    ``trial``, a place still being tried out, and ``trialpage``, one with a page about that,
     ``own``, a page in a language other than English, and ``langs``, one of several.
     ``switch`` is a map with another beside it, for biking or walking, and ``walking`` the
     one of the two about people on foot (``report.walking``).  ``usual`` is a map whose
@@ -1285,6 +1286,8 @@ def for_place(
         "own": own,
         "langs": len(location.languages) > 1,
         "switch": switch,
+        "trial": location.experimental,
+        "trialpage": bool(location.experimental_page),
         "walking": walking,
         "usual": usual,
         "injured": keys.INJURED in location.severity,
@@ -1433,6 +1436,7 @@ def page(
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
         "/*CITY*/": html.escape(config.city),
         "/*AREA*/": html.escape(view_label),
+        "/*TRIALPAGE*/": html.escape(location.experimental_page),
         "/*MARGIN*/": json.dumps(margin_m),
         "/*CHILD*/": html.escape(f"{config.child_max_age} or under"),
     }

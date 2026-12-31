@@ -316,6 +316,8 @@ class Data:
             if corner.get("sn"):  # the street's name, then what is said of it
                 street, *said = corner["sn"]
                 corner = {**corner, "sn": [street, *map(self.sentence, said)]}
+            if corner.get("m"):
+                corner = {**corner, "m": self(corner["m"])}
             if not shared:
                 return dict(corner)
             return {**corner, "p": [self(v) if isinstance(v, str) else v for v in shared]}
@@ -365,6 +367,8 @@ class Data:
             row = {**corner, "w": " ".join(lines), "wl": lines}
             if corner.get("p"):  # the kind of crash its crashes share, as in ``kinds``
                 row["p"] = [self(v) if isinstance(v, str) else v for v in corner["p"]]
+            if corner.get("m"):
+                row["m"] = self(corner["m"])
             out.append(row)
         return out
 
