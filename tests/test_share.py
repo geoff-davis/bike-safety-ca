@@ -89,13 +89,13 @@ def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> No
     assert href.startswith("mailto:?subject=" + quote(subject) + "&body=")
     body = unquote(href.split("&body=", 1)[1])
     assert body == (
-        "Hello,\n\nI came across bikesafetyca.org, which maps reported bike crashes in Town & Co"
+        "Hello,\n\nI came across safercorners.org, which maps reported bike crashes in Town & Co"
         " using the state's public crash records. I thought it might be useful in your work on"
         " street safety.\n\nThe Town & Co page shows where bike crashes have been reported and"
         " which intersections have had more crashes than similar ones.\n\n"
         "https://example.org/town/\n\nIf anything on it looks"
         " wrong or out of date, the people who run it would like to know:"
-        " info@bikesafetyca.org.\n\nThank you for your work on safer streets in Town & Co.\n"
+        " info@safercorners.org.\n\nThank you for your work on safer streets in Town & Co.\n"
     )
     assert "children are likely to take to school" in share.city_letter("T", True, True)[1]
     # Only what the page has: no comparison or school routes claimed without them.

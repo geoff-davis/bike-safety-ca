@@ -62,6 +62,8 @@ from bike_safety_ca.site import (
     change_tips,
     city_streets,
     corner_links,
+    forwarding,
+    layout,
     list_notes,
     pattern_places,
     patterns,
@@ -73,6 +75,7 @@ from bike_safety_ca.site import (
     what_helps,
     why_here,
 )
+from bike_safety_ca.site.layout import ROOT_BASE, Layout
 from bike_safety_ca.site.walking_corners import Corner
 from crash_corners import crash_history
 
@@ -81,7 +84,6 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 # Cloudflare Pages reads this file and sends the header with every file, so a site
 # shown to a few people before launch stays out of search results.  Crawling is
 # not blocked (robots.txt allows it): a crawler has to fetch a page to see the header.
-ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 # With the site's address: the list of its pages for search engines, and the file
 # that tells crawlers they may fetch everything and where that list is.
@@ -96,6 +98,8 @@ CRASH_GUIDE = "check-a-street-or-intersection"  # the guide's section on the cra
 # The folder of pictures the guide and the method pages show (``site/images``), copied
 # to the same place in the site; a page one folder down names one ``../images/...``.
 IMAGES = "images"
+# The folders that stay at the top of the site, whatever ``place:`` says.
+TOP_FOLDERS = frozenset({"methods", "how-to", "credits", "deck", "fonts", "leaflet", IMAGES})
 # The corner pages the published site has had (``<city>/corner/<streets>``, one a line,
 # beside ``cities.yaml``): one whose corner has left its city's lists keeps its page
 # (``corner_pages.kept``), as its address may have been shared.
@@ -107,15 +111,16 @@ HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 HTML = re.compile(r"<html(\s[^>]*)?>", re.IGNORECASE)
 OG_TITLE = '<meta property="og:title"'  # as share_tags writes it
 CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
-# The site's mark and its renderings, copied to the site's root. Browsers ask for
+# The site's mark, its simpler drawing for 32 px and under (favicon.svg: the browser tab
+# and the bar) and their renderings, copied to the site's root. Browsers ask for
 # /favicon.ico and phones for /apple-touch-icon.png by themselves, so the copied
 # maps and reports, which the build does not rewrite, show the icon too.
-ICONS = ("logo.svg", "favicon.ico", "apple-touch-icon.png")
+ICONS = ("logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png")
 # The site's type, Public Sans (SIL Open Font License), served with its licence.
 FONTS = ("fonts/public-sans-latin.woff2", "fonts/public-sans-LICENSE.txt")
 FONT_CREDIT = "Type: Public Sans (SIL Open Font License)."
 # The name at the left of every page's bar, with the site's mark.
-WORDMARK = "Bike Safety CA"
+WORDMARK = forwarding.NAME
 # The site's colour for links, buttons and the rule under the bar (style.css: --accent).
 ACCENT = "#17643a"
 # Without Public Sans (a page opened offline, or before the font loads), the device's
@@ -189,15 +194,19 @@ def _draw_all(n: int) -> str:
     return "&amp;all=1" if n > 10 else ""
 
 
+# The site's own hosts, as they are now and before (``forwarding``).
+OWN_HOSTS = (forwarding.NEW_HOST, f"www.{forwarding.NEW_HOST}", *forwarding.OLD_HOSTS)
+
+
 def away(scope: str) -> str:
     """The CSS rule that marks each link under ``scope`` that leaves the site with an
     arrow, read out as words. CSS cannot read a link's host, so the site's own address
-    is matched from the start of the link. style.css carries the same rule; this one
+    is matched from the start of the link, its old one too. style.css carries the same rule; this one
     is for the pages that do not load it: the reports and the maps with the site's bar."""
     # The address alone, or followed by a path, a query or a fragment.
     own = "".join(
         f':not([href="{site}"])' + "".join(f':not([href^="{site}{c}"])' for c in "/?#")
-        for site in (f"{s}://{h}bikesafetyca.org" for s in ("https", "http") for h in ("", "www."))
+        for site in (f"{s}://{h}" for h in OWN_HOSTS for s in ("https", "http"))
     )
     return (
         f'{scope} a[href^="http"]{own}::after{{content:"\\2009\\2197";'
@@ -295,6 +304,8 @@ class Site:
     # every page names its own address there, so the copies of the site at other
     # names (``www``, ``pages.dev``) are not listed as separate pages.
     url: str = ""
+    # The folder the pages about places are under (``place:``, such as ``ca``; ``layout``).
+    place: str = ""
     # The folder of method pages (``site/methods/*.md``), if there is one.
     methods: Path | None = None
     # The guide to using the site (``site/how-to.md``), if there is one.
@@ -320,6 +331,20 @@ class Site:
     # The corner pages' addresses the published site has had (``PUBLISHED_CORNERS``).
     published: frozenset[str] = frozenset()
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
+
+    @property
+    def layout(self) -> Layout:
+        return Layout(self.place, frozenset(c.id for c in self.cities))
+
+    def whole(self, rel: str) -> str:
+        """The whole address of what the build writes at ``rel``; its path without ``url``."""
+        return f"{self.url}/{self.layout.at(rel)}".lstrip("/")
+
+    def shown(self, rel: str) -> str:
+        """The address of what the build writes at ``rel`` as print shows it, or "" without
+        ``url``."""
+        whole = self.whole(rel).removesuffix("index.html")
+        return re.sub(r"^https?://", "", whole) if self.url else ""
 
 
 def _share(path: Path, raw: object) -> Share | None:
@@ -397,7 +422,7 @@ def _icons(up: str, icon: bool = True) -> str:
     """The site's icon (unless ``icon`` is false: a page that names its own), the one a
     phone keeps on its home screen, and the colour a browser may give its bar."""
     return (
-        (f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">' if icon else "")
+        (f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">' if icon else "")
         + f'<link rel="apple-touch-icon" href="{up}apple-touch-icon.png">'
         f'<meta name="theme-color" content="{ACCENT}">'
     )
@@ -443,6 +468,9 @@ def load(path: Path, root: Path) -> Site:
             )
     if len({c.id for c in cities}) != len(cities):
         raise ValueError(f"{path}: two cities share an id")
+    place = raw.get("place") or ""
+    if wrong := layout.problem(place, {c.id for c in cities}, TOP_FOLDERS):
+        raise ValueError(f"{path}: {wrong}")
     for city in cities:
         if city.county not in counties:
             raise ValueError(f"{path}: {city.name}: county {city.county!r} is not listed")
@@ -467,6 +495,7 @@ def load(path: Path, root: Path) -> Site:
         public=raw.get("public", False),
         reports_draft=raw.get("reports_draft", False),
         url=url,
+        place=place,
         share=share,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
@@ -2905,7 +2934,7 @@ def _has_changes(site: Site, city: City) -> bool:
 
 
 def _city_address(site: Site, city: City) -> str:
-    return f"{site.url or ''}/{city.id}/index.html".lstrip("/")
+    return site.whole(f"{city.id}/index.html")
 
 
 def _tell(site: Site, city: City) -> str:
@@ -3253,7 +3282,7 @@ def _crumbs(up: str, trail: Trail = (), marked: bool = True) -> str:
     steps = [("Home", f"{up}index.html"), *trail]
     mark = (
         (
-            f'<img src="{up}logo.svg" alt="" width="20" height="20"'
+            f'<img src="{up}favicon.svg" alt="" width="20" height="20"'
             ' style="vertical-align:-4px;margin-right:.35rem">'
         )
         if marked
@@ -3271,7 +3300,7 @@ def _crumbs(up: str, trail: Trail = (), marked: bool = True) -> str:
 def _wordmark(up: str) -> str:
     """The site's mark and name at the left of a page's bar, a link to the home page."""
     return (
-        f'<a class="wordmark" href="{up}index.html"><img src="{up}logo.svg" alt=""'
+        f'<a class="wordmark" href="{up}index.html"><img src="{up}favicon.svg" alt=""'
         f' width="24" height="24">{e(WORDMARK)}</a>'
     )
 
@@ -6499,7 +6528,7 @@ def report_page(
         f"<title>{e(name)} | {e(site.title)}</title>"
         + (f'<meta name="description" content="{e(described)}">' if described else "")
         + share_tags(site, name, described)
-        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        + f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">'
         f"<style>{style}</style><style>{SKIP_CSS}</style>{SCREEN}{_font_face(up)}</head>"
         f"<body>{SKIP}"
         f'<header class="site-nav">{_wordmark(up)}'
@@ -7059,7 +7088,7 @@ def dress_map(page: Path, up: str, site: Site | None = None) -> None:
         return
     text = text[: head.end] + MAP_DRESS + text[head.end :]
     if site is None:
-        icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        icon = "" if head.icon else f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">'
         text = text[: head.end] + icon + text[head.end :]
     else:
         text = _site_head(text, head, site, up, ROUTE_MAP_DESCRIPTION)
@@ -7267,10 +7296,11 @@ def sitemap(out: Path, url: str) -> str:
 
 
 def private_page(rel: str) -> bool:
-    """Whether the page at ``rel`` is a city's report (``<city>/report/``: the report, the
+    """Whether the page at ``rel`` is a city's report (``<city>/report/``, wherever the
+    city's folder is: the report, the
     residents' version, the briefing and the slides). Reports are made for a local build
     only and are never on the public site, so no page gives an address there for one."""
-    return PurePosixPath(rel).parts[1:2] == ("report",)
+    return "report" in PurePosixPath(rel).parts[1:-1]
 
 
 def add_addresses(out: Path, url: str) -> None:
@@ -7354,7 +7384,8 @@ def city_report_page(
     more = patterns.totals(site.repo / patterns.TOTALS) if site.repo else {}
     held["compared"] = patterns.report(city_patterns(site), more, city.id, city.name)
     # Whole addresses, as the reports' other links are: copies of them are passed on.
-    corners = kind_corners(site, city, f"{city_report.SITE}/{city.id}/")
+    held["site_folder"] = site.layout.at(city.id)  # where the reports' links find the city
+    corners = kind_corners(site, city, f"{city_report.SITE}/{held['site_folder']}/")
     numbers = {x["id"]: x.get("place") for x in held["entries"]}  # a place can hold two of them
     places: dict[what_helps.Place, str] = {
         (k["name"], (float(k["lat"]), float(k["lon"]))): str(place)
@@ -8022,9 +8053,12 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
-    moved = redirects(site, out)
+    moved = site.layout.redirects(redirects(site, out))
     if moved:
         (out / REDIRECTS).write_text(moved)
+    # All is written: from here on, each file is where the site has it.
+    site.layout.move(out)
+    written = [out / site.layout.at(path.relative_to(out).as_posix()) for path in written]
     add_share(out, site.url)
     if site.url:  # last, so that the copied maps and reports are in place
         add_addresses(out, site.url)
@@ -8107,7 +8141,7 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
         if path.is_file() and path.stat().st_size > MAX_BYTES:
             problems.append(f"{path.relative_to(out)} is over 25 MB")
     for city in site.cities:
-        crash_map = out / city.id / "crash-map.html"
+        crash_map = out / site.layout.at(city.id) / "crash-map.html"
         mismatch = map_matches(city, crash_map.read_text()) if crash_map.is_file() else None
         if mismatch:
             problems.append(mismatch)
@@ -8122,7 +8156,10 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
                 problems.append(f"{path.relative_to(out)} links outside the site: {target}")
             elif not resolved.is_file():
                 problems.append(f"{path.relative_to(out)} links to a missing file: {target}")
-        rel = path.relative_to(out).as_posix()
+        # An address in words (a deck's print shows them) is not a link: the move leaves it.
+        if site.url and (wrong := site.layout.unplaced(text, site.url)):
+            problems.append(f"{path.relative_to(out)} gives an address without its folder: {wrong}")
+        rel = site.layout.written(path.relative_to(out).as_posix())
         if (
             rel.split("/")[0] in {c.id for c in site.cities}
             and html.escape(CRASH_CREDIT) not in text
@@ -8136,7 +8173,7 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
                 continue
             for study in route_studies(city):
                 for credit in study.get("credits", []):
-                    if html.escape(str(credit)) not in text:
+                    if html.escape(forwarding.renamed(str(credit))) not in text:
                         problems.append(f"{rel} lacks a routes study credit: {credit}")
     return problems
 

@@ -121,7 +121,7 @@ def _export(folder: Path, layers: list[str], credits: list[str], **more: str) ->
 
 
 def test_route_exports_need_crash_layers_and_the_current_credit(tmp_path: Path) -> None:
-    now = "Crash forecast: the crash model on bikesafetyca.org, a made-up layer."
+    now = "Crash forecast: the crash model on safercorners.org, a made-up layer."
     streets = "Streets: OpenStreetMap contributors"
     ready = _export(tmp_path / "ready", ["forecast", "recorded"], [streets, now])
     old = _export(tmp_path / "old", ["forecast"], [streets, "Crash forecast: bike-safety-ca, x"])
@@ -134,7 +134,7 @@ def test_route_exports_need_crash_layers_and_the_current_credit(tmp_path: Path) 
     assert new_city.routes_problems(old) == ["crash credits still say 'bike-safety-ca, '"]
     assert new_city.routes_problems(bare) == ["no crash_layers"]
     assert new_city.routes_problems(elsewhere) == [
-        "no credit names 'the crash model on bikesafetyca.org'"
+        "no credit names 'the crash model on safercorners.org'"
     ]
     missing = tmp_path / "missing" / "site.json"
     assert new_city.routes_problems(missing.parent) == [f"{missing} is missing"]
@@ -181,7 +181,7 @@ def test_the_command_names_a_fallback_ranking_and_goes_on(
         }
     ).to_csv(out / new_city.RANKING, index=False)
     export = _export(
-        tmp_path / "export", ["forecast"], ["Crash forecast: the crash model on bikesafetyca.org"]
+        tmp_path / "export", ["forecast"], ["Crash forecast: the crash model on safercorners.org"]
     )
     arguments = ["--config", str(DEMO), "--processed", str(demo_city), "--out", str(out)]
 

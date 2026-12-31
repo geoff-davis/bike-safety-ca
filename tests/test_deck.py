@@ -371,6 +371,13 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
     ):
         assert f'<a href="{href}">' in text, href
         assert f'<span class="url">{shown}' in text, shown
+    # With the places in a folder of their own, print names it: the city's and the county's.
+    moved = deck.page(dataclasses.replace(s, place="ca"), city, full, taken)
+    printed = re.findall(r'<span class="url">([^<]*)', moved)
+    assert printed == [
+        x.replace("example.org/", "example.org/ca/", 1)
+        for x in re.findall(r'<span class="url">([^<]*)', text)
+    ]
     assert ".open a{display:none}" in deck.STYLE and ".open .url{display:inline" in deck.STYLE
     # One age group only: none is said to stand out.
     assert "Who is hurt on bikes, by age" in text and "are hurt most" not in text

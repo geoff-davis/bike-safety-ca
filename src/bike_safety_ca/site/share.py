@@ -134,13 +134,13 @@ CITY_SHOWS_COMPARISON = "which intersections have had more crashes than similar 
 CITY_SHOWS_SCHOOLS = "the routes children are likely to take to school"
 CITY_LETTER = (
     "Hello,\n\n"
-    "I came across bikesafetyca.org, which maps reported bike crashes in {city} using the"
+    "I came across safercorners.org, which maps reported bike crashes in {city} using the"
     " state's public crash records. I thought it might be useful in your work on street"
     " safety.\n\n"
     "The {city} page shows {shows}.\n\n"
     "{link}\n\n"
     "If anything on it looks wrong or out of date, the"
-    " people who run it would like to know: info@bikesafetyca.org.\n\n"
+    " people who run it would like to know: info@safercorners.org.\n\n"
     "Thank you for your work on safer streets in {city}.\n"
 )
 

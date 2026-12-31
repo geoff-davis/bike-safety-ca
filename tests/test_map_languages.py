@@ -98,7 +98,7 @@ def test_no_english_is_left_on_the_page(both: dict[str, str]) -> None:
     )
     body = both["fi"][both["fi"].index("<body") : both["fi"].rindex("<script>")]
     names = {"Suomi", "English", "Långa", "gatan", "Kirkkokatu", "OpenStreetMap", "ODbL"}
-    names |= {"github", "com", "geoff", "davis", "bike", "safety", "ca", "bikesafetyca", "org"}
+    names |= {"github", "com", "geoff", "davis", "bike", "safety", "ca", "safercorners", "org"}
     names |= {
         "es",
         "is",

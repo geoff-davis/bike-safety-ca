@@ -57,7 +57,7 @@ ROUTES = {
 def _home(up: str) -> str:
     """The Home step of a page's bar, with the site's mark, from a page ``up`` below the root."""
     return (
-        f'<img src="{up}logo.svg" alt="" width="20" height="20"'
+        f'<img src="{up}favicon.svg" alt="" width="20" height="20"'
         ' style="vertical-align:-4px;margin-right:.35rem">Home'
     )
 
@@ -157,6 +157,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "leaflet/LEAFLET_LICENSE",
         "search.json",
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
+        "favicon.svg",
         "favicon.ico",
         "apple-touch-icon.png",
         "fonts/public-sans-latin.woff2",  # the site's type, with its licence
@@ -400,8 +401,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     for page, up in ((home, ""), (city, "../")):
         assert (
             page.count(
-                f'<header><a class="wordmark" href="{up}index.html"><img src="{up}logo.svg" alt=""'
-                ' width="24" height="24">Bike Safety CA</a><nav class="site">'
+                f'<header><a class="wordmark" href="{up}index.html"><img src="{up}favicon.svg" alt=""'
+                ' width="24" height="24">Safer Corners</a><nav class="site">'
             )
             == 1
         )
@@ -449,9 +450,11 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     rule = site.away("")
     assert "*=" not in rule
     for start in (
-        "https://bikesafetyca.org",
-        "https://www.bikesafetyca.org",
-        "http://bikesafetyca.org",
+        "https://safercorners.org",
+        "https://www.safercorners.org",
+        "http://safercorners.org",
+        "https://bikesafetyca.org",  # its name until the move: links to it come here
+        "http://www.bikesafetyca.org",
     ):
         assert f':not([href="{start}"])' in rule
         assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
@@ -669,7 +672,7 @@ def test_a_route_map_is_named_described_and_shared_as_a_page_of_the_site(
     assert "<title>Oak School · route map | Example site</title>" in text
     assert '<meta property="og:title" content="Oak School · route map">' in text
     assert f'<meta name="description" content="{site.ROUTE_MAP_DESCRIPTION}">' in text
-    assert '<link rel="icon" href="../../logo.svg"' in text
+    assert '<link rel="icon" href="../../favicon.svg"' in text
     # A map that describes itself keeps its own description, and its card says nothing.
     page.write_text(
         '<html><head><title>M</title><meta name="description" content="Own words."></head></html>'
@@ -909,7 +912,7 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert '<link rel="icon" href="../logo.svg" type="image/svg+xml">' in city
+    assert '<link rel="icon" href="../favicon.svg" type="image/svg+xml">' in city
     # No contact: none shown (the share control's email link names no address).
     assert "mailto:" not in city.replace("mailto:?", "") and city.count("</footer>") == 1
     # At the root, where a browser looks for an icon on a page that names none.
@@ -1000,7 +1003,7 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     )
     # What a search result or a shared link shows of it: its first paragraph.
     assert re.search(r'<meta name="description" content="[^"]{20,}">', report)
-    assert '<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>' in report
+    assert '<link rel="icon" href="../favicon.svg" type="image/svg+xml"><style>' in report
     # The bar, then the report as the page's main part, then the site's footer.
     assert (
         '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-nav">'
@@ -1067,7 +1070,7 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '<a class="pdf-link" href="example-county-bike-injuries.pdf">Download this report (PDF)</a>'
         in county
     )
-    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
+    assert '<link rel="icon" href="../../favicon.svg" type="image/svg+xml">' in county
 
 
 def test_a_report_page_leads_with_its_scope_and_findings() -> None:
@@ -2256,7 +2259,7 @@ def test_a_route_map_is_dressed_as_the_site(tmp_path: Path) -> None:
     page.write_text(f"<html><head><title>Routes</title>{own}</head><body>map</body></html>")
     site.dress_map(page, "../../")
     text = page.read_text()
-    icon = '<link rel="icon" href="../../logo.svg" type="image/svg+xml">'
+    icon = '<link rel="icon" href="../../favicon.svg" type="image/svg+xml">'
     # At the end of the head, after the page's own styles, and nowhere else.
     assert text == (
         f"<html><head><title>Routes</title>{own}{icon}{site.MAP_DRESS}</head>"
@@ -2302,7 +2305,7 @@ def test_a_route_map_is_dressed_as_the_site(tmp_path: Path) -> None:
         )
         site.dress_map(page, "../")
         assert (
-            f'{other}<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>a,'
+            f'{other}<link rel="icon" href="../favicon.svg" type="image/svg+xml"><style>a,'
             in page.read_text()
         ), other
     # The head's end is the tag that ends it, not the same letters in one of its
@@ -2339,7 +2342,7 @@ def test_every_map_of_a_route_study_is_dressed(tmp_path: Path) -> None:
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     text = (out / "exampleton" / "routes-exampleton-schools" / "map.html").read_text()
     assert text.count(site.MAP_DRESS) == 1 and text.index(site.MAP_DRESS) < text.index("</head>")
-    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in text
+    assert '<link rel="icon" href="../../favicon.svg" type="image/svg+xml">' in text
     assert (out / "logo.svg").is_file() and '<div id="site-bar"><style>' in text
     # The crash map has its own link colour and opens nothing in a new tab: not dressed.
     assert site.MAP_DRESS not in (out / "exampleton" / "crash-map.html").read_text()
@@ -4947,7 +4950,7 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     # The city page's message to city staff says what the page offers and names no
     # corner (Geoff, 2026-12-17); a small link on the page opens it too (for phones).
     told = html.unescape(share.LETTER.search(city).group(1))  # type: ignore[union-attr]
-    assert told.startswith("Hello,\n\nI came across bikesafetyca.org, which maps reported")
+    assert told.startswith("Hello,\n\nI came across safercorners.org, which maps reported")
     assert "Elm Street" not in told and "Exampleton page shows" in told
     assert "A bike safety map of Exampleton that may be useful" in city
     assert '<a class="share-staff-here" href="mailto:?subject=' in city
@@ -4998,6 +5001,9 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
 
     class Site:
         contact, url, guide = "", None, None
+
+        def whole(self, rel: str) -> str:
+            return rel
 
     corner = {
         "name": "Elm St / Main St",

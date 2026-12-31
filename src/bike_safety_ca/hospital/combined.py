@@ -574,7 +574,7 @@ def _school(p: Police) -> float:
 
 def _one_city(name: Any) -> list[str]:
     """In place of the table, where one city is the whole county."""
-    page = f"https://bikesafetyca.org/{str(name).lower().replace(' ', '-')}/"
+    page = f"https://safercorners.org/ca/{str(name).lower().replace(' ', '-')}/"
     return [
         f"{name} is one city and one county, so there is no table of cities here. "
         f"[{name}’s page]({page}) shows which intersections and streets.",

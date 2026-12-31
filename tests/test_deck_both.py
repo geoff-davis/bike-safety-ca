@@ -363,7 +363,7 @@ def test_a_deck_says_intersection_one_count_for_each_and_has_nine_slides_at_most
         body = re.sub(r"<(style|script)\b.*?</\1>", "", page, flags=re.S)
         read = re.findall(r'(?:alt|aria-label|content)="([^"]*)"', body)
         words = " ".join([re.sub(r"<[^>]*>", " ", body), *read])
-        assert not re.search(r"(?<!/)corner", words, re.I)
+        assert not re.search(r"(?<!/)(?<!safer)corner", words, re.I)
         assert "private" not in page
     # 17 pedestrian crashes at Oak / Main in the bars, up close and on the last slide.
     for each in (slides[2], slides[4], slides[-1]):
@@ -764,3 +764,20 @@ def test_a_biking_only_deck_sketches_the_crashes_past_the_city_line_too() -> Non
     found = deck.Facts("Exampleton", corners=[corner], alike=corner)
     assert found.foot is None
     assert deck.views(found)[deck.DIAGRAMS][0] == "?area=all#37.10000,-122.10000,19"
+
+
+def test_print_names_the_folder_places_are_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """SCM-01: the address print shows is words, which no later step changes."""
+    corners = (foot(1, "Oak Avenue / Main Street", 0.001, (left(5, 9, 17, "dark"),)),)
+    s, found = city_facts(monkeypatch, tmp_path, corners, {"left", "dark"})
+    top, under = (
+        re.findall(
+            r'<span class="url">([^<]*)',
+            "".join(deck.slides(dataclasses.replace(s, place=p), s.cities[0], found, SHOTS)),
+        )
+        for p in ("", "ca")
+    )
+    assert any(x.startswith("example.org/exampleton/crash-map-walking.html") for x in top)
+    assert under == [x.replace("example.org/", "example.org/ca/", 1) for x in top]

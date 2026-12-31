@@ -1399,8 +1399,8 @@ With `url:` set in `site/cities.yaml` (the address with no path, such as
 `https://example.org`), the build adds a canonical link to the head of every
 page, the copied maps and reports included, naming that page's address under
 `url`. Search engines then list that one address. The addresses are the ones
-Cloudflare Pages serves: `los-altos/index.html` is `/los-altos/`, and
-`los-altos/crash-map.html` is `/los-altos/crash-map`. The "page not found"
+Cloudflare Pages serves: `ca/los-altos/index.html` is `/ca/los-altos/`, and
+`ca/los-altos/crash-map.html` is `/ca/los-altos/crash-map`. The "page not found"
 page gets no link, because it is served at any address. A page that already
 has a canonical link stops the build.
 
@@ -1619,6 +1619,84 @@ are left in the working tree to review and commit. The command commits, uploads 
 publishes nothing. `make preview` and `make publish` refuse to upload a build with
 report files in it.
 
+### Where each page is
+
+`place:` in `site/cities.yaml` names the folder every page about a place is
+under: with `place: ca`, each city's folder and `county/`, `region/` and `state/`
+are under `ca/`, as in `/ca/oakland/crash-map`. The home page, `methods/`,
+`how-to/`, `credits/`, the general `deck/` and the shared files stay at the top.
+`/ca/` has no page of its own yet and sends a reader to the home page (a 302, so
+that browsers do not remember it).
+
+`site/layout.py` alone decides this. The build writes the pages as if places were
+at the top, so its code, `published-corners.txt` and the links between two pages of
+a city need no prefix. One last step then moves the folders and rewrites the
+links that cross between a place and the rest of the site. The checks of links
+and credits run after it. Code that writes a whole address asks for it with
+`Site.whole`.
+
+The same step puts the site's present name and address in what `output/` holds
+from before the move (`forwarding.renamed`). It cannot change a PDF.
+
+### Moving to safercorners.org
+
+The site moves from bikesafetyca.org to safercorners.org, with a new Pages
+project beside the old one. The old project is left as it is throughout, so
+turning the forwarding off brings the old site back.
+
+1. Create the project: `npx wrangler pages project create safer-corners
+   --production-branch main --force`.
+2. `make preview PROJECT=safer-corners`, and look at the preview: home, a city
+   page, its crash map, a corner page, a route map, both kinds of deck, a county
+   page, the search and a missing address, on a phone and on a desktop.
+3. `make publish PROJECT=safer-corners`, and look at `safer-corners.pages.dev`.
+4. Attach `safercorners.org` to the project (Pages, Custom domains), wait for its
+   certificate, and look at it again. Add proxied DNS records for `www` and `us`,
+   which the last rule below needs.
+5. In each domain's zone, add the redirect rules below (Rules, Redirect Rules,
+   Single Redirects), each a dynamic redirect with **Preserve query string** on
+   and status **302**. Open a few old links: a city, a corner page, a map with
+   `?view=` and a `#` place, a methods page, and `/`. Browsers carry the part
+   after `#` themselves.
+6. After a week with nothing wrong, change the status to **301**.
+
+**To go back**, turn off the two rules in the bikesafetyca.org zone: the old project
+answers again at once. Do it while the status is 302, as browsers remember a 301.
+
+In the bikesafetyca.org zone, in this order, then in the safercorners.org zone. Each
+is the expression, then the target. They are written by `site/forwarding.py`, which
+a test compares with this page, so change them there:
+
+- **Old name: same path**
+
+  ```text
+  (http.host in {"bikesafetyca.org" "www.bikesafetyca.org"} and (http.request.uri.path in {"/" "/sitemap.xml" "/robots.txt"} or starts_with(http.request.uri.path, "/methods") or starts_with(http.request.uri.path, "/how-to") or starts_with(http.request.uri.path, "/credits") or starts_with(http.request.uri.path, "/deck") or starts_with(http.request.uri.path, "/images")))
+  ```
+
+  ```text
+  concat("https://safercorners.org", http.request.uri.path)
+  ```
+
+- **Old name: places**
+
+  ```text
+  (http.host in {"bikesafetyca.org" "www.bikesafetyca.org"} and not (http.request.uri.path in {"/" "/sitemap.xml" "/robots.txt"} or starts_with(http.request.uri.path, "/methods") or starts_with(http.request.uri.path, "/how-to") or starts_with(http.request.uri.path, "/credits") or starts_with(http.request.uri.path, "/deck") or starts_with(http.request.uri.path, "/images")))
+  ```
+
+  ```text
+  concat("https://safercorners.org/ca", http.request.uri.path)
+  ```
+
+- **New site's other names**
+
+  ```text
+  (http.host in {"www.safercorners.org" "us.safercorners.org"})
+  ```
+
+  ```text
+  concat("https://safercorners.org", http.request.uri.path)
+  ```
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash
@@ -1816,7 +1894,7 @@ which can point to its layout. It links to the model's methods page.
 The report leaves out the route studies' own tags for places (C1, S1): they mean
 nothing off the study's map, and each place's link opens the map there.
 
-The report's links are full `https://bikesafetyca.org` addresses, so they work
+The report's links are full `https://safercorners.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with
 its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
 corner, in the report, the briefing, the residents' version or the findings

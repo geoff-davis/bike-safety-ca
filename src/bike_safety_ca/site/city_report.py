@@ -28,7 +28,7 @@ from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import conflict_clause
-from bike_safety_ca.site import crash_scale
+from bike_safety_ca.site import crash_scale, forwarding
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
 # How wide a corridor's corners may spread on the crash map, in CSS pixels: a phone's
@@ -49,7 +49,7 @@ KINDS = {
 PATTERNS = facts_module.SHOWN_PATTERNS  # listed, most widely shared first; the rest counted
 # Links are full addresses on the published site, so they work in a saved PDF. The crash
 # map opens on its stand-out corners, the layer every listed place comes from.
-SITE = "https://bikesafetyca.org"
+SITE = forwarding.NEW
 # An email address, for the draft notice's link (as ``site.build.EMAIL``).
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 CRASH_MAP = "crash-map.html?view=unusual"
@@ -195,7 +195,9 @@ def area(place: Mapping[str, Any]) -> str:
 
 
 def _site(facts: Facts, path: str) -> str:
-    return f"{SITE}/{facts.held['city']['id']}/{path}"
+    """The whole address of a page of the city: ``site_folder`` is where the site has it."""
+    folder = facts.held.get("site_folder") or facts.held["city"]["id"]
+    return f"{SITE}/{folder}/{path}"
 
 
 def crash_link(
@@ -3552,7 +3554,7 @@ def body(
             '<p class="kicker">Bike safety report</p>'
             f"<h1>Bike safety in {city}: places to start</h1>"
             f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
-            f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
+            f' {e(built)} · Source: <a href="{e(SITE)}">{forwarding.NEW_HOST}</a></p>'
             f"{_headline(facts)}",
             qr(_site(facts, ""), CITY_CODE),
             pictures,
@@ -3910,7 +3912,7 @@ def _briefing(
             '<p class="kicker">Bike safety briefing · two pages</p>'
             f"<h1>Bike safety in {city}: places to start</h1>"
             f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
-            f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
+            f' {e(built)} · Source: <a href="{e(SITE)}">{forwarding.NEW_HOST}</a></p>'
             f"{_headline(facts, rest > 0)}",
             qr(_site(facts, ""), CITY_CODE),
             pictures,

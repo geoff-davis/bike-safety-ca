@@ -930,13 +930,12 @@ def bike_slides(
     out: list[str] = []
     has = set(taken)
     name = e(city.name)
-    host = re.sub(r"^https?://", "", site.url).rstrip("/") if site.url else ""
 
     def to(rel: str, up: str = "../") -> tuple[str, str]:
         """A page of the site by its path from the city's folder (``up`` from the deck),
         and its address as print shows it (none where the site has no address)."""
-        shown = f"{host}/{city.id}/" if up == "../" else f"{host}/"
-        return at(up + rel), (shown + rel.removesuffix("index.html")) if host else ""
+        path = f"{city.id}/{rel}" if up == "../" else rel
+        return at(up + rel), site.shown(path)
 
     seen = views(found)
 
@@ -1174,7 +1173,7 @@ def bike_slides(
 def foot(site: build.Site, city: build.City, found: Facts, caution: str = "") -> str:
     """The end of a city deck's last slide: what it is evidence for, the city's page, and
     the small print."""
-    home = f"{site.url}/{city.id}/" if site.url else "../index.html"
+    home = site.whole(f"{city.id}/") if site.url else "../index.html"
     shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
     contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
     osm = build.OSM_CREDIT if found.foot is None else build.OSM_WALKING

@@ -143,7 +143,7 @@ printing, for instance to check new route exports.
 Add the city in id order:
 
 ```yaml
-  - id: redwood-city              # the page's address
+  - id: redwood-city              # the page's address: /ca/redwood-city/
     name: Redwood City
     county: san-mateo             # an id from counties:
     folder: output/redwood_city_2026-12-05
@@ -171,7 +171,7 @@ make city-check CONFIG=... OUT=... ROUTES="../walkbike-routes-reports/<study>/si
 ```
 
 It wants `crash_layers` in `site.json` and crash credits that name "the crash
-model on bikesafetyca.org". An export with the older "bike-safety-ca, "
+model on safercorners.org". An export with the older "bike-safety-ca, "
 credit, or with none of the crash layers, goes back to walkbike-routes; until
 a fixed one arrives the city can go on the site with no `routes:` (as Berkeley,
 Menlo Park, Redwood City and San Mateo did in #121).
@@ -206,5 +206,5 @@ its crash map and one route map, on a phone-width window and a wide one.
 The change gets the usual Codex review (`AGENTS.md`). The handoff can say
 which outputs were made outside the repository and what the checks showed,
 but not the outputs themselves. Commit, push and merge when the user says so;
-publishing (`make publish PROJECT=bike-safety-ca`, from an up-to-date `main`)
+publishing (`make publish PROJECT=safer-corners`, from an up-to-date `main`)
 is the user's.

@@ -10,19 +10,24 @@ title: Walking and biking safety in the SF Bay Area
 public: false
 # The address the site is published at. Every page names its own address under
 # it (a canonical link), so search engines list one copy of each page and not
-# also the copies at www.bikesafetyca.org and bike-safety-ca.pages.dev.
-url: https://bikesafetyca.org
+# also the copy at safer-corners.pages.dev. The old address, bikesafetyca.org, forwards
+# here (docs/guide.md, "Moving to safercorners.org").
+url: https://safercorners.org
+# The folder every page about a place is under: each city's, and county/, region/ and
+# state/, as in safercorners.org/ca/oakland/. The home page and the methods, how-to,
+# credits and deck pages stay at the top. Only src/bike_safety_ca/site/layout.py reads it.
+place: ca
 # What a link to the home page shows when shared: its title, description and picture
 # (1200 x 630, under images/; it needs url above, since a card names it by its whole
 # address). The picture is a crop of a crash map, so it carries the TIMS and CCRS credit.
 share:
-  title: "Bike Safety CA: walking and biking safety in the SF Bay Area"
+  title: "Safer Corners: walking and biking safety in the SF Bay Area"
   description: >-
     Crash maps, risk rankings and reports for 22 Bay Area cities, showing which
     intersections to make safer for walking and biking first.
   image: images/share.png
   alt: >-
-    Bike Safety CA: where should Bay Area cities make streets safer first? Beside it, two
+    Safer Corners: where should Bay Area cities make streets safer first? Beside it, two
     crash maps of Berkeley, one for biking and one for walking, with the intersections that
     have more crashes than similar ones numbered.
 intro: >-
@@ -30,7 +35,7 @@ intro: >-
   crashes, and how many people hurt walking and biking are treated in hospitals. Made from public
   records, for city staff, Safe Routes to School teams and advocates.
 # Shown at the foot of every page, as a link to write to.
-contact: info@bikesafetyca.org
+contact: info@safercorners.org
 # While true, the reports on priority corners (built with --reports) say they are
 # drafts and ask for comments at the contact address above.
 reports_draft: true
