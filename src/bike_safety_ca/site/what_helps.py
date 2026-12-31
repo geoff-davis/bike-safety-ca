@@ -410,7 +410,7 @@ def report(
         f'<section class="what-helps"><h2 id="what-could-help">{e(HEADING.format(name))}</h2>'
         f"<p>{LEAD_RESIDENTS if residents else LEAD}</p>{parts}{every}"
         # Open on paper, as the report's other folds are.
-        + _fold(_typical(len(cities) - 1, "bikesafetyca.org"), lines, "how")
+        + _fold(_typical(len(cities) - 1, "safercorners.org"), lines, "how")
         + "</section>"
     )
     return said.replace("’", "'")  # the reports' apostrophes are straight
@@ -422,7 +422,7 @@ def briefing(cities: Cities, id: str, name: str) -> str:
     if not firsts:
         return ""
     compared = any(x.stands_out for _, x in firsts)  # else no line speaks of a typical city
-    typical = _typical(len(cities) - 1, "bikesafetyca.org") + " " if compared else ""
+    typical = _typical(len(cities) - 1, "safercorners.org") + " " if compared else ""
     return (
         f'<section class="what-helps"><h2>{e(HEADING.format(name))}</h2><ul>'
         + "".join(

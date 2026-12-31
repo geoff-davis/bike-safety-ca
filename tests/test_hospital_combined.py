@@ -614,7 +614,7 @@ def test_sections_left_out_keep_a_place_to_land() -> None:
 
 def test_one_city_that_is_the_county_has_no_table() -> None:
     text = " ".join(combined._one_city("San Francisco"))
-    assert "https://bikesafetyca.org/san-francisco/" in text and "|" not in text
+    assert "https://safercorners.org/ca/san-francisco/" in text and "|" not in text
 
 
 def test_all_california_is_told_by_county() -> None:

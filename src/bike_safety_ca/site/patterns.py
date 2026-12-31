@@ -294,7 +294,7 @@ def report(cities: Cities, more: Mapping[str, Any], id: str, name: str, caution:
     return (
         f'<section class="city-compared"><h2 id="{TABLE}">How {e(name)}’s crashes compare</h2>'
         f"<p>A typical city is the middle one of the other {len(cities) - 1} cities on"
-        " bikesafetyca.org. A difference can be chance where the numbers are small.</p>"
+        " safercorners.org. A difference can be chance where the numbers are small.</p>"
         + "".join(_table(cities, more, id, name, w) for w in (False, True) if w in cities[id])
         + older(more, id, name)
         + (f"<p>{e(said_alone)}</p>" if said_alone else "")

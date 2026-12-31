@@ -41,7 +41,9 @@ from crash_corners.io import read_shapes
 
 RANKING = Path("ranking") / "intersection_ranking.csv"
 # The credit walkbike-routes gives the crash layers it takes from this project.
-CREDIT_NOW = "the crash model on bikesafetyca.org"
+# An export made before the site moved names its old address, which the build updates.
+CREDIT_NOW = "the crash model on safercorners.org"
+CREDIT_BEFORE = "the crash model on bikesafetyca.org"
 CREDIT_OLD = "bike-safety-ca, "
 # The crash map's "In view" sentence, in each of its forms, with the line breaks and
 # spaces a PDF's text may put between its words.
@@ -128,7 +130,7 @@ def routes_problems(folder: Path) -> list[str]:
         problems.append("no crash_layers")
     if any(CREDIT_OLD in credit for credit in credits):
         problems.append(f"crash credits still say {CREDIT_OLD!r}")
-    elif not any(CREDIT_NOW in credit for credit in credits):
+    elif not any(x in credit for x in (CREDIT_NOW, CREDIT_BEFORE) for credit in credits):
         problems.append(f"no credit names {CREDIT_NOW!r}")
     return problems
 

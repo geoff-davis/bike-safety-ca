@@ -42,7 +42,7 @@ h1{font-size:49px;line-height:1.1;margin:44px 0 22px;letter-spacing:-.01em}p{mar
 figure{position:relative;margin:0 0 0 2px;width:340px;height:630px}figure img{display:block;width:340px;height:630px}
 figcaption{position:absolute;left:14px;top:14px;padding:5px 16px;border-radius:6px;background:#14202b;color:#fff;
  font-weight:700;font-size:26px}
-</style></head><body><div class="say"><div class="name">%(logo)s<span>Bike Safety CA</span></div>
+</style></head><body><div class="say"><div class="name">%(logo)s<span>Safer Corners</span></div>
 <h1>Where should Bay Area cities make streets safer first?</h1>
 <p>Crash maps, risk rankings and corner-by-corner reports for %(cities)d cities.</p>
 <p class="src">Crash records: TIMS (UC Berkeley SafeTREC) and CCRS (CHP). Maps: %(city)s intersections

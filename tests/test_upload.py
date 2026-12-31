@@ -18,7 +18,7 @@ PAGES = {
     "oak/crash-map.html": "<style>src:url(../fonts/public-sans-latin.woff2)</style>"
     '<a href="index.html">a</a><script>const F="crash-map.html",T={"h":"\\u003ca href=\\"r/map.html'
     '#1,2\\">"},P=[{"name":"index.html","href":"index.html"}];x.m.html=html;const G="gone.html";'
-    '</script><img src="../logo.svg">'
+    '</script><img src="../favicon.svg">'
     '<a href="https://example.org/index.html">o</a><p>site.org/oak/crash-map.html</p>',
     "how-to/index.html": '<p title="style.css">Choose &quot;index.html&quot; or "index.html"'
     ' (../style.css).</p><a href="index.html">index.html</a><link href="../style.css">',
@@ -34,7 +34,7 @@ def site(tmp_path: Path) -> Path:
     (place / build.MARKER).write_text("")
     (place / "fonts").mkdir()
     (place / "fonts/public-sans-latin.woff2").write_bytes(b"font")
-    (place / "logo.svg").write_text("logo")
+    (place / "favicon.svg").write_text("logo")
     (place / "style.css").write_text('src: url("fonts/public-sans-latin.woff2")')
     (place / "search.json").write_text(
         '{"cities":[["Oak","oak/index.html"]],"places":[["style.css","school","index.html",'
@@ -121,7 +121,7 @@ def test_shared_files_are_kept_under_a_name_made_from_their_contents(site: Path)
     out = made(site)
     (style,) = out.glob("style.*.css")
     (font,) = out.glob("fonts/public-sans-latin.*.woff2")
-    (logo,) = out.glob("logo.*.svg")
+    (logo,) = out.glob("favicon.*.svg")
     assert f'href="{style.name}"' in (out / "index.html").read_text()
     assert f'href="{style.name}"' in (out / "404.html").read_text()
     assert f'href="../{style.name}"' in (out / "state/ca.html").read_text()

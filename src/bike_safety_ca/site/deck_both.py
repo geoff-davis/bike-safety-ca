@@ -10,7 +10,6 @@ from __future__ import annotations
 import html
 import math
 import posixpath
-import re
 from collections.abc import Sequence
 
 from bike_safety_ca.site import build, corner_pages, deck, what_helps
@@ -142,14 +141,12 @@ def slides(
     foot = found.foot
     assert foot is not None
     has, name = set(taken), e(city.name)
-    host = re.sub(r"^https?://", "", site.url).rstrip("/") if site.url else ""
 
     def at(path: str) -> str:
         return posixpath.normpath(base + path) if base else path
 
     def to(rel: str) -> tuple[str, str]:
-        shown = f"{host}/{city.id}/{rel.removesuffix('index.html')}" if host else ""
-        return at("../" + rel), shown
+        return at("../" + rel), site.shown(f"{city.id}/{rel}")
 
     seen = {**deck.views(found), **deck.walking_views(found)}
 
@@ -190,7 +187,7 @@ def slides(
     )
     out.append(
         deck._slide(
-            '<div class="words"><p class="kicker">A quick tour of bikesafetyca.org</p>'
+            '<div class="words"><p class="kicker">A quick tour of safercorners.org</p>'
             f"<h1>What the maps show for {name}</h1>"
             '<p class="sub">Walking and biking · free · built from public crash records</p></div>'
             + (f'<div class="collage one">{tiles}</div>' if tiles else ""),

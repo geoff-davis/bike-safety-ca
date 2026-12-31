@@ -19,7 +19,7 @@ The most useful list a city can send us is one of the street projects it has fin
 - the month and year it was finished and open to use;
 - the kind of change, for example a new or separated bike lane, a road diet, a rebuilt crossing, a new or retimed signal, or paint only.
 
-A spreadsheet is fine, and so is a link to a page that already lists them. Send it to [info@bikesafetyca.org](mailto:info@bikesafetyca.org).
+A spreadsheet is fine, and so is a link to a page that already lists them. Send it to [info@safercorners.org](mailto:info@safercorners.org).
 
 This lets us mark the intersections that have already been changed. An intersection physically rebuilt leaves the “More crashes than similar intersections” list for four years. After that, its crashes since the change alone decide whether it comes back. Paint alone does not take an intersection off. The month matters: when a source gives only the year, we can't tell which crashes came before the change and which came after, so we have to leave that project out.
 
@@ -117,7 +117,7 @@ The wiki pages linked here are written by the community and change over time; th
 
 ## Tell us
 
-If you know of a street change that should be on a crash timeline, a layer your city has published, or a place where the map or this site gets something wrong, write to [info@bikesafetyca.org](mailto:info@bikesafetyca.org), the address at the foot of every page. For a change at an intersection, say what changed, where, when, and a web address where anyone can check it.
+If you know of a street change that should be on a crash timeline, a layer your city has published, or a place where the map or this site gets something wrong, write to [info@safercorners.org](mailto:info@safercorners.org), the address at the foot of every page. For a change at an intersection, say what changed, where, when, and a web address where anyone can check it.
 
 What happens to a street change you send:
 

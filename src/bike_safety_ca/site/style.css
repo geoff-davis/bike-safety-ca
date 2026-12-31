@@ -37,7 +37,7 @@ a:hover { color: var(--accent-hover); }
 /* Figures line up in tables and counts. */
 table, .n, .stat { font-variant-numeric: tabular-nums; }
 /* A link that leaves the site carries an arrow, read out as words: away() in build.py. */
-a[href^="http"]:not([href="https://bikesafetyca.org"]):not([href^="https://bikesafetyca.org/"]):not([href^="https://bikesafetyca.org?"]):not([href^="https://bikesafetyca.org#"]):not([href="https://www.bikesafetyca.org"]):not([href^="https://www.bikesafetyca.org/"]):not([href^="https://www.bikesafetyca.org?"]):not([href^="https://www.bikesafetyca.org#"]):not([href="http://bikesafetyca.org"]):not([href^="http://bikesafetyca.org/"]):not([href^="http://bikesafetyca.org?"]):not([href^="http://bikesafetyca.org#"]):not([href="http://www.bikesafetyca.org"]):not([href^="http://www.bikesafetyca.org/"]):not([href^="http://www.bikesafetyca.org?"]):not([href^="http://www.bikesafetyca.org#"])::after{content:"\2009\2197";content:"\2009\2197" / " (another site)";font-size:.85em}
+a[href^="http"]:not([href="https://safercorners.org"]):not([href^="https://safercorners.org/"]):not([href^="https://safercorners.org?"]):not([href^="https://safercorners.org#"]):not([href="http://safercorners.org"]):not([href^="http://safercorners.org/"]):not([href^="http://safercorners.org?"]):not([href^="http://safercorners.org#"]):not([href="https://www.safercorners.org"]):not([href^="https://www.safercorners.org/"]):not([href^="https://www.safercorners.org?"]):not([href^="https://www.safercorners.org#"]):not([href="http://www.safercorners.org"]):not([href^="http://www.safercorners.org/"]):not([href^="http://www.safercorners.org?"]):not([href^="http://www.safercorners.org#"]):not([href="https://bikesafetyca.org"]):not([href^="https://bikesafetyca.org/"]):not([href^="https://bikesafetyca.org?"]):not([href^="https://bikesafetyca.org#"]):not([href="http://bikesafetyca.org"]):not([href^="http://bikesafetyca.org/"]):not([href^="http://bikesafetyca.org?"]):not([href^="http://bikesafetyca.org#"]):not([href="https://www.bikesafetyca.org"]):not([href^="https://www.bikesafetyca.org/"]):not([href^="https://www.bikesafetyca.org?"]):not([href^="https://www.bikesafetyca.org#"]):not([href="http://www.bikesafetyca.org"]):not([href^="http://www.bikesafetyca.org/"]):not([href^="http://www.bikesafetyca.org?"]):not([href^="http://www.bikesafetyca.org#"])::after{content:"\2009\2197";content:"\2009\2197" / " (another site)";font-size:.85em}
 h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; margin: 1.5rem 0 .4rem; }
 h2 { font-size: 28px; line-height: 1.2; letter-spacing: -.01em; margin: 3rem 0 .5rem; }
 h3 { font-size: 21px; line-height: 1.3; margin: 1.6rem 0 .3rem; }
@@ -634,7 +634,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 /* On paper: US Letter, the page number and the site in the foot of each page. */
 @page report {
   size: letter; margin: 0.5in 0.55in 0.6in;
-  @bottom-left { content: "bikesafetyca.org · bike safety report"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
+  @bottom-left { content: "safercorners.org · bike safety report"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7pt "Public Sans", sans-serif; color: #55636e; }
 }
 @media print {
@@ -675,7 +675,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
    sources on each page, so a page parted from the other still credits them. */
 @page briefing {
   size: letter; margin: 0.5in 0.55in 0.6in;
-  @bottom-left { content: "bikesafetyca.org · crash records: TIMS (UC Berkeley SafeTREC) and CCRS (California Highway Patrol)"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
+  @bottom-left { content: "safercorners.org · crash records: TIMS (UC Berkeley SafeTREC) and CCRS (California Highway Patrol)"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7pt "Public Sans", sans-serif; color: #55636e; }
 }
 .report p.reporting { font-size: .9em; color: var(--muted); }

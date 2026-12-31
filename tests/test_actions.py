@@ -663,8 +663,8 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     assert "includes its own crashes" in limits and "includes its own crashes" not in section
     # Over the ranking's ten years the typical count is the per-ten-years figure.
     assert held[risky[0]["typical_crashes"]]["value"] == held[risky[0]["expected"]]["value"]
-    assert "https://bikesafetyca.org/town/methods/risky-intersections.html" not in page
-    assert '<a href="https://bikesafetyca.org/methods/risky-intersections.html">' in page
+    assert "https://safercorners.org/town/methods/risky-intersections.html" not in page
+    assert '<a href="https://safercorners.org/methods/risky-intersections.html">' in page
     listed = next(r for r in risky if r["listed"])
     place = next(x["place"] for x in found["entries"] if x["id"] == listed["entry"])
     assert f"(place {place} above)" in page
@@ -1166,8 +1166,8 @@ def test_the_briefing_keeps_the_reports_essentials(
     assert "<h2>Sources</h2><p>Crash records: TIMS</p>" in page
     # The full report is private: named, with no public address that would open nothing.
     assert "plans are in the full report.<br>" in page
-    assert "bikesafetyca.org/town/report" not in page
-    assert 'href="https://bikesafetyca.org/town/crash-map.html?view=unusual"' in page
+    assert "safercorners.org/town/report" not in page
+    assert 'href="https://safercorners.org/town/crash-map.html?view=unusual"' in page
     # A city whose route studies are of stations, not schools (San Francisco), is not
     # promised routes to school: both pointers to the full report say "estimated routes"
     # (the old places-to-watch line, now gone, named the studied destinations itself).
@@ -1423,7 +1423,7 @@ def test_each_printed_report_has_a_qr_code_to_its_web_page(tmp_path: Path) -> No
         assert said.startswith(f"<figcaption>{html.escape(caption)}<br>")
         assert re.sub(r"<[^>]+>", "", said.split("<br>")[1]) == bare
         # The address breaks only after a slash.
-        assert '<span class="nowrap">bikesafetyca.org</span>/<wbr>' in said
+        assert '<span class="nowrap">safercorners.org</span>/<wbr>' in said
     # On paper only: hidden at the top level, shown inside the print rules (indented).
     style = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))).read_text()
     assert "\n.report .band figure.qr { display: none; }" in style
@@ -1868,11 +1868,11 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     # Full addresses on the published site, so a saved PDF's links work; on paper, the
     # one address printed is the crash map's with the stand-out corners shown.
     assert "../crash-map.html" not in page and 'href="../' not in page
-    printed = "bikesafetyca.org/town/crash-map.html?view=unusual"
+    printed = "safercorners.org/town/crash-map.html?view=unusual"
     assert f">{printed}</a>" in page
-    assert 'href="https://bikesafetyca.org/town/crash-map.html?corner=37.' in page
+    assert 'href="https://safercorners.org/town/crash-map.html?corner=37.' in page
     lane = (
-        "https://bikesafetyca.org/town/routes-town-schools/map.html"
+        "https://safercorners.org/town/routes-town-schools/map.html"
         "#37.00000,-122.00200,17,bike-kid,b:bike_lane:1"
     )
     assert f'href="{lane}"' in page

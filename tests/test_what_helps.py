@@ -227,7 +227,7 @@ def test_the_briefing_has_the_first_line_of_each_way_of_getting_about() -> None:
     said = what_helps.briefing(*_said())
     first = what_helps.choose(*_said()[:2], False)[0]
     assert said.count("<li>") == 1 and "<strong>Biking: " in said
-    assert first.action[1:] in said and "bikesafetyca.org" in said
+    assert first.action[1:] in said and "safercorners.org" in said
     # A line common everywhere has no typical city's figure, so what one is goes unsaid.
     common = what_helps.briefing(
         _cities(_city({"right": 45}), _city({"right": 45})), "here", "Here"

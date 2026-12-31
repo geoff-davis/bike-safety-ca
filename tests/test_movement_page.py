@@ -5045,7 +5045,7 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     assert "@page{size:letter landscape;margin:.5in}" in TEMPLATE
     assert (
         '<div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1>'
-        '<span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>'
+        '<span id="psite" hidden>safercorners.org</span></div><div id="pfilters"></div></div>'
         in TEMPLATE
     )
     assert "border-bottom:2px solid #111" in TEMPLATE

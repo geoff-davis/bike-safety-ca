@@ -35,7 +35,7 @@ from bike_safety_ca.site import build, route_popups
 # files it names. The rest (pictures, maps, data) keep one name and are asked for again.
 KEPT = (
     "fonts/public-sans-latin.woff2",
-    "logo.svg",
+    "favicon.svg",
     "style.css",
     "leaflet/leaflet.css",
     "leaflet/leaflet.js",

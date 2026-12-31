@@ -24,7 +24,7 @@ from typing import Any
 import yaml
 
 from bike_safety_ca.actions import narrative as nv
-from bike_safety_ca.site import change_tips
+from bike_safety_ca.site import change_tips, forwarding
 from bike_safety_ca.site import city_report as cr
 
 CONTACTS = "config/reports/advocate.yaml"
@@ -381,7 +381,7 @@ def body(
         '<p class="kicker">For residents</p>'
         f"<h1>Bike safety in {city}: places to raise</h1>"
         f'<p class="sub">Records {cr._through(held)} {e(held["records_through"])} · made {e(built)}'
-        f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'
+        f' · Source: <a href="{e(cr.SITE)}">{forwarding.NEW_HOST}</a></p>'
         f"{cr._headline(facts)}</div>{cr.draft_note(draft)}{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
         + cr.on_line_count(facts)
