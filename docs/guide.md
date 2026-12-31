@@ -1319,6 +1319,14 @@ city's page, each carry a sentence on what they open, shown when the pointer
 rests on them (`_hint` in `site/build.py`). A touch screen does not show it,
 so it only adds to the link's name and never holds anything a reader needs.
 
+`site/experimental.yaml` holds the words of the Experimental page
+(`experimental/index.html`): the draft maps of places outside California, what
+each needs, open questions about data rights, and candidates for new maps. When
+the file is there the build writes the page, and a line at the top of the home page
+points to it, as maps once one is linked and as places we are exploring until then. A map
+is linked only once its entry has a `link`, so add one only after that map is
+public. Local questions are folded; questions about rights follow the maps.
+
 `site/how-to.md` is the guide to using the site, written for the people who
 use it and not for people who build it. When the file is there the build
 renders it as `how-to/index.html`, every page's bar links it ("How to use"),

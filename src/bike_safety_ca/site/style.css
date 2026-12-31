@@ -1057,3 +1057,26 @@ figure.diagrams svg { display: block; width: 100%; height: auto; background: #f6
 .cyclist { color: #b52a1f; font-weight: 700; }
 .driver { color: #2563c9; font-weight: 700; }
 .what-helps li .where { display: block; }
+
+/* The Experimental page (experimental.py): a card for each draft map. */
+.trials { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; margin: 1rem 0; }
+.trial { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; min-width: 0; overflow-wrap: anywhere; }
+.trial.across { grid-column: 1 / -1; }
+.trial h3 { margin: 0 0 .4rem; }
+.trial h4 { margin: .9rem 0 .2rem; font-size: 1rem; }
+.trial ul { margin: .2rem 0; padding-left: 1.2rem; }
+.trial li { margin: .3rem 0; }
+.trial details { margin: .9rem 0; }
+.trial summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 32px; }
+.rights { list-style: none; margin: 1rem 0; padding: 0; }
+.rights > li { background: var(--soft); border-left: 4px solid var(--accent); padding: .9rem 1.1rem; margin: .8rem 0; max-width: 60rem; }
+.rights h3 { margin: 0 0 .3rem; }
+.rights p { margin: .4rem 0; }
+.candidates td, .candidates th { vertical-align: top; text-align: left; }
+.candidates th[scope="row"] { min-width: 9rem; color: var(--fg); font-size: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; }
+@media (max-width: 640px) {
+  .candidates thead { position: absolute; clip-path: inset(50%); }
+  .candidates tr, .candidates th[scope="row"], .candidates td { display: block; border: 0; padding: .15rem 0; }
+  .candidates tr { border-top: 1px solid var(--line); padding: .6rem 0; }
+  .candidates td + td::before { content: "What we’d need: "; font-weight: 600; }
+}
