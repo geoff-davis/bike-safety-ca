@@ -61,6 +61,7 @@ from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import (
     change_tips,
     city_streets,
+    corner_links,
     list_notes,
     pattern_places,
     patterns,
@@ -2161,6 +2162,48 @@ def _look_html(look: Sequence[tuple[str, Source | None]]) -> str:
     return f'<span class="look"><b>Worth looking at:</b> {ways}.</span>'
 
 
+def worth_looking(city: City, walking: bool) -> dict[str, dict[str, str]]:
+    """What a crash map's cards say is worth looking at, for each list of the map, by the
+    corner's place to six decimals: what the rows of the city page's lists say, from the same
+    crashes by the same rules (``why_here.look``, ``walking_corners.look``)."""
+    controls = why_here.controls(getattr(city, "id", ""))
+    said: dict[str, dict[str, str]] = {"unusual": {}, "risk": {}}
+
+    def put(view: str, lat: Any, lon: Any, look: Sequence[tuple[str, Source | None]]) -> None:
+        if look and on_earth(lat) and on_earth(lon):
+            line = _look_html(look).replace("<a ", '<a target="_blank" rel="noopener" ')
+            said[view][f"{lat:.6f},{lon:.6f}"] = line
+
+    if walking:
+        foot = on_foot(city)
+        if foot is None:
+            return said
+        for c in foot.corners:
+            put("unusual", c.lat, c.lon, walking_corners.look(c, controls.get(c.name, "")))
+        for r in foot.risky:
+            put("risk", r.lat, r.lon, walking_corners.look(r, controls.get(r.name, "")))
+        return said
+    page = found(city, "crash-map.html")
+    if page is None:
+        return said
+    text = page.read_text()
+    shared = why_here.patterns(text, ranked_years(city))
+    unusual = walking_corners.held(text, "UNUSUAL")
+    odd = unusual.get("c") if isinstance(unusual, dict) else None
+    for k in (k for k in odd or [] if isinstance(k, dict)):
+        at = [] if k.get("f") else shared.get(k.get("si", -1), [])
+        put(
+            "unusual",
+            k.get("lat"),
+            k.get("lon"),
+            why_here.look(at, controls.get(k.get("n", ""), "")),
+        )
+    for k in (k for k in walking_corners.held(text, "RANKED") or [] if isinstance(k, dict)):
+        at = [p for p in shared.get(k.get("si", -1), []) if p.crashes == k.get("o")]
+        put("risk", k.get("lat"), k.get("lon"), why_here.look(at, controls.get(k.get("n", ""), "")))
+    return said
+
+
 def walking_leads(city: City) -> bool:
     """Whether the city's lists start with walking: more of its pedestrian crashes than of
     its bike ones killed or seriously hurt someone, by the figures at the top of its page
@@ -3617,7 +3660,7 @@ def _study(
         else ""
     )
     lists = "".join(
-        f"<details open><summary>{e(name)} priorities ({n})</summary>{items}</details>"
+        f"<details open><summary>Priority places for {e(name.lower())} ({n})</summary>{items}</details>"
         for name, items, n in _priorities(list(study.get("priority", [])), study, crashes)
     )
     return (
@@ -7734,6 +7777,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
         rules = tell_root(site, "../")
         change_tips.add(out / city.id / "crash-map.html", site.contact, city.name, rules)
+        # And its corners' pop-ups to the corners' own pages, on both maps.
+        own_pages = corner_links.table(
+            corner_pages.every(site, city, on_foot(city)), corner_pages.FOLDER
+        )
+        corner_links.add(out / city.id / "crash-map.html", own_pages, worth_looking(city, False))
         if walks:
             add_bar(
                 out / city.id / WALKING_MAP,
@@ -7747,6 +7795,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             dress_crash_map(out / city.id / WALKING_MAP, site, city.name, "pedestrian")
             route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
             change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, rules)
+            corner_links.add(out / city.id / WALKING_MAP, own_pages, worth_looking(city, True))
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")

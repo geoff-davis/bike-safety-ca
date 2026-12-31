@@ -81,3 +81,20 @@
 - HAC-06 resolved. Partial and complete suppression no longer produce invalid chart coordinates or an exception. The complete series still renders its chart.
 - Verification: 79 focused tests passed. Independent synthetic checks covered a suppressed age group and five annual series with the first, last, middle, all or no years suppressed. The reverse patch check passed. No real reports or source records inspected. No open findings.
 - Verdict: accepted
+
+## Loop hospital-all-counties-2, handoff, round 1 of 1 (the user asked for this one more round)
+
+- Tree: `190200f9c19665b6366bce38f10a0def3a9dbc55`
+- Snapshot: `/tmp/bsc-review/hospital-all-counties-r4/`; expires (UTC): 2026-12-31T03:34:16Z
+- What it is: the accepted commit `e8e9e39` joined with pull request 631's final head `c23b158`, which holds today's main. Git made the merge with no conflict and no hand edit. It is reviewed because 631 is squash-merged, so the merge script can't trace this branch to main by itself.
+- What to check: `merge.diff` in the snapshot folder is everything that differs from the accepted commit. Of the files this pull request changes, only `site/cities.yaml` and `src/bike_safety_ca/site/build.py` differ, by main's own changes (pull requests 629 to 636). Please check that both sides' changes are whole in those two. The rest is main's, already reviewed.
+- Verification: `make check` runs on these files now, and the commit waits for it.
+
+## Verdict, hospital-all-counties-2, round 1
+
+- Reviewer: bsc-reviewer
+- Tree: 190200f9c19665b6366bce38f10a0def3a9dbc55
+- Both sides survived the merge. The statewide and nine county hospital paths and combined wording coexist with the refreshed city and route paths. The hospital titles, links and breadcrumbs remain alongside the map cards, corner links and Priority places labels.
+- Both reverse patch checks passed, both shared files matched the result blobs in both diffs, and seven focused site tests passed. No merge findings.
+- The Tree above is the handoff's recorded ID. The exported snapshot including the handoff that already contains that ID hashes to 6630c2e4d5182e081461011e96f126ed19747238. I could not independently confirm that only the review record accounts for the difference. The merge script checks that exception.
+- Verdict: accepted

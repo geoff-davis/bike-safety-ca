@@ -1067,6 +1067,40 @@ def plain(kind: str) -> str:
     return f"{joined} ({'; '.join(notes)})" if notes else joined
 
 
+# How a list of kinds of crash shortens a kind's sentence (``plain``) or, on a walking map, its
+# words. The rest of the page keeps the whole of it.
+_BRIEFLY = (
+    (r"^the cyclist was going straight and (?:an? )?", ""),
+    (r"^the cyclist was (.+?) and (?:an? )?", r"cyclist \1; "),
+    (r"no other person or vehicle was involved", "no other party"),
+    (r"^the cyclist's movement", "cyclist's movement"),
+    (r"^an? ", ""),
+    (r"\((?:the )?(cyclist's|its) (direction|movement) not stated\)$", r"\1 \2 not stated"),
+    (r" (its|cyclist's) (direction|movement) not stated$", r", \1 \2 not stated"),
+    (r"\b(?:was|were) (?:making (?:an? )?)?", ""),
+    (r" in the (same|opposite) direction\b", r", \1 direction"),
+    (r", coming from ", ", from "),
+    (r"\bother people or vehicles involved", "other people or vehicles"),
+    (r"^driver making another or unstated movement", "driver's movement other or unstated"),
+    (r"pedestrian in a crosswalk at an intersection$", "pedestrian in intersection crosswalk"),
+    (r"pedestrian in a crosswalk away from an intersection$", "pedestrian in mid-block crosswalk"),
+    (r"pedestrian in the road or on its shoulder$", "pedestrian in road or shoulder"),
+)
+
+
+def brief(kind: str) -> str:
+    """A kind of crash in about eight words, for a list where its sentence (``plain``) is too
+    long to scan. A cyclist going straight is not named, which the list says above it. Two
+    whose paths crossed at a right angle keep the whole sentence: which way each came is the
+    kind, and its wording was settled as it is."""
+    said = plain(kind)
+    if RIGHT_ANGLE in said:
+        return said
+    for pattern, words in _BRIEFLY:
+        said = re.sub(pattern, words, said)
+    return said
+
+
 def shared(rows: list[dict[str, Any]], site: int | None, directed: bool = True) -> list[Any] | None:
     """What the bike crashes at one intersection on the map have most in common.
 
@@ -1375,6 +1409,13 @@ def page(
         "/*LINE_IS_CITY*/": "true" if line_is_city else "false",
         "/*DATA*/": compact(rows),
         "/*CROSS*/": compact([RIGHT_ANGLE, AT_CORNER]),
+        "/*BRIEF*/": compact(
+            {
+                key: said
+                for key in sorted({str(row.get("pk") or "") for row in rows})
+                if (said := brief(key)) != plain(key)
+            }
+        ),
         "/*SAID*/": compact(
             {
                 key: plain(key)

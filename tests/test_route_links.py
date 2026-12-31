@@ -188,3 +188,12 @@ def test_a_priority_place_opens_its_route_map_in_its_own_mode():
     assert rl.place_href("r", stretch) == f"r/map.html#biking,37.5,-122.25,15,bike-,,{layers}"
     assert rl.place_href("r", {"mode": "walk", "tag": "C2"}) == ""
     assert rl.place_href("r", {"mode": "car", "at": [37.5, -122.25]}) == ""
+
+
+def test_tagging_a_ring_leaves_the_tick_its_ring() -> None:
+    # A tick opens the ring kept for its corner. The build makes the line that draws the ring end in
+    # a property's value, so the ring must be named before it: named by it, it would be that value.
+    source = (Path(rl.__file__).parents[1] / "report" / "movement_map.html").read_text()
+    line, tagged = rl.TAGS[0]
+    assert f"ring{line}ringAt.set(c.key,ring);" in source
+    assert f"ring{tagged}ringAt.set(c.key,ring);" in source.replace(line, tagged)
