@@ -27,8 +27,8 @@ share:
     have more crashes than similar ones numbered.
 intro: >-
   Where people walking and biking are being hurt, which intersections are likely to see more
-  crashes, and how many bike injuries are treated in hospitals. Made from public records, for city
-  staff, Safe Routes to School teams and advocates.
+  crashes, and how many people hurt walking and biking are treated in hospitals. Made from public
+  records, for city staff, Safe Routes to School teams and advocates.
 # Shown at the foot of every page, as a link to write to.
 contact: info@bikesafetyca.org
 # While true, the reports on priority corners (built with --reports) say they are
@@ -36,19 +36,19 @@ contact: info@bikesafetyca.org
 reports_draft: true
 
 state_reports:
-  - output/hospital_2026-12-22/hospital_profile_california
+  - output/hospital_2026-12-31/hospital_profile_california
   - output/hospital/hospital_ebike_california
 
 counties:
-  - {id: alameda, name: Alameda County, hospital: output/hospital_2026-12-22/hospital_profile_alameda}
-  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital_2026-12-30/hospital_profile_santa_clara}
-  - {id: san-mateo, name: San Mateo County, hospital: output/hospital_2026-12-22/hospital_profile_san_mateo}
-  - {id: san-francisco, name: San Francisco County, hospital: output/hospital_2026-12-22/hospital_profile_san_francisco}
-  - {id: contra-costa, name: Contra Costa County, hospital: output/hospital_2026-12-22/hospital_profile_contra_costa}
-  - {id: marin, name: Marin County, hospital: output/hospital_2026-12-22/hospital_profile_marin}
-  - {id: napa, name: Napa County, hospital: output/hospital_2026-12-22/hospital_profile_napa}
-  - {id: solano, name: Solano County, hospital: output/hospital_2026-12-22/hospital_profile_solano}
-  - {id: sonoma, name: Sonoma County, hospital: output/hospital_2026-12-22/hospital_profile_sonoma}
+  - {id: alameda, name: Alameda County, hospital: output/hospital_2026-12-31/hospital_profile_alameda}
+  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital_2026-12-31/hospital_profile_santa_clara}
+  - {id: san-mateo, name: San Mateo County, hospital: output/hospital_2026-12-31/hospital_profile_san_mateo}
+  - {id: san-francisco, name: San Francisco County, hospital: output/hospital_2026-12-31/hospital_profile_san_francisco}
+  - {id: contra-costa, name: Contra Costa County, hospital: output/hospital_2026-12-31/hospital_profile_contra_costa}
+  - {id: marin, name: Marin County, hospital: output/hospital_2026-12-31/hospital_profile_marin}
+  - {id: napa, name: Napa County, hospital: output/hospital_2026-12-31/hospital_profile_napa}
+  - {id: solano, name: Solano County, hospital: output/hospital_2026-12-31/hospital_profile_solano}
+  - {id: sonoma, name: Sonoma County, hospital: output/hospital_2026-12-31/hospital_profile_sonoma}
 
 cities:
   - id: alameda

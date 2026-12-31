@@ -22,6 +22,8 @@ import argparse
 import hashlib
 import json
 import re
+from collections.abc import Collection, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -95,6 +97,34 @@ class Sources(NamedTuple):
     race: Path
     cities: Path
 
+    @property
+    def state(self) -> bool:
+        return self.county == police.STATE
+
+
+BAY = (
+    "Alameda", "Contra Costa", "Marin", "Napa", "San Francisco", "San Mateo", "Santa Clara",
+    "Solano", "Sonoma",
+)  # fmt: skip
+"""The counties the state's page lists."""
+
+
+class Cuts(NamedTuple):
+    """Detail a page leaves out so that no hidden count can be worked out from it."""
+
+    split: str = ""  # cyclists by age are not split by motor vehicle at this age, or at any
+    trend: bool = False  # the trends by year are for all ages together
+    walk: tuple[str, ...] = ()  # the ages whose figure for people walking is not shown
+
+
+WHOLE = Cuts()
+EVERY = "every age"
+LADDER = (
+    WHOLE, Cuts("65+"), Cuts(trend=True), Cuts("65+", True), Cuts(EVERY), Cuts(EVERY, True),
+)  # fmt: skip
+"""The cuts tried, least lost first.  The state's ages aren't joined."""
+STATE_LADDER = tuple(c._replace(split="85+") if c.split == "65+" else c for c in LADDER)
+
 
 # --- the tables --------------------------------------------------------------
 
@@ -111,7 +141,9 @@ def saved(folder: Path, name: str, years: tuple[int, int] = epicenter.YEARS) -> 
     table = pd.read_csv(path)
     if [*table.columns[:-1]] != note["groups"]:
         raise ValueError(f"{path.name} is not split as its note says")
-    found = rates.cells(table, note["groups"], pd.MultiIndex.from_frame(table[note["groups"]]))
+    keys = note["groups"]
+    every = pd.Index(table[keys[0]]) if len(keys) == 1 else pd.MultiIndex.from_frame(table[keys])
+    found = rates.cells(table, keys, every)
     return found.reset_index()
 
 
@@ -128,11 +160,11 @@ def treated(folder: Path, county: str) -> pd.DataFrame:
             ("ed", "ED Location, County"),
             ("hosp", "Hospital Location, County"),
         ):
-            there = saved(folder, f"A2_{outcome}_{who}_location_year")
-            for where, table in (
-                ("home", saved(folder, f"A_{outcome}_{who}_{slug}")),
-                ("there", there[there[place].eq(county)]),
-            ):
+            found = {"home": saved(folder, f"A_{outcome}_{who}_{slug}")}
+            if county != police.STATE:
+                there = saved(folder, f"A2_{outcome}_{who}_location_year")
+                found["there"] = there[there[place].eq(county)]
+            for where, table in found.items():
                 parts.append(
                     table[["low", "high", "hidden"]].assign(
                         year=table.Year.astype(int),
@@ -149,25 +181,43 @@ def _in(table: pd.DataFrame, **want: Any) -> pd.DataFrame:
     return table
 
 
-def by_age(source: Sources) -> pd.DataFrame:
+def _walked(source: Sources, outcome: str, by: str) -> pd.DataFrame:
+    """The place's pedestrians treated by ``by``, "age" or "race"."""
+    if source.state:
+        name = {"age": "total_age_sex", "race": "total_race"}[by]
+        table = saved(source.walking, f"B_{outcome}_ped_{name}", RATE_YEARS)
+    else:
+        table = saved(source.walking, f"D_{outcome}_ped_county_{by}", RATE_YEARS)
+        table = table[table["County of Residence"].eq(source.county)].copy()
+    if by == "age":
+        table["age"] = table[profile.AGE].map(population.age_group).map(profile._group)
+    return table
+
+
+def by_age(source: Sources, cuts: Cuts = WHOLE) -> pd.DataFrame:
     """Rates per 100,000 a year by age, as ranges: people walking (every cause), cyclists hit
-    in traffic, and cyclists hurt with no motor vehicle."""
+    in traffic, and cyclists hurt with no motor vehicle; or all cyclists, where ``cuts`` leave
+    that split out."""
     everyone = population.residents(source.residents)
-    here = everyone[everyone.county.eq(source.county) & everyone.year.between(*RATE_YEARS)]
+    here = everyone[everyone.year.between(*RATE_YEARS)]
+    here = here if source.state else here[here.county.eq(source.county)]
     people = here.groupby(here.age_group.map(profile._group)).residents.sum()
     counts: dict[str, Any] = {}
     for outcome in profile.OUTCOMES:
-        table = saved(source.walking, f"D_{outcome}_ped_county_age", RATE_YEARS)
-        table = table[table["County of Residence"].eq(source.county)]
-        age = table[profile.AGE].map(population.age_group).map(profile._group)
-        counts[f"ped {outcome}"] = table.groupby(age)[["low", "high"]].sum()
+        table = _walked(source, outcome, "age")
+        counts[f"ped {outcome}"] = table.groupby("age")[["low", "high"]].sum()
+        every = profile.cells(source.profile, f"{outcome}_state_total_age_groups")
+        counts[f"every {outcome}"] = every.groupby("age")[["low", "high"]].sum()
         bike = profile.cells(source.profile, f"{outcome}_state_bike_mech_age_sex")
         for traffic in (True, False):
             rows = bike[bike.vehicle.eq(traffic)]
             counts[f"{traffic} {outcome}"] = rows.groupby("age")[["low", "high"]].sum()
     ages = profile._age_groups()
     out = pd.DataFrame(index=ages)
-    for name, key in (("ped", "ped"), ("traffic", "True"), ("alone", "False")):
+    split = (
+        (("bike", "every"),) if cuts.split == EVERY else (("traffic", "True"), ("alone", "False"))
+    )
+    for name, key in (("ped", "ped"), *split):
         total = sum(counts[f"{key} {o}"].reindex(ages, fill_value=0) for o in profile.OUTCOMES)
         for end in ("low", "high"):
             out[f"{name}_{end}"] = total[end] / people.reindex(ages) * 1e5
@@ -182,17 +232,15 @@ def by_race(source: Sources) -> pd.DataFrame:
     chance and the group's share of residents.  Only groups with every count published and
     at least ``ENOUGH`` cases; the counts themselves are not returned."""
     census = pd.read_csv(source.race, encoding="latin-1", dtype={"COUNTY": str})
-    census = census[census.CTYNAME.eq(f"{source.county} County") & census.AGEGRP.eq(0)]
-    census = census[census.YEAR.isin([5, 6])]  # the July 2023 and July 2024 estimates
-    if len(census) != 2:
+    census = census[census.AGEGRP.eq(0) & census.YEAR.isin([5, 6])]  # July 2023 and July 2024
+    if not source.state:
+        census = census[census.CTYNAME.eq(f"{source.county} County")]
+    if len(census) != (2 * len(population.NAMES) if source.state else 2):
         raise ValueError(f"no 2023 and 2024 residents by race for {source.county} County")
-    tables = [saved(source.walking, f"D_{o}_ped_county_race", RATE_YEARS) for o in profile.OUTCOMES]
+    tables = [_walked(source, o, "race") for o in profile.OUTCOMES]
     rows = {}
     for race, code in RACES.items():
-        cells = [
-            t[t["County of Residence"].eq(source.county) & t["Race/Ethnicity"].eq(race)]
-            for t in tables
-        ]
+        cells = [t[t["Race/Ethnicity"].eq(race)] for t in tables]
         cases = int(sum(c.low.sum() for c in cells))
         if any(c.hidden.any() for c in cells) or cases < ENOUGH:
             continue
@@ -205,7 +253,35 @@ def by_race(source: Sources) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index", columns=["share", "rate", "low", "high"])
 
 
-def leaks(source: Sources, sexes: bool = True, held: str = "") -> dict[str, int]:
+def _least_loss(source: Sources, sexes: bool) -> Cuts:
+    """The first of ``LADDER`` that keeps every hidden count hidden, with the ages of people
+    walking left out where they need it."""
+    walk: tuple[str, ...] = ()
+    for step in STATE_LADDER if source.state else LADDER:
+        with profile.whole_trend(step.trend):
+            found = leaks(source, sexes, step._replace(walk=walk))
+            told = [o for o in profile.OUTCOMES if f"{o} ped by age" in found]
+            if told and not walk:
+                walk = _walk_ages(source, told)
+                found = leaks(source, sexes, step._replace(walk=walk))
+        if not found:
+            return step._replace(walk=walk)
+    disclosure.refuse(found)
+    raise AssertionError
+
+
+def _walk_ages(source: Sources, outcomes: list[str]) -> tuple[str, ...]:
+    """Each age with a hidden count of people walking in ``outcomes``, and the next age up (or, for the last,
+    down): the exact total less every other age would give the hidden one away."""
+    ages, held = profile._age_groups(), set()
+    for outcome in outcomes:
+        table = _walked(source, outcome, "age")
+        held |= set(table.age[table.hidden.astype(bool)])
+    beside = {ages[i + 1] if i + 1 < len(ages) else ages[i - 1] for i in map(ages.index, held)}
+    return tuple(a for a in ages if a in held | beside)
+
+
+def leaks(source: Sources, sexes: bool = True, cuts: Cuts = WHOLE) -> dict[str, int]:
     """How many of the source's hidden counts this report would let a reader narrow, by table,
     from its walking and biking figures together (``disclosure.narrowed``)."""
     counts = treated(source.walking, source.county)
@@ -216,9 +292,15 @@ def leaks(source: Sources, sexes: bool = True, held: str = "") -> dict[str, int]
     found = {}
     for outcome in profile.OUTCOMES:
         tables = profile.printed(source.profile, outcome, sexes)
-        if held and outcome == "ed":  # treated is not given at this age, by motor vehicle or not
-            mech = tables["bike_mech_age_sex"].cells
-            mech["printed"] = mech.age.ne(held) | mech.hidden.astype(bool)
+        split = tables.get("bike_mech_age_sex")
+        if split is None:
+            pass
+        elif cuts.split == EVERY:
+            coarse = [c for c in split.by if c not in ("age", "broad")]
+            tables["bike_mech_age_sex"] = disclosure.Table(split.cells, coarse)
+        elif cuts.split and outcome == "ed":  # treated is not given at this age, split or not
+            mech = split.cells
+            mech["printed"] = mech.age.ne(cuts.split) | mech.hidden.astype(bool)
         mine = counts[counts.outcome.eq(outcome)].rename(columns={"traffic": "vehicle"})
         # The chart gives people hit in traffic by year, visits and admissions in one sum.  Where
         # either part can be told the other can, so each is taken as printed.  Everything else is
@@ -231,18 +313,38 @@ def leaks(source: Sources, sexes: bool = True, held: str = "") -> dict[str, int]
         walked = tables["ped yearly"]
         kept = walked.cells[walked.cells.period.eq("report")]  # the years by age and race cover
         tables["ped yearly"] = disclosure.Table(kept, walked.by)
-        ages = saved(source.walking, f"D_{outcome}_ped_county_age", RATE_YEARS)
-        ages = ages[ages["County of Residence"].eq(source.county)]
-        ages["age"] = ages[profile.AGE].map(population.age_group).map(profile._group)
+        ages = _walked(source, outcome, "age")
+        ages["printed"] = ~ages.age.isin(cuts.walk) | ages.hidden.astype(bool)
         tables["ped by age"] = disclosure.Table(ages, ["age"])
-        race = saved(source.walking, f"D_{outcome}_ped_county_race", RATE_YEARS)
-        race = race[race["County of Residence"].eq(source.county)]
+        race = _walked(source, outcome, "race")
         race["printed"] = race["Race/Ethnicity"].replace(NAMED).isin(shown)
         tables["ped by race"] = disclosure.Table(race, ["Race/Ethnicity"])
+        # The yearly count holds a visit under each of its mechanisms, the others once.  Where
+        # that shows, a reader can say only that the years hold more, and that neither
+        # mechanism alone does.
         links = [*disclosure.LINKS, *disclosure.WALKING]
+        if kept.low.sum() > ages.high.sum():
+            links = [part for k in links for part in _twice(k)]
         for name, n in disclosure.narrowed(tables, links).items():
             found[f"{outcome} {name}"] = n
     return found
+
+
+def _twice(link: disclosure.Link) -> list[disclosure.Link]:
+    """What a link of the yearly count of people walking still says when it holds some visits
+    twice, once under each mechanism."""
+    if link.first != "ped yearly" or link.kind != disclosure.SAME:
+        return [link]
+    turned = replace(link, first=link.second, second=link.first, kind=disclosure.NOT_LESS)
+    return [
+        replace(link, kind=disclosure.NOT_LESS),
+        *(replace(turned, only=traffic) for traffic in (True, False)),
+    ]
+
+
+def _census(city: str) -> str:
+    """A city's name as the Census has it: police reports have "Saint Helena"."""
+    return re.sub(r"^Saint ", "St. ", city)
 
 
 class Police:
@@ -254,11 +356,34 @@ class Police:
         about = json.loads(path.with_suffix(".json").read_text())
         if about["county"] != county or tuple(about["recent"]) != YEARS:
             raise ValueError(f"{path.name} is not {county} County, {SPAN}")
-        self.short = {
-            city
+        self.state = county == police.STATE
+        self.area = "state" if self.state else "county"
+        self.people = "California residents" if self.state else "county residents"
+        self.matched = county == "San Francisco"  # its hospital and police records are matched
+        self.short = self._short(about)
+        if self.state:  # the counties listed in which some city's reports ran short
+            beside = {c: path.with_name(police.file_name(c)).with_suffix(".json") for c in BAY}
+            self.short = {c for c, f in beside.items() if self._short(json.loads(f.read_text()))}
+
+    @staticmethod
+    def _short(about: dict[str, Any]) -> set[str]:
+        """The cities whose reports ran short in any of ``YEARS``."""
+        return {
+            _census(city)
             for city, years in about["short_reports"].items()
             if any(YEARS[0] <= y <= YEARS[1] for y in years)
         }
+
+    def fold(self, cities: pd.Index) -> None:
+        """Count a crash filed under a place that is no city, such as an airport, as outside
+        any city."""
+        t = self.table
+        city = t.measure.isin(["city", "city_teens"])
+        t.loc[city, "group"] = t.group[city].map(_census)
+        there = city & ~t.group.isin(cities)
+        t.loc[there, "group"] = police.OUTSIDE
+        self.table = t.groupby(["measure", "group", "who"], as_index=False, sort=False).sum()
+        self.short &= set(cities)
 
     def n(self, measure: str, group: str, who: str, bad: bool = False) -> int:
         """People in a group; with ``bad``, those killed or seriously hurt."""
@@ -309,18 +434,29 @@ def _people(n: int, one: str) -> str:
 
 def _teens_highest(ages: pd.DataFrame) -> bool:
     """Whether 10–14 and 15–19 are each above every other age, hidden counts allowed for,
-    among cyclists hit in traffic and among those hurt with no vehicle."""
+    among cyclists hit in traffic and among those hurt with no vehicle (or among all, where
+    the page doesn't split them)."""
     teens = ["10-14", "15-19"]
     others = ages.drop(index=teens)
     return all(
-        ages.loc[teens, f"{k}_low"].min() > others[f"{k}_high"].max() for k in ("traffic", "alone")
+        ages.loc[teens, f"{k}_low"].min() > others[f"{k}_high"].max()
+        and ages.loc[teens, f"{k}_low_n"].sum() >= BEARS_RATE
+        for k in _kinds(ages)
     )
+
+
+def _kinds(ages: pd.DataFrame) -> dict[str, str]:
+    """The columns of cyclists by age, and their headings."""
+    if "bike_low" in ages:
+        return {"bike": "Cyclists, all causes"}
+    return {"traffic": "Cyclists hit in traffic", "alone": "Cyclists, no motor vehicle"}
 
 
 def summary(
     p: Police, ages: pd.DataFrame, home: dict[str, Range], stay: dict[str, Range]
 ) -> list[str]:
-    """What stands out and what to look at: each only where the county's figures bear it out."""
+    """What stands out and what to look at: each only where the county's figures bear it out.
+    One about streets comes first, where there is one."""
     said = []
     dark, seen = p.share("light", "dark", "walking", bad=True), p.share("light", "dark", "walking")
     if p.n("light", "dark", "walking", bad=True) >= BEARS_RATE and dark > seen and dark > 0.5:
@@ -337,15 +473,31 @@ def summary(
             + f" Look at [crossing islands, lighting]({CROSSINGS}), [flashing beacons at crossings "
             f"without a signal]({CROSSINGS}) and [slower speeds]({SPEED})."
         )
-    if home["traffic"].low > p.hurt("year", "biking") * 1.2:
+    turned = _turned(p, bool(said))
+    if not said:
+        said, turned = turned, []
+    street = bool(said)
+    gap = home["traffic"].low - p.hurt("year", "biking")
+    if _clear_gap(gap, p.hurt("year", "biking")):
         said.append(
             "**Hospitals treat more cyclists hit by drivers than police record.** Hospitals treated "
-            f"{home['traffic'].text()} county residents a year, and police recorded "
-            f"{p.hurt('year', 'biking'):,.0f} people hurt in the county. Nobody knows how many are on "
-            "both lists. Don’t plan from police data alone. To learn more, ask the "
-            f"county health department to match the two lists, [as San Francisco does]({LINKED})."
+            f"{home['traffic'].text()} {p.people} a year, and police recorded "
+            f"{p.hurt('year', 'biking'):,.0f} people hurt in the {p.area}. "
+            + (
+                "Some police reports appear to be missing"
+                + (". " if p.state else f" from {_and(sorted(p.short))}. ")
+                if p.short
+                else ""
+            )
+            + "Nobody knows how many are on both lists. Don’t plan from police data alone. "
+            + (
+                f"[San Francisco matches the two lists]({LINKED}) to find people police missed."
+                if p.matched
+                else f"To learn more, ask the {p.area} health department to match the two lists, "
+                f"[as San Francisco does]({LINKED})."
+            )
         )
-    if stay["alone"].low > stay["traffic"].high:
+    if stay["alone"].low > stay["traffic"].high and stay["alone"].low * 3 >= BEARS_RATE:
         said.append(
             "**Many cycling injuries involve no motor vehicle.** "
             f"They led to {stay['alone'].text()} hospital admissions a year, against "
@@ -354,7 +506,8 @@ def summary(
         )
     if _teens_highest(ages):
         school = _school(p)
-        said.append(
+        said.insert(
+            len(said) if street or turned else 0,
             "**Cyclists aged 10 to 19 are treated at the highest rates.** "
             + (
                 f"{_pc(school)} of those aged 10 to 17 hit by drivers were hit around school travel times. "
@@ -362,17 +515,40 @@ def summary(
                 else ""
             )
             + f"Look at [street changes on routes to school]({SCHOOL_ROUTES}). Skills classes alone "
-            f"[haven’t been shown to prevent injuries]({SKILLS})."
+            f"[haven’t been shown to prevent injuries]({SKILLS}).",
         )
+    return [f"- {line}" for line in [*said, *turned]]
+
+
+def _clear_gap(more: float, police_count: float) -> bool:
+    """Whether hospitals treat enough more people a year than police record for the gap to be
+    worth telling."""
+    return more > police_count * 0.2 and more * 3 >= BEARS_RATE
+
+
+def _turned(p: Police, dark: bool) -> list[str]:
+    """What the summary says of turning drivers and, where it doesn't say that most of the
+    worst are hurt in the ``dark``, of how many were in a crosswalk."""
     turning, right = _turning(p)
-    if turning:
-        said.append(
-            f"**Turning drivers hit {_pc(turning)} of the pedestrians**"
-            + (f", and right-turning drivers hit {_pc(right)} of the cyclists," if right else "")
-            + f" in crashes with one driver. Look at [signal head starts]({HEAD_START}) for people walking"
-            + (f" and at [how bike lanes meet turning drivers]({BIKE_TURNS})." if right else ".")
+    if not turning:
+        return []
+    spots = {k: p.share("place", k, "walking", True) for k in ("crosswalk", "outside", "road")}
+    worst = p.n("place", "crosswalk", "walking", True)
+    crossing = not dark and worst >= BEARS_RATE and spots["crosswalk"] == max(spots.values())
+    return [
+        f"**Turning drivers hit {_pc(turning)} of the pedestrians**"
+        + (f", and right-turning drivers hit {_pc(right)} of the cyclists," if right else "")
+        + " in crashes with one driver. "
+        + (
+            f"Of pedestrians killed or badly hurt, {_pc(spots['crosswalk'])} were in a crosswalk at an "
+            f"intersection, against {_pc(p.share('place', 'crosswalk', 'walking'))} of all those hit. "
+            "Fixes at crossings help there directly. "
+            if crossing
+            else ""
         )
-    return [f"- {line}" for line in said]
+        + f"Look at [signal head starts]({HEAD_START}) for people walking"
+        + (f" and at [how bike lanes meet turning drivers]({BIKE_TURNS})." if right else ".")
+    ]
 
 
 def _turning(p: Police) -> tuple[float, float]:
@@ -380,9 +556,10 @@ def _turning(p: Police) -> tuple[float, float]:
     0 where it is small or rests on few people."""
     turning = p.share("moving", "left", "walking") + p.share("moving", "right", "walking")
     right = p.share("moving", "right", "biking")
+    turned = p.n("moving", "left", "walking") + p.n("moving", "right", "walking")
     return (
-        turning if turning >= 0.25 and p.whole("moving", "walking") >= BEARS else 0,
-        right if right >= 0.2 and p.whole("moving", "biking") >= BEARS else 0,
+        turning if turning >= 0.25 and turned >= BEARS_RATE else 0,
+        right if right >= 0.2 and p.n("moving", "right", "biking") >= BEARS_RATE else 0,
     )
 
 
@@ -392,11 +569,48 @@ def _school(p: Police) -> float:
     return yes / (yes + no) if yes >= BEARS_RATE else 0
 
 
-def _city_table(p: Police) -> list[str]:
-    cities = _in(p.table, measure="city")
-    order = sorted(set(cities.group) - {police.OUTSIDE}) + [police.OUTSIDE]
+def _one_city(name: Any) -> list[str]:
+    """In place of the table, where one city is the whole county."""
+    page = f"https://bikesafetyca.org/{str(name).lower().replace(' ', '-')}/"
+    return [
+        f"{name} is one city and one county, so there is no table of cities here. "
+        f"[{name}’s page]({page}) shows which intersections and streets.",
+        "",
+    ]
+
+
+def _places(p: Police, by: str) -> list[str]:
+    """The counts by city, or by county on the state's page."""
+    several = "counties" if p.state else "cities"
+    missing = (
+        r"\* Some police reports from at least one city appear to be missing for these years, so the "
+        if p.state
+        else r"\* Some police reports appear to be missing for these years, so the "
+    )
+    return [
+        f"**These are counts, not risk.** Bigger {several} have more people walking and biking.",
+        "",
+        f"People hurt or killed in crashes with motor vehicles, {SPAN} added together, by the {by} "
+        "where the crash happened."
+        + (
+            " Only the nine Bay Area counties with their own page here are listed."
+            if p.state
+            else ""
+        ),
+        "",
+        *_city_table(p, by),
+        "",
+        *([f"{missing}real numbers are probably higher.", ""] if p.short else []),
+        f"{several.capitalize()} are in alphabetical order. {POLICE_CREDIT}",
+        "",
+    ]
+
+
+def _city_table(p: Police, by: str = "city") -> list[str]:
+    cities = _in(p.table, measure=by)
+    order = [*BAY] if p.state else sorted(set(cities.group) - {police.OUTSIDE}) + [police.OUTSIDE]
     lines = [
-        "| City | Pedestrians hurt or killed | Killed | Seriously hurt | "
+        f"| {by.capitalize()} | Pedestrians hurt or killed | Killed | Seriously hurt | "
         "Cyclists hurt or killed | Killed | Seriously hurt |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
@@ -404,7 +618,7 @@ def _city_table(p: Police) -> list[str]:
         if city not in set(cities.group):
             continue
         cells = [
-            f"{p.one('city', city, who, column):,}"
+            f"{p.one(by, city, who, column):,}"
             for who in ("walking", "biking")
             for column in ("people", "killed", "serious")
         ]
@@ -429,12 +643,19 @@ def city_rates(p: Police, residents: pd.Series, whole: float) -> pd.DataFrame:
     chance, and in the whole county.  A city with reports missing, or too few people hurt,
     has no rate."""
     found = {}
-    cities = sorted(set(_in(p.table, measure="city").group) & set(residents.index))
+    by, all_of = ("county", "California") if p.state else ("city", ALL_CITIES)
+    cities = sorted(set(_in(p.table, measure=by).group) & set(residents.index))
     for who in WHO.values():
-        for city in [*cities, ALL_CITIES]:
-            n = p.n("all", "all", who) if city == ALL_CITIES else p.n("city", city, who)
-            scale = 100_000 / 3 / (whole if city == ALL_CITIES else residents[city])
-            why = "reports missing" if city in p.short else "too few" if n < BEARS_RATE else ""
+        for city in [*cities, all_of]:
+            n = p.n("all", "all", who) if city == all_of else p.n(by, city, who)
+            scale = 100_000 / 3 / (whole if city == all_of else residents[city])
+            why = (
+                "reports missing"
+                if city in p.short and not p.state
+                else "too few"
+                if n < BEARS_RATE
+                else ""
+            )
             low, high = _poisson(n, n)
             ends = {"rate": n * scale, "low": low * scale, "high": high * scale}
             found[city, who] = {**ends, "why": why, "n": n}
@@ -447,17 +668,18 @@ BEARS_RATE = 20
 """The fewest people a rate or a finding may rest on."""
 
 
-def _rate_table(rates: pd.DataFrame) -> list[str]:
+def _rate_table(rates: pd.DataFrame, by: str = "City", short: Collection[str] = ()) -> list[str]:
     def text(row: Any) -> str:
         return row.why or f"{row.rate:.0f} ({row.low:.0f} to {row.high:.0f})"
 
     cities: list[Any] = list(dict.fromkeys(rates.index.get_level_values(0)))
     return [
-        "| City | Pedestrians per 100,000 residents (95% range) | "
+        f"| {by} | Pedestrians per 100,000 residents (95% range) | "
         "Cyclists per 100,000 residents (95% range) |",
         "|---|---:|---:|",
         *(
-            f"| {city} | {' | '.join(text(rates.loc[(city, w)]) for w in WHO.values())} |"
+            f"| {city}{'*' if city in short else ''} | "
+            f"{' | '.join(text(rates.loc[(city, w)]) for w in WHO.values())} |"
             for city in cities
         ),
     ]
@@ -465,7 +687,8 @@ def _rate_table(rates: pd.DataFrame) -> list[str]:
 
 def _county_residents(path: Path, county: str) -> float:
     t = pd.read_csv(path, dtype={"SUMLEV": str}, encoding="latin-1")
-    whole = t[t.SUMLEV.eq("050") & t.NAME.eq(f"{county} County")]
+    level, name = ("040", county) if county == police.STATE else ("050", f"{county} County")
+    whole = t[t.SUMLEV.eq(level) & t.NAME.eq(name)]
     return float(
         whole[[f"POPESTIMATE{y}" for y in range(YEARS[0], YEARS[1] + 1)]].mean(axis=1).iloc[0]
     )
@@ -473,13 +696,12 @@ def _county_residents(path: Path, county: str) -> float:
 
 def _older_admitted(ages: pd.DataFrame) -> str:
     """How much of the cyclists admitted are 45 or older, in words, or nothing if under half."""
-    old = ["45-64", "65+"]
-    kinds = ("traffic", "alone")
+    old, kinds = [a for a in ages.index if a in ("45-64", "65+", "65-84", "85+")], _kinds(ages)
     least = sum(ages.loc[old, f"{k}_stay_low"].sum() for k in kinds)
     most = sum(ages.loc[old, f"{k}_stay_high"].sum() for k in kinds)
     young_least = sum(ages.drop(index=old)[f"{k}_stay_low"].sum() for k in kinds)
     young_most = sum(ages.drop(index=old)[f"{k}_stay_high"].sum() for k in kinds)
-    if least <= young_most:
+    if least <= young_most or least < BEARS_RATE:
         return ""
     low, high = least / (least + young_most), most / (most + young_least)
     return "about two-thirds" if 0.6 <= low and high <= 0.74 else "more than half"
@@ -488,24 +710,26 @@ def _older_admitted(ages: pd.DataFrame) -> str:
 def _above(rates: pd.DataFrame, who: str) -> list[str]:
     """Cities whose rate is above the county's by more than chance."""
     t = rates.xs(who, level=1)
-    whole = t.loc[ALL_CITIES]
-    return [
-        str(c) for c, r in t.drop(index=ALL_CITIES).iterrows() if not r.why and r.low > whole.high
-    ]
+    whole = t.iloc[-1]  # the whole county or state, last
+    return [str(c) for c, r in t.iloc[:-1].iterrows() if not r.why and r.low > whole.high]
 
 
-def _none_above(rates: pd.DataFrame) -> list[str]:
+def _none_above(rates: pd.DataFrame, area: str = "county") -> list[str]:
     """Said where no city stands out, and only if some city has a rate to compare."""
-    cities = rates[rates.index.get_level_values(0) != ALL_CITIES]
+    cities = rates[~rates.index.get_level_values(0).isin([ALL_CITIES, police.STATE])]
     if not cities.why.eq("").any():
         return []
-    return ["No city with a rate is above the county’s by more than chance."]
+    listed = "county listed" if area == "state" else "city with a rate"
+    return [f"No {listed} is above the {area}’s by more than chance."]
 
 
 def _busy(p: Police, who: str) -> str:
-    """The three hours in a row with the most victims, and their share."""
+    """The three hours in a row with the most victims, and their share, or nothing if they are
+    too few."""
     hours = [p.n("hour", str(h), who) for h in range(24)]
     start = max(range(22), key=lambda h: sum(hours[h : h + 3]))
+    if sum(hours[start : start + 3]) < BEARS_RATE:
+        return ""
 
     def clock(h: int) -> str:
         return f"{(h - 1) % 12 + 1} {'AM' if h % 24 < 12 else 'PM'}"
@@ -527,9 +751,10 @@ def _teens(p: Police, ages: pd.DataFrame, home: Any) -> list[str]:
         }
         for g in ("teens", "adults")
     )
-    t = ages.loc[["10-14", "15-19"]]
-    least = t.alone_low_n.sum() / (t.alone_low_n.sum() + t.traffic_high_n.sum())
-    most = t.alone_high_n.sum() / (t.alone_high_n.sum() + t.traffic_low_n.sum())
+    t, least, most = ages.loc[["10-14", "15-19"]], 0.0, 0.0
+    if "alone" in _kinds(ages):
+        least = t.alone_low_n.sum() / (t.alone_low_n.sum() + t.traffic_high_n.sum())
+        most = t.alone_high_n.sum() / (t.alone_high_n.sum() + t.traffic_low_n.sum())
     out = [
         "## Teen cyclists: would safety education help?",
         "",
@@ -593,9 +818,52 @@ EBIKES = "Electric bicycles, by age"
 def _ebikes_unknown(source: Sources) -> bool:
     """Whether hidden counts leave an age group's share of the e-bike injuries so open that
     comparing ages says nothing: half of the whole or more, either way."""
-    reach = profile.ebike_reach(source.profile, source.residents, source.county)
+    reach = profile.ebike_reach(
+        source.profile, source.residents, None if source.state else source.county
+    )
     shares = [reach[f"{g}_share"] for g in ("teens", "adults")]
     return any(not s["high"] - s["low"] < 0.5 for s in shares)  # nan, with no counts, is unknown
+
+
+SECTIONS = {
+    "sexes": "Bike injuries treated in hospital, by age and sex",
+    "vehicle": "How often a motor vehicle was involved, by age",
+    "ebike": EBIKES,
+    "admitted": "How serious: share of injuries treated that were admissions",
+}
+"""The bike report's sections that a page may leave out, by chart.  Their headings, and their
+tables' in the appendix, have been linked to."""
+BY_KIND = "### Motor vehicles and e-bikes"
+
+
+def _leave_out(bike: dict[str, str], vague: set[str], area: str) -> None:
+    """Take out the sections whose hidden counts leave nothing to tell, and say so once."""
+    names = {
+        "vehicle": "how often a motor vehicle was involved at each age",
+        "ebike": "electric bicycles by age or sex",
+        "admitted": "how often electric bicycle riders were admitted, against other riders",
+        "trend_vehicle": "motor vehicles’ and electric bicycles’ share of injuries, by year",
+    }
+    for key in vague & set(SECTIONS):
+        del bike[SECTIONS[key]]
+    trends = next((k for k in bike if k.startswith("Trends")), None)
+    if "trend_vehicle" in vague and trends:
+        bike[trends] = bike[trends].split(BY_KIND)[0]
+    if "admitted" in vague:
+        bike["Limits"] = re.sub(
+            r"^- \*\*Seriousness and coding.*\n", "", bike["Limits"], flags=re.M
+        )
+    if vague:
+        listed = "; ".join(said for key, said in names.items() if key in vague)
+        bike["Limits"] = bike["Limits"].rstrip() + (
+            f"\n- **Not shown.** Too many of the {area}’s counts are hidden to compare: {listed}.\n"
+        )
+
+
+def _anchors(ids: Iterable[str], text: str) -> list[str]:
+    """Places to land for links to what the page no longer has."""
+    gone = "".join(f'<a id="{i}"></a>' for i in ids if f'id="{i}"' not in text)
+    return [gone, ""] if gone else []
 
 
 def _parts(text: str) -> dict[str, str]:
@@ -606,27 +874,34 @@ def _parts(text: str) -> dict[str, str]:
 
 def markdown(source: Sources) -> tuple[str, dict[str, str]]:
     """The report's Markdown and its charts (SVG), for ``pdf.write``."""
-    with profile.joined_ages():
+    with profile.joined_ages(not source.state):
         return _markdown(source)
 
 
 def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     county, place = source.county, f"{source.county} County"
-    bike_text, drawn = profile.markdown(source.profile, source.residents, county)
-    bike = _parts(bike_text.replace("<!-- appendix -->\n\n", ""))
-    # Beside the yearly totals, the split by motor vehicle may need one age left out too.
-    sexes = "Bike injuries treated in hospital, by age and sex" in bike
-    hidden_age = "65+" if leaks(source, sexes) else ""
-    if hidden_age:
-        disclosure.refuse(leaks(source, sexes, hidden_age))
-        del bike["How often a motor vehicle was involved, by age"], drawn["vehicle"]
-    if _ebikes_unknown(source):
-        bike[EBIKES] = (
-            f"## {EBIKES}\n\nToo many of this county’s electric bicycle counts are hidden to compare "
-            "ages. What is known is [in the appendix](#table-ebike).\n"
+    if source.state:
+        place = county
+    # Beside the yearly totals and the people walking, more may have to be left out than from
+    # the bike report alone.
+    sexes = not profile.leaks(source.profile)
+    cuts = _least_loss(source, sexes)
+    with profile.whole_trend(cuts.trend):
+        bike_text, drawn = profile.markdown(
+            source.profile, source.residents, None if source.state else county, sexes
         )
-        del drawn["ebike"]
-    p, ages, race = Police(source.police, county), by_age(source), by_race(source)
+    bike = _parts(bike_text.replace("<!-- appendix -->\n\n", ""))
+    vague = profile.unclear(source.profile)
+    if cuts.split:
+        vague.discard("vehicle")
+        del bike[SECTIONS["vehicle"]]
+    if _ebikes_unknown(source):  # its one finding compares e-bikes too
+        vague |= {"ebike", "admitted"}
+    _leave_out(bike, vague, "state" if source.state else "county")
+    drawn = {
+        k: svg for k, svg in drawn.items() if k not in vague and not (k == "vehicle" and cuts.split)
+    }
+    p, ages, race = Police(source.police, county), by_age(source, cuts), by_race(source)
     counts = treated(source.walking, source.county)
     recent = counts[counts.year.between(*YEARS)]
     columns = {"ped": ("ped", True), "traffic": ("bike", True), "alone": ("bike", False)}
@@ -637,7 +912,8 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
             for k, (who, t) in columns.items()
         }
 
-    home, there, stay = held("home"), held("there"), held("home", outcome="hosp")
+    home, stay = held("home"), held("home", outcome="hosp")
+    there = {} if source.state else held("there")
     killed = {w: p.one("all", "all", w, "killed") for w in WHO.values()}
     serious = {w: p.one("all", "all", w, "serious") for w in WHO.values()}
     injured = {"ped": p.hurt("year", "walking"), "traffic": p.hurt("year", "biking")}
@@ -679,8 +955,15 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     alone_serious = _recent(p, "no_vehicle_year", "biking").serious.sum() / 3
     alone_hurt = p.hurt("no_vehicle_year", "biking")
     more = home["traffic"].low - injured["traffic"]
-    cities = city_residents(source.cities, county)
-    rates = city_rates(p, cities, _county_residents(source.cities, county))
+    if source.state:
+        cities = pd.Series({c: _county_residents(source.cities, c) for c in BAY})
+        whole = _county_residents(source.cities, county)
+    else:
+        cities = city_residents(source.cities, county)
+        whole = _county_residents(source.cities, county)
+        p.fold(cities.index)
+    one = len(cities) == 1  # San Francisco: the city is the county
+    rates = city_rates(p, cities, whole)
     out += [
         "## How many people are hurt",
         "",
@@ -693,13 +976,13 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         "|---|---:|---:|---:|",
         row("Killed, 3 years (police)", [f"{killed['walking']:,}", f"{killed['biking']:,}", f"{alone_killed:,}"]),
         row("Treated, residents (hospitals)", [home[k].text() for k in keys]),
-        row("Treated in the county (hospitals)", [there[k].text() for k in keys]),
+        *([row("Treated in the county (hospitals)", [there[k].text() for k in keys])] if there else []),
         row("Admitted, residents (hospitals)", [stay[k].text() for k in keys]),
         row("Hurt, any severity (police)", [f"{injured['ped']:,.0f}", f"{injured['traffic']:,.0f}", f"{alone_hurt:,.0f}"]),
         row("Seriously hurt (police)", [f"{serious['walking'] / 3:,.0f}", f"{serious['biking'] / 3:,.0f}", f"{alone_serious:,.0f}"]),
         "",
         "*Treated is emergency department visits plus admissions. "
-        f"Residents live in the county, wherever they were treated.* {CREDIT} {POLICE_CREDIT}",
+        f"Residents live in the {p.area}, wherever they were treated.* {CREDIT} {POLICE_CREDIT}",
         "",
         "- **Hospitals** miss people treated at a clinic, or not at all. Most people they treat are not "
         f"admitted: {stay['ped'].text()} of {home['ped'].text()} pedestrians were.",
@@ -710,16 +993,16 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         *(
             ["- **Crashes with no motor vehicle** show a wide gap: police recorded "
              f"{alone_hurt:,.0f} cyclists a year, and hospitals treated {home['alone'].text()}."]
-            if home["alone"].low > alone_hurt * 2
+            if home["alone"].low > alone_hurt * 2 and home["alone"].low * 3 >= BEARS_RATE
             else []
         ),
         *(
             ["- **Cyclists hit by drivers:** hospitals treated about "
              f"{round(more / 10) * 10:,.0f} more residents a year than police recorded people hurt."
-             + (f" Some police reports from {_and(sorted(p.short))} appear to be missing." if p.short else "")
+             + (f" Some police reports from {_and(sorted(p.short))} appear to be missing." if p.short and not p.state else "")
              + " The two also cover different areas: where people live, and where they were hit. So the "
              "gap doesn’t show how many police missed."]
-            if more > injured["traffic"] * 0.2
+            if _clear_gap(more, injured["traffic"])
             else []
         ),
         *(
@@ -727,18 +1010,22 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
              "both lists. A study that matched records in San Francisco for 2000 and 2001 found that "
              f"police reports [missed 21%]({MATCHED}) of injured pedestrians."]
             if abs(home["ped"].low - injured["ped"]) < injured["ped"] * 0.1
+            and injured["ped"] * 3 >= BEARS_RATE
             else []
         ),
         "",
-        "To learn more, ask the county health department to match hospital and police records. San "
-        f"Francisco [does this]({LINKED}) to find where people were hurt in crashes not reported to police."
+        (f"San Francisco [matches hospital and police records]({LINKED}) to find where people were "
+         "hurt in crashes not reported to police."
+         if p.matched
+         else f"To learn more, ask the {p.area} health department to match hospital and police records. San "
+         f"Francisco [does this]({LINKED}) to find where people were hurt in crashes not reported to police.")
         + (" Ask police departments with missing reports to send them to the state." if p.short else "")
         + " This is gathering information, not a safety fix.",
         "",
         "<!-- chart: who_yearly -->",
         "",
-        "People hit in traffic each year, not counting people killed. Hospital: county residents "
-        "treated. Police: people hurt in the county. Bands: a 95% interval for chance. "
+        f"People hit in traffic each year, not counting people killed. Hospital: {p.people} "
+        f"treated. Police: people hurt in the {p.area}. Bands: a 95% interval for chance. "
         f"{CREDIT} {POLICE_CREDIT}",
         "",
         f"Hospitals also file {_about(other)} pedestrian cases a year under “Pedestrian, Other”, which "
@@ -755,27 +1042,32 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     ]  # fmt: skip
     if first_words:
         out += [f"**{' '.join(first_words)}**", ""]
-    cell = lambda age, r, k: (  # noqa: E731
-        "not shown"
-        if age == hidden_age and k != "ped"
-        else Range(r[f"{k}_low"], r[f"{k}_high"]).text()
-    )
+    kinds = _kinds(ages)
+
+    def cell(age: Any, r: Any, k: str) -> str:
+        if age in cuts.walk if k == "ped" else age == cuts.split:
+            return "not shown"
+        return Range(r[f"{k}_low"], r[f"{k}_high"]).text()
+
     out += [
-        f"Hospital-treated injuries per 100,000 county residents a year, {RATE_SPAN}.",
+        f"Hospital-treated injuries per 100,000 {p.people} a year, {RATE_SPAN}.",
         "",
-        "| Age | Pedestrians, all causes | Cyclists hit in traffic | Cyclists, no motor vehicle |",
-        "|---|---:|---:|---:|",
+        f"| Age | Pedestrians, all causes | {' | '.join(kinds.values())} |",
+        "|---|---:|" + "---:|" * len(kinds),
         *(
-            row(str(age).replace("-", "–"), [cell(age, r, k) for k in ("ped", "traffic", "alone")])
+            row(str(age).replace("-", "–"), [cell(age, r, k) for k in ("ped", *kinds)])
             for age, r in ages.iterrows()
         ),
         "",
         "*Ranges protect patients’ privacy: the state hides counts under 11."
-        + (" “Not shown” is left out because, beside the totals, it would let a reader work one out." if hidden_age else "")
-        + f" “All causes” includes “Pedestrian, Other”.* {CREDIT}",
+        + (" “Not shown” is left out because, beside the totals, it would let a reader work one out."
+           if cuts.walk or cuts.split in ages.index else "")
+        + (" Cyclists aren’t split by motor vehicle at each age, for the same reason."
+           if cuts.split == EVERY else "")
+        + f" “All causes” includes “Pedestrian, Other”{' and crashes with no motor vehicle' if 'bike' in kinds else ''}.* {CREDIT}",
         "",
     ]  # fmt: skip
-    shown = _race(race)
+    shown = _race(race, p.people)
     if shown:
         out += [
             "Pedestrian injury rates by race and ethnicity are [in the appendix](#table-race).",
@@ -785,7 +1077,7 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     out += [
         "## Cycling injuries with no motor vehicle",
         "",
-        f"**Hospitals treat {_about(home['alone'])} county cyclists a year after falls and other "
+        f"**Hospitals treat {_about(home['alone'])} cyclists from the {p.area} a year after falls and other "
         f"crashes with no motor vehicle. Police recorded {alone_hurt:,.0f} a year.**",
         "",
         f"Hospitals admitted {stay['alone'].text()} of them a year, {SPAN}. The hospital data doesn’t "
@@ -795,21 +1087,7 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
         "",
         "## Where police recorded crashes",
         "",
-        "**These are counts, not risk.** Bigger cities have more people walking and biking.",
-        "",
-        f"People hurt or killed in crashes with motor vehicles, {SPAN} added together, by the city "
-        "where the crash happened.",
-        "",
-        *_city_table(p),
-        "",
-        *(
-            [r"\* Some police reports appear to be missing for these years, so the real numbers are "
-             "probably higher.", ""]
-            if p.short
-            else []
-        ),
-        f"Cities are in alphabetical order. {POLICE_CREDIT}",
-        "",
+        *(_one_city(cities.index[0]) if one else _places(p, "county" if source.state else "city")),
     ]  # fmt: skip
     free, bad_free = (p.share("freeway", "yes", "walking", b) for b in (False, True))
     if bad_free > free and p.n("freeway", "yes", "walking", bad=True) >= BEARS_RATE:
@@ -818,31 +1096,54 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
             "seriously hurt were. Freeways are run by the state (Caltrans), not cities.",
             "",
         ]
-    above = {n: _above(rates, w) for n, w in (("pedestrian", "walking"), ("cyclist", "biking"))}
+    above = (
+        {}
+        if one
+        else {n: _above(rates, w) for n, w in (("pedestrian", "walking"), ("cyclist", "biking"))}
+    )
     said = [
-        f"The {n} rate is above the county’s by more than chance in {_and(c)}."
+        f"The {n} rate is above the {p.area}’s by more than chance in {_and(c)}."
         for n, c in above.items()
         if c
     ]
-    said = said or _none_above(rates)
-    out += [
-        "### Per resident",
-        "",
-        *([f"**{' '.join(said)}**", ""] if said else []),
-        f"People hurt or killed per 100,000 residents a year, {SPAN}, with a 95% range for chance. "
-        "“More than chance” means the city’s range is wholly above the county’s.",
-        "",
-        *_rate_table(rates),
-        "",
-        "This is per resident, not per person walking or riding. Commuters and visitors push up the rate "
-        "in places with many jobs or a busy downtown. “Too few” means under "
-        f"{BEARS_RATE} people in three years. “Reports missing” means some police reports appear not to "
-        f"have reached the state. {POLICE_CREDIT} *Residents: U.S. Census Bureau, Population Estimates "
-        "Program.*",
-        "",
-        "To see which intersections and streets, open a city’s page on this site.",
-        "",
-    ]
+    said = said or _none_above(rates, p.area)
+    out += (
+        []
+        if one
+        else [
+            "### Per resident",
+            "",
+            *([f"**{' '.join(said)}**", ""] if said else []),
+            f"People hurt or killed per 100,000 residents a year, {SPAN}, with a 95% range for chance. "
+            "“More than chance” means the "
+            + (
+                "county’s range is wholly above the state’s."
+                if source.state
+                else "city’s range is wholly above the county’s."
+            ),
+            "",
+            *_rate_table(
+                rates, "County" if source.state else "City", p.short if source.state else set()
+            ),
+            "",
+            "This is per resident, not per person walking or riding. Commuters and visitors push up the rate "
+            "in places with many jobs or a busy downtown. “Too few” means under "
+            f"{BEARS_RATE} people in three years."
+            + (
+                r" \* Some police reports appear to be missing, so the real rate is probably higher."
+                if source.state
+                else " “Reports missing” means some police reports appear not to have reached the state. "
+                "They leave the whole county’s rate too low as well."
+                if p.short
+                else ""
+            )
+            + f" {POLICE_CREDIT} *Residents: U.S. Census Bureau, Population Estimates "
+            "Program.*",
+            "",
+            "To see which intersections and streets, open a city’s page on this site.",
+            "",
+        ]
+    )
     limits = bike.pop("Limits")
     first = next(iter(bike))
     bike[first] = bike[first].replace(
@@ -852,13 +1153,18 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     appendix = {k: bike.pop(k) for k in [*bike] if k.startswith("Appendix")}
 
     out += [*bike.values()]
-    out += [limits.rstrip(), *_limits(p), "", *_sources(), "<!-- appendix -->", ""]
+    gone = [
+        re.sub(r"[^a-z0-9]+", "-", name.lower()) for name in SECTIONS.values() if name not in bike
+    ]
+    out += _anchors(gone, "")
+    out += [limits.rstrip(), *_limits(p), "", *_sources(p), "<!-- appendix -->", ""]
     pages = [part.replace(links.MADE_WITH, "").rstrip() + "\n" for part in appendix.values()]
-    if hidden_age:
-        pages = [
-            re.sub(r'<h3 id="table-vehicle">.*?(?=<h3|\Z)', "", part, flags=re.S) for part in pages
-        ]
-    out += [pages[0], *shown, *pages[1:]]
+    dropped = {k for k in vague if k in SECTIONS} | ({"vehicle"} if cuts.split else set())
+    for key in dropped:
+        table = rf'<h3 id="table-{key}(-sex)?">.*?(?=<h3|\Z)'
+        pages = [re.sub(table, "", part, flags=re.S) for part in pages]
+    tables = [f"table-{k}" for k in (*SECTIONS, "ebike-sex")]
+    out += [pages[0], *shown, *_anchors(tables, pages[0]), *pages[1:]]
     out += [links.MADE_WITH, ""]
     return "\n".join(out), drawn
 
@@ -899,14 +1205,14 @@ def _yearly(counts: pd.DataFrame, p: Police) -> str:
     )
 
 
-def _race(race: pd.DataFrame) -> list[str]:
+def _race(race: pd.DataFrame, people: str = "county residents") -> list[str]:
     """Rates and shares of residents only: never a count, nor a total they add up to."""
     if len(race) < 2:
         return []
     return [
         '<h3 id="table-race">Pedestrian injuries by race and ethnicity</h3>',
         "",
-        "| Group | Share of county residents | Hospital-treated pedestrian injuries per 100,000 a year "
+        f"| Group | Share of {people} | Hospital-treated pedestrian injuries per 100,000 a year "
         "| 95% range |",
         "|---|---:|---:|---:|",
         *(
@@ -938,7 +1244,7 @@ def _hours(p: Police) -> list[str]:
     said = [
         f"The busiest three hours for {name} were {_busy(p, who)}."
         for who, name in (("walking", "pedestrians"), ("biking", "cyclists"))
-        if p.n("all", "all", who) >= BEARS
+        if _busy(p, who)
     ]
     return [" ".join(said)] if said else []
 
@@ -959,7 +1265,8 @@ def _dark_words(p: Police) -> list[str]:
 def _not_crossing(p: Police) -> list[str]:
     """What lights at crosswalks can't reach, where most of the worst-hurt weren't in one."""
     out = sum(p.share("place", k, "walking", True) for k in ("outside", "road"))
-    if p.n("all", "all", "walking", bad=True) < BEARS or out <= 0.5:
+    there = sum(p.n("place", k, "walking", True) for k in ("outside", "road"))
+    if there < BEARS_RATE or out <= 0.5:
         return []
     return [
         "**Lights and beacons at crosswalks help people using a crosswalk, not the last two groups,** "
@@ -1045,8 +1352,8 @@ def _dark_months(p: Police) -> list[str]:
         return []
     return [
         "Over three years, the number of pedestrians hit in the "
-        f"dark went from {dark[low]} in {MONTH_NAMES[low]} to {dark[high]} in {MONTH_NAMES[high]}. "
-        f"The rest stayed between {min(rest)} and {max(rest)} a month.",
+        f"dark went from {dark[low]:,} in {MONTH_NAMES[low]} to {dark[high]:,} in {MONTH_NAMES[high]}. "
+        f"The rest stayed between {min(rest):,} and {max(rest):,} a month.",
         "",
     ]
 
@@ -1120,13 +1427,14 @@ def _limits(p: Police) -> list[str]:
     ]
 
 
-def _sources() -> list[str]:
+def _sources(p: Police) -> list[str]:
     return [
         "## Sources",
         "",
         "- **Hospital:** California Department of Public Health, [EpiCenter – California Injury Data "
         f"Online]({epicenter.URL}): unintentional, non-fatal injuries, emergency department visits plus "
-        "admissions. Unless noted, they cover county residents wherever they were hurt.",
+        "admissions. Unless noted, they cover "
+        f"{p.people} wherever they were hurt.",
         "- **Police:** [California Crash Reporting System](https://data.ca.gov/dataset/ccrs), "
         "California Highway Patrol: pedestrians and cyclists hurt or killed, by where the crash "
         "happened. Except where a figure says “no motor vehicle”, only crashes with a motor vehicle "
@@ -1141,7 +1449,9 @@ def _sources() -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="One county's walking and biking injuries.")
-    parser.add_argument("--county", required=True, choices=population.NAMES, metavar="COUNTY")
+    parser.add_argument(
+        "--county", required=True, choices=[police.STATE, *population.NAMES], metavar="COUNTY"
+    )
     for name in ("tables", "walking", "police", "residents", "race", "cities", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--pdf", action="store_true", help="also print a PDF (needs Chrome)")

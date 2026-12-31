@@ -572,3 +572,121 @@ def test_a_report_that_still_gives_a_count_away_is_not_written(tmp_path, monkeyp
     monkeypatch.setattr(profile, "leaks", lambda folder, sexes=True: {"ed x": 1})
     with pytest.raises(ValueError, match="narrow 1 hidden counts"):
         profile.markdown(tmp_path / "state", tmp_path / "pep")
+
+
+@pytest.mark.parametrize(
+    ("middle", "said"),
+    [
+        ((20, 25), "was lowest in 2020** (20 to 25%), against"),
+        ((20, 45), "involved** was 30 to 35% in 2016 and 30 to 40% in 2024."),
+        ((20, 29), "and 30 to 40% in 2024, and lower in 2020 (20 to 29%)."),
+    ],
+)
+def test_a_lowest_year_is_named_only_where_hidden_counts_cannot_turn_it(
+    middle: tuple[int, int], said: str
+) -> None:
+    first, last = profile.TREND_YEARS
+    ends = {y: (30, 40) if y not in (first, 2020) else (30, 35) for y in range(first, last + 1)}
+    ends[2020] = middle
+    if middle == (20, 29):
+        ends[2021] = (25, 40)  # it could be lower than 2020
+    vehicle = pd.DataFrame({y: {"low": a / 100, "high": b / 100} for y, (a, b) in ends.items()}).T
+    vehicle["ci_low"], vehicle["ci_high"] = vehicle.low, vehicle.high
+    vehicle["suppressed"] = False
+    counts = {
+        k: pd.DataFrame({"low": [50.0, 60.0], "high": [50.0, 60.0]}, index=[2023, last])
+        for k in (True, False)
+    }
+    points = profile._kind_points(vehicle, counts)["trend_vehicle"]
+    assert said in points[0]
+
+
+def test_the_trends_can_be_for_all_ages_together() -> None:
+    with profile.whole_trend():
+        assert set(profile._broad().values()) == {profile.ALL}
+    assert set(profile._broad().values()) == set(profile.BROAD.values())
+    first, last = profile.TREND_YEARS
+    rates = pd.DataFrame({"low": [10.0, 20.0], "high": [10.0, 20.0]}, index=[first, last])
+    rates["ci_low"], rates["ci_high"], rates["suppressed"] = rates.low, rates.high, False
+    (said,) = profile._whole_points({o: {profile.ALL: rates} for o in profile.OUTCOMES})[
+        "trend_rates"
+    ]
+    assert "per resident rose" in said and "all ages together" in said
+
+
+def _hidden(cells: int = 1) -> pd.Series:
+    return pd.Series({"low": cells, "high": 10 * cells, "hidden": cells, "cells": cells})
+
+
+def test_no_share_is_given_of_a_group_that_could_be_under_eleven() -> None:
+    """0% or 100% of a few people would tell something of every one of them."""
+    none, some = _published(0), _published(11)
+    for part, rest in ((_hidden(), none), (none, _hidden()), (_hidden(), _hidden(9))):
+        assert profile._share_text(profile.share_of(part, rest)) == "too few"
+        assert profile._share_point(profile.share_of(part, rest)) == "too few"
+    assert profile._share_text(profile.share_of(some, none)) == "100%"
+    assert profile._share_text(profile.share_of(none, none)) == "none"  # nobody at all
+    assert profile._drawn(float("nan"), float("nan")) == "not given"
+
+
+def _published(n: int) -> pd.Series:
+    return pd.Series({"low": n, "high": n, "hidden": 0, "cells": 1})
+
+
+@pytest.mark.parametrize("wide", [True, False])
+def test_a_section_is_left_out_only_where_wide_ranges_leave_nothing_to_tell(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wide: bool
+) -> None:
+    ends = (0.1, 0.4) if wide else (0.2, 0.25)
+    first, last = profile.TREND_YEARS
+
+    def shares(rows: list) -> pd.DataFrame:
+        return pd.DataFrame({"low": ends[0], "high": ends[1], "few": False}, index=rows)
+
+    counts = pd.DataFrame({"low": 10.0, "high": 90.0}, index=[profile.EBIKE_CODES, last])
+    monkeypatch.setattr(profile, "vehicle_by_age", lambda _: shares(["10–14", "15–19"]))
+    monkeypatch.setattr(profile, "admission_ratio", lambda _: (0.5, 3.0) if wide else (0.9, 1.1))
+    monkeypatch.setattr(profile, "trend_kinds", lambda _: (shares([first, last]), None))
+    monkeypatch.setattr(profile, "ebike_counts", lambda _: {True: counts, False: counts})
+    assert "trend_vehicle" not in profile.unclear(tmp_path)  # its table isn't there
+    (tmp_path / f"ed_{profile.TRENDS_BY_KIND}.csv").touch()
+    assert profile.unclear(tmp_path) == (
+        {"vehicle", "admitted", "trend_vehicle"} if wide else set()
+    )
+
+
+@pytest.mark.parametrize("missing", ["one", "every"])
+def test_a_year_or_age_with_too_few_people_is_neither_ranked_nor_drawn(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, missing: str
+) -> None:
+    first, last = profile.TREND_YEARS
+    years = range(first, last + 1)
+    few = profile.share_of(_published(0), _hidden())
+    half, third = (profile.share_of(_published(n), _published(100 - n)) for n in (50, 33))
+    shares = profile._frame(
+        {y: few if missing == "every" or y == 2021 else third if y == 2020 else half for y in years}
+    )
+    counts = {
+        k: profile._frame({y: _published(50) for y in range(profile.EBIKE_CODES, last + 1)})
+        for k in (True, False)
+    }
+    rates = profile._frame({y: profile.rate_of(_published(50), 1e5) for y in years})
+    ages = dict.fromkeys(profile._broad().values(), rates)
+    monkeypatch.setattr(profile, "trend_rates", lambda *_: dict.fromkeys(profile.OUTCOMES, ages))
+    monkeypatch.setattr(profile, "trend_kinds", lambda _: (shares, shares.loc[[2023, 2024]]))
+    monkeypatch.setattr(profile, "ebike_counts", lambda _: counts)
+    body, _, drawn = profile.trend_section(tmp_path, tmp_path)
+    text = "\n".join(body)
+    assert "trend_vehicle" not in drawn and "chart: trend_vehicle" not in text
+    assert "lowest" not in text and "lower in" not in text and "| 2021 | too few |" in text
+    said = "involved** was 50% in" if missing == "one" else "**Too few injuries in 2016 or 2024"
+    assert said in text
+    # An age with too few could be either end, so no other is called one.
+    by_age = profile._frame({"10–14": third, "15–19": half, "85+": few})
+    assert profile._ends(by_age) == (None, None)
+    assert profile._ends(by_age.drop(index="85+")) == (("10–14", "33%"), ("15–19", "50%"))
+    if missing == "every":
+        (tmp_path / f"ed_{profile.TRENDS_BY_KIND}.csv").touch()
+        monkeypatch.setattr(profile, "vehicle_by_age", lambda _: by_age)
+        monkeypatch.setattr(profile, "admission_ratio", lambda _: (1.2, 1.4))
+        assert "trend_vehicle" in profile.unclear(tmp_path)
