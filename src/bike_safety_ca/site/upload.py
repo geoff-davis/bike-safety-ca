@@ -62,9 +62,9 @@ IN_SCRIPT = re.compile(
 )
 AN_ADDRESS = re.compile("(?P<open>^)" + TO)
 # The JSON files' addresses: by the place in each entry of a list of the search box's file
-# (``build.search_index``), and by name in the crash maps' pop-ups (``route_popups``).
+# (``build.search_index``), and by name in the crash maps' files for the route maps (``route_popups``).
 SEARCH_ADDRESSES = {"cities": 1, "counties": 1, "places": 3, "corners": 2, "streets": 1}
-POPUP_ADDRESSES = ("crash_map", "link")
+POPUP_ADDRESSES = ("crash_map", "link", "page")
 
 
 @dataclass(frozen=True)
@@ -159,9 +159,10 @@ def prepare(site: Path, out: Path) -> None:
     if search.is_file():
         text = search.read_text(encoding="utf-8")
         search.write_text(Links(".", pages, names).search(text), encoding="utf-8")
-    for path in out.rglob(route_popups.FILE):
-        links = Links(path.parent.relative_to(out).as_posix(), pages, names)
-        path.write_text(links.popups(path.read_text(encoding="utf-8")), encoding="utf-8")
+    for file in (*route_popups.FILES.values(), route_popups.LISTS_FILE):
+        for path in out.rglob(file):
+            links = Links(path.parent.relative_to(out).as_posix(), pages, names)
+            path.write_text(links.popups(path.read_text(encoding="utf-8")), encoding="utf-8")
     headers = out / build.HEADERS
     rules = headers.read_text(encoding="utf-8") if headers.is_file() else ""
     rules += "".join(

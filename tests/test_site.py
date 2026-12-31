@@ -1503,20 +1503,44 @@ def test_a_study_names_its_places_as_the_route_maps_do() -> None:
     assert "Walking priorities" not in page and "Biking priorities" not in page
 
 
-def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
-    # The export puts every walking place before any cycling one.
-    entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]
-    entries += [{"where": f"Bike {i}", "why": "b", "mode": "bike"} for i in range(7)]
+def _tagged(mode: str, *tags: str) -> list[dict[str, Any]]:
+    return [{"where": f"{mode} {t}", "why": f"why {t}", "mode": mode, "tag": t} for t in tags]
+
+
+def test_routes_list_crossings_and_streets_apart_for_each_way_of_getting_about() -> None:
+    # The export puts every walking place before any cycling one, each worst first with the
+    # two kinds mixed; each kind keeps that order.
+    entries = _tagged("walk", "S1", "C1", "C2", "C3", "C4", "S2")
+    entries += _tagged("bike", "S1", "S2", "S3", "S4", "S5")
     found = site._priorities(entries)
-    assert [(name, n) for name, _, n in found] == [("Walking", site.TOP), ("Biking", site.TOP)]
+    # Two streets for walking: no crossing takes the third's place.
+    assert [(name, n) for name, _, n in found] == [("Walking", 5), ("Biking", 3)]
     walking, cycling = (items for _, items, _ in found)
-    assert "Walk 0" in walking and f"Walk {site.TOP - 1}" in walking
-    assert f"Walk {site.TOP}" not in walking and "Bike" not in walking
-    assert "Bike 0" in cycling and f"Bike {site.TOP}" not in cycling
-    # The first three show; the rest are folded, numbered on from them.
-    shown, folded = walking.split('<details class="fold"><summary>Show 2 more</summary>')
-    assert shown.count("<li>") == site.SHOWN == 3 and folded.startswith('<ol start="4"><li>')
-    assert folded.count("<li>") == site.TOP - site.SHOWN
+    assert re.findall(r"<h4>(.*?)</h4>|<b>(.*?)</b>", walking) == [
+        ("Crossings", ""),
+        ("", "walk C1"),
+        ("", "walk C2"),
+        ("", "walk C3"),
+        ("Streets", ""),
+        ("", "walk S1"),
+        ("", "walk S2"),
+    ]
+    assert walking.count("<ol>") == 2 and "bike" not in walking
+    # A kind with nothing under it has no heading.
+    assert re.findall(r"<b>(.*?)</b>", cycling) == ["bike S1", "bike S2", "bike S3"]
+    assert "Crossings" not in cycling and "Show" not in walking + cycling
+    page = site._study({"study": "Demo schools", "destinations": [], "priority": entries}, ())
+    assert "Priority places for walking (5)" in page and "for biking (3)" in page
+
+
+def test_the_shared_rule_leaves_an_unmarked_place_in_a_list_of_its_own() -> None:
+    entries = [*_tagged("bike", "C1", "X1"), {"mode": "bike", "where": "old"}]
+    kinds = site.top_route_places(entries, "bike")
+    assert {k: [p["where"] for p in v] for k, v in kinds.items()} == {
+        "Crossings": ["bike C1"],
+        "": ["bike X1", "old"],
+    }
+    assert site.top_route_places(entries, "walk") == {}
     assert site._priorities([]) == []
 
 
@@ -2448,6 +2472,11 @@ def test_a_route_map_finds_its_crash_map_s_pop_ups(tmp_path: Path) -> None:
     assert made["format"] == 1 and made["standout"] == made["risky"] == []
     assert len(made["crashes"]) == 13
     assert not (out / "plainville" / "crash-map-popups.json").exists()
+    # And the short lists, written before the block of links that names them.
+    assert links["crash_map"]["lists"] == "../crash-map-lists.json"
+    short = json.loads((out / "exampleton" / "crash-map-lists.json").read_text())
+    assert short["biking"]["standout"] == short["walking"]["risky"] == []
+    assert not (out / "plainville" / "crash-map-lists.json").exists()
 
 
 def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:

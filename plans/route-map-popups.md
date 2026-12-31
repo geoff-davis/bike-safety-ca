@@ -181,6 +181,105 @@ The fields:
 Sizes on the 2026-12-19 maps: 70 KB (Los Altos) to 1.6 MB (San Francisco), before the
 server compresses it.
 
+## Biking and walking: three files
+
+Agreed with walkbike-routes on 2026-12-30. The site build writes these for every city
+with route studies, so no crash map is drawn again for them.
+
+### Files, all beside the crash map (`<city>/`)
+
+| File | What | Read when |
+| --- | --- | --- |
+| `crash-map-popups.json` | The biking map's pop-ups ("The file" above), unchanged | a box is first ticked in biking |
+| `crash-map-popups-walking.json` | The walking map's pop-ups | a box is first ticked in walking |
+| `crash-map-lists.json` | The corners on both maps' lists | the route map opens |
+
+### 1. Pop-up files
+
+- Walking has the biking file's keys, names and types: `format` 1, `crash_map`, `link_words`, `years`, `per`, `severities`, `standout`, `risky`, `crashes`.
+- Differences: the words say "pedestrian crashes"; `crash_map` and every `link` open `crash-map-walking`, not `crash-map`; the crash kinds are walking kinds.
+- `standout[]` has two kinds: `"standout"` (with `tier` "very", "likely" or "few") and `"changed"` (a watched corner, with no `tier` or `x`).
+- `risky[]` has every circle the map draws. Only those with a `rank` that is not null are on the list.
+- `e` is expected crashes per 10 years, `x` a size only, `at` is [lat, lng].
+- `severities` holds the same five in both files, worst first: a route map picks a color by position.
+- A missing list is an empty array. A mode with no crash map is left out of `popups_by_mode`.
+
+### 2. host-links, inside `crash_map`
+
+`area`, `place`, `label`, `covers` and `popups` stay. Three keys are added:
+
+```json
+"popups_by_mode": {"biking": "../crash-map-popups.json", "walking": "../crash-map-popups-walking.json"},
+"covers_by_mode": {"biking": [[s, w], [n, e]], "walking": [[s, w], [n, e]]},
+"lists": "../crash-map-lists.json"
+```
+
+- Checked: today's route page reads only `area`, `place`, `label`, `covers` and `popups`, so it ignores new keys.
+- `covers` stays biking. The two areas differ a little (Oakland: biking to 37.8847 north, walking to 37.8697).
+- Years go in the files (`years` in each pop-up file and in each mode of the lists), not in host-links.
+
+### 3. `crash-map-lists.json`
+
+```json
+{"format": 1,
+ "biking": {"years": "2015–2026",
+   "standout": [{"at": [lat, lng], "title": "...", "n": 9, "few": false, "page": "corner/.../"}],
+   "risky": [{"at": [lat, lng], "title": "...", "rank": 1, "n": 9, "page": null}]},
+ "walking": {the same}}
+```
+
+- Same lists, order, names and places as the crash map and the city page. Watched corners are left out.
+- `few`: the crash map's own caution, too few crashes to be sure. Same as `tier` "few".
+- `page`: null where the corner has no page, which is common (San Francisco biking: 202 of 232 stand-outs). Relative to this file's address after any redirect. In the build it ends `/index.html`; the upload copy shortens it to `corner/<name>/`.
+- The page addresses are known during the build, before the route maps get their host-links.
+- Both modes are always present. One with no list has empty arrays.
+- Risky is a top 20 in both modes in all 11 cities today. Read the length, don't assume 20.
+- No city with route studies is missing a list today. (Pleasanton walking and Hayward biking are, but neither has a route study.)
+
+### 4. What `n` is
+
+- All crashes on record at the corner in that mode, in `years`. It is the number in the listed corner's own words on the crash map and, in the corners compared, in the city page's "Why here".
+- It can be more than `crashes[].n` in the pop-up file, which counts only crashes inside the city line. They differ for corners on a city line (Homestead Road / Lawrence, Sunnyvale biking: 3 and 0). Never show one as the other.
+- Never add biking and walking.
+
+### 5. Matching a corner to a priority place
+
+- 30 m is right: it is the distance our "routes here" lines use (`facts.NEAR_M`).
+- Names would be less safe: the two sides name corners separately, and there is no shared id. Use distance, nearest first; for a crossing take only the nearest corner.
+- For a street, measure to its line, and say how many corners it passes.
+- Between our own files, match by `at` to five decimals.
+
+### 6. Colors and shapes on the crash map
+
+Same in both modes unless said.
+
+| Mark | Look |
+| --- | --- |
+| Fatal | fill #1a1a1a |
+| Serious injury | fill #a3171c |
+| Other visible injury | fill #e07b24 |
+| Complaint of pain | fill #e9c46a, edge #a07d22 |
+| No injury, or not stated | fill #b9b9b9, edge #7c7c7c |
+| Stand-out, over crashes | double ring, #54278f, 2 px each, 4 px apart, on white |
+| Stand-out, own view | circle, white 1.8 px edge, opacity .95: #54278f for "very", #bcb4dd for "likely" and "few" |
+| Risky top 20, over crashes | square frame, #1f4f96, 3 px, on white |
+| Risky, own view, biking | circle, pale to dark: rgb 169,208,221 / 111,176,200 / 47,134,165 / 12,90,120 / 8,56,76 |
+| Risky, own view, walking | circle, pale to dark: rgb 233,210,180 / 210,164,112 / 176,115,58 / 125,67,4 / 74,38,0 |
+| Risky, on the list | the same circle with a #14202b edge, 1.8 px |
+| Watched corner | ring, no fill, #5b6670, 2 px, dashes 5 4 |
+
+- "Few" has no color of its own on the crash map: it is said in words. The route map draws it in a lighter purple today.
+- The route map's crash dots are teal today, so these colors are a change there.
+
+### 7. Sizes (as is, not compressed)
+
+| City | Biking pop-ups | Walking pop-ups |
+| --- | --- | --- |
+| San Francisco | 1.7 MB (171 KB compressed) | 2.2 MB |
+| Oakland | 0.7 MB (68 KB compressed) | 1.0 MB |
+
+The lists file is 64 KB in San Francisco and 27 KB in Oakland.
+
 ## The deep links
 
 The crash map's own address forms, the ones the city pages and corner pages already

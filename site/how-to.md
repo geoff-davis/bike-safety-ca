@@ -99,7 +99,7 @@ The route maps have their own guide, with a picture of each layer: [How to use t
 
     ![A school's route map with the Layers box open and Priority places boxed](../images/how-to/route-layers.png)
 
-    They are the streets (S) and crossings (C) to look at first, numbered by rank. The panel beside the map names the first few, and the link under them lists the rest, each with its reasons, such as "high traffic stress for cycling" or "no crosswalk recorded on the map". The city's page lists the top places for all the schools together, as priority places for walking and for biking.
+    They are the streets (S) and crossings (C) to look at first, numbered by rank. The map and the panel beside it start with the top 3 of each, and a button shows the rest, each with its reasons, such as "high traffic stress for cycling" or "no crosswalk recorded on the map". The city's page lists the same kind of short list for all the schools together: the top 3 crossings and the top 3 streets, for walking and for biking.
 
     ![The same map with the Layers box closed: the streets and crossings marked on the map, and the first few listed beside it](../images/how-to/route-danger.png)
 
@@ -131,7 +131,7 @@ The picture shows the stand-out list, which is the one a city's page opens on. I
 3. Press **Stand-out** and read **More crashes than similar intersections**. The risky list is mostly busy intersections. The stand-out list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the risky list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. **Why here** says what its crashes have in common, when at least 3 of them, and at least 40% of those on record for it, share something. **Worth looking at** follows only where that points to something a city could check, such as how left turns are signaled. It is a prompt for an engineer, not a finding. Intersections listed on only two crashes are folded away below the rest.
 4. Press **Walking** and read the list the same way. In any list, **Page for this intersection** under a name opens that intersection's own page, with its biking and walking crashes together, what they share, how they happened, what the city's plan proposes there and a link to send us an update.
 5. Follow the link under a list to see all of those intersections on the map. Click one for its card. If crashes are on record there, choose **See the crash** or the button that counts them (**See the 6 crashes**) to show them on the map. If the same kind of collision keeps happening there, that is something to show an engineer.
-6. Read the priority places for walking and for biking under **Walking and cycling routes**, if the city has them. Each one opens the route map at that place.
+6. Read the priority places for walking and for biking under **Walking and cycling routes**, if the city has them: up to 3 crossings and 3 streets for each. Each one opens the route map at that place.
 
 The city page's count of crashes and the crash map's can differ by a few, because the map also shows crashes at intersections on the city boundary.
 

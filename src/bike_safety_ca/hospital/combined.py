@@ -44,6 +44,9 @@ from bike_safety_ca.hospital.profile import _poisson, _span
 from bike_safety_ca.hospital.report import CREDIT, SHARING
 
 TITLE = "Walking and biking injuries"  # ``site.build`` knows the page by it
+# What comes before the years of the bicycle sections, whose rates are not for the title's
+# years. ``site.deck`` finds them by it.
+BIKE_ONLY = "about bicycle injuries only, "
 YEARS = police.RECENT
 SPAN = f"{YEARS[0]}–{YEARS[1]}"
 RATE_YEARS = epicenter.STATEWIDE_YEARS
@@ -1147,7 +1150,7 @@ def _markdown(source: Sources) -> tuple[str, dict[str, str]]:
     limits = bike.pop("Limits")
     first = next(iter(bike))
     bike[first] = bike[first].replace(
-        "\n\n", f"\n\nThe sections from here to “Limits” are about bicycle injuries only, {RATE_SPAN} "
+        "\n\n", f"\n\nThe sections from here to “Limits” are {BIKE_ONLY}{RATE_SPAN} "
         "except the trends.\n\n", 1
     )  # fmt: skip
     appendix = {k: bike.pop(k) for k in [*bike] if k.startswith("Appendix")}

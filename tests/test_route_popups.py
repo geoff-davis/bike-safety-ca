@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from bike_safety_ca.site import route_popups as rp
 
 SEV = {
@@ -318,3 +320,115 @@ def test_a_page_that_is_not_a_crash_map_gives_none_and_leaves_no_file(tmp_path: 
     assert written == tmp_path / rp.FILE and json.loads(written.read_text())["standout"]
     page.write_text("<html><body><script>const DATA=[];</script></body></html>")
     assert rp.write(page) is None and not (tmp_path / rp.FILE).exists()
+
+
+def _walking(**over: Any) -> str:
+    """The same made-up map as a walking map writes it."""
+    return (
+        _page(**over)
+        .replace("bike crash", "pedestrian crash")
+        .replace("<script>", '<script>const BWHERE="walking";', 1)
+    )
+
+
+def test_a_walking_map_s_file_has_the_biking_one_s_form_in_its_own_words() -> None:
+    bike, walk = _made(), rp.popups(_walking())
+    assert walk is not None
+    said = json.dumps(walk)
+    assert "bike crash" not in said and "pedestrian crash" in said
+    assert "crash-map.html" not in said and walk["crash_map"] == "crash-map-walking.html"
+
+    def as_biking(text: str) -> Any:
+        return json.loads(
+            text.replace("pedestrian crash", "bike crash").replace(
+                "crash-map-walking.html", "crash-map.html"
+            )
+        )
+
+    # Nothing else differs: every key, number, kind and tier, the watched corner included.
+    assert as_biking(said) == bike
+    assert [m["kind"] for m in walk["standout"]].count("changed") == 2  # both watched ones
+
+
+def test_each_map_writes_its_own_file_and_no_other_one_s(tmp_path: Path) -> None:
+    (tmp_path / rp.CRASH_MAP).write_text(_page())
+    (tmp_path / rp.WALKING_MAP).write_text(_walking())
+    first = rp.write(tmp_path / rp.CRASH_MAP)
+    assert first == tmp_path / "crash-map-popups.json"
+    before = first.read_bytes()
+    second = rp.write(tmp_path / rp.WALKING_MAP, "walking")
+    assert second == tmp_path / "crash-map-popups-walking.json"
+    assert first.read_bytes() == before
+    with pytest.raises(ValueError, match="not a biking map"):
+        rp.write(tmp_path / rp.WALKING_MAP)
+    with pytest.raises(ValueError, match="not a walking map"):
+        rp.write(tmp_path / rp.CRASH_MAP, "walking")
+
+
+def test_the_short_lists_are_the_map_s_listed_corners_in_order(tmp_path: Path) -> None:
+    # Given out of order; Elm is on the city line, with six crashes on record but only two
+    # inside the city, which is all that the pop-up of its recorded crashes counts.
+    text = _page(UNUSUAL={"y": "2015–2024", "c": [OAK, ELM]})
+    (tmp_path / rp.CRASH_MAP).write_text(text)
+    pages = {"37.000000,-122.000000": "corner/elm/index.html"}
+    # No list before the maps' own files, as for a page that is not a crash map.
+    assert rp.write_lists(tmp_path, pages) is None
+    rp.write(tmp_path / rp.CRASH_MAP)
+    written = rp.write_lists(tmp_path, pages)
+    assert written == tmp_path / "crash-map-lists.json"
+    made = json.loads(written.read_text())
+    assert list(made) == ["format", "biking", "walking"] and made["format"] == 1
+    assert made["biking"]["years"] == "2015–2024"
+    assert made["biking"]["standout"] == [
+        {
+            "at": [37.0, -122.0],
+            "title": "Elm Street / Main Street",
+            "n": 6,
+            "few": False,
+            "page": "corner/elm/index.html",
+        },
+        {
+            "at": [37.01, -122.01],
+            "title": "Oak Avenue / First Street",
+            "n": 2,
+            "few": True,
+            "page": None,
+        },
+    ]
+    full = rp.popups(text)
+    assert full is not None
+    assert [m["n"] for m in full["crashes"] if m["at"] == [37.0, -122.0]] == [2]
+    # The watched corner is on no list, and only ranked circles are on the risky one.
+    ranked = [m for m in full["risky"] if m["rank"] is not None]
+    assert [(k["at"], k["title"], k["rank"]) for k in made["biking"]["risky"]] == [
+        (m["at"], m["title"], m["rank"]) for m in sorted(ranked, key=lambda m: m["rank"])
+    ]
+    # There is no walking map here: its lists are empty, never missing.
+    assert made["walking"] == {"years": "", "standout": [], "risky": []}
+
+
+def test_a_map_with_one_list_missing_gives_an_empty_one(tmp_path: Path) -> None:
+    (tmp_path / rp.CRASH_MAP).write_text(_page(UNUSUAL={"y": "", "c": []}))
+    (tmp_path / rp.WALKING_MAP).write_text(_walking(RANKED=[]))
+    rp.write(tmp_path / rp.CRASH_MAP)
+    written = rp.write_lists(tmp_path, {})
+    assert written is not None
+    made = json.loads(written.read_text())
+    assert made["biking"]["standout"] == [] != made["biking"]["risky"]
+    assert made["walking"]["risky"] == [] != made["walking"]["standout"]
+
+
+def test_both_files_name_the_severities_in_one_order_worst_first() -> None:
+    # A route map colours a crash by where its severity stands in this list. A page's own
+    # order is another one, and does not matter.
+    turned = dict(reversed(SEV.items()))
+    for page in (_page(), _page(SEV=turned), _walking(), _walking(SEV=turned)):
+        made = rp.popups(page)
+        assert made is not None
+        assert made["severities"] == [
+            "fatal",
+            "serious injury",
+            "other visible injury",
+            "complaint of pain",
+            "no injury recorded",
+        ]
