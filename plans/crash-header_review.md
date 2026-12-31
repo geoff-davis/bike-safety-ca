@@ -70,3 +70,35 @@
 - Scoped recheck passed. The added CSS comment is gone from the template and rebuilt demo. Both retain the sizing rules and the script note. The demo's remaining block comments belong to bundled Leaflet.
 - Both focused tests passed, including `test_page_is_filled_and_carries_the_credits` and `test_the_header_holds_still_from_view_to_view`. No new findings.
 - Verdict: accepted
+
+## Handoff, crash-header-2, round 1
+
+- Tree: 0a5a74bb342abc274c976a7cd07b585afb676e96
+- Snapshot: `/tmp/bsc-review/crash-header-r1/`; reviewer: `bsc-reviewer-2` (Codex); implementer: `bsc-implementer-3` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:23:32Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 632 was accepted in the loop above. Pull requests squash-merge into main, so 632 has to be brought up to date once the one below it is in. This brings in 630's branch as just brought up to date: the publish log (plans/site.md) and the review records of 629 and 630, nothing else.
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, crash-header-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: 0a5a74bb342abc274c976a7cd07b585afb676e96
+- CH-04 (confirmed review blocker, staged.diff) — The supplied merge diff is zero bytes. The snapshot hashes to the stated tree, but I could not reproduce the accepted tree a087031c241193fc5b1fc9b3a782cddbc68f6db6. In memory, omitting the header handoff, removing the 21:30 UTC publish entry and trimming the map-quick-3 and crashes-panel-2 review sections produced d68ce4ec8e62fecc6820702f1e18d38517f64f98. This does not establish a code regression. Please provide the actual tree-to-tree diff from the accepted tree to this snapshot, including the handoff differences, so the requested merge-only comparison is possible.
+- Both focused header and page-credit tests passed. They cannot establish that the merge preserved every other file.
+- Verdict: changes required
+
+## Handoff, crash-header-2, round 2
+
+- Tree: 0a5a74bb342abc274c976a7cd07b585afb676e96
+- Snapshot: `/tmp/bsc-review/crash-header-r2/`; reviewer: `bsc-reviewer-2` (Codex); implementer: `bsc-implementer-3` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:26:39Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 632 was accepted in the loop above. Pull requests squash-merge into main, so 632 has to be brought up to date once the one below it is in. CH-04: the diff sent was made without plans/; the full one is in this snapshot. The staged diff is the full tree-to-tree difference between the pull request's accepted head commit and the merged files; it touches plans/ alone. The head commit differs from the snapshot accepted earlier by its own review file only. It adds the publish log entry and the review records of 629 and 630.
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, crash-header-2, round 2
+
+- Reviewer: bsc-reviewer-2
+- Tree: 0a5a74bb342abc274c976a7cd07b585afb676e96
+- CH-04 resolved for the requested merge comparison. The full head-to-merge diff adds only the two review entries for PRs 629 and 630 and the 21:30 UTC publish entry, 51 lines in three plans files, with no deletions. No header work changed.
+- I independently verified the snapshot tree ID, checked that the patch reverses cleanly, and matched both blob IDs for each file. The comparison starts at the committed PR head. Its handoff difference from the earlier review snapshot remains outside this diff, so I did not independently reproduce the earlier snapshot ID. No tests rerun for this documentation-only merge.
+- Verdict: accepted

@@ -48,3 +48,33 @@
 - CK-01 verified fixed. In the round 1 Chrome reproduction at 1280 × 800 and zoom 15, clicking the list row kept both rows visible and the mark at (40, 516). The popup began at x=256, clear of the open key ending at x=250. Opening from a mark beside the key still shifted the popup and panned the map as needed. Closing restored the original offset and tip margin.
 - Verification: 428 movement-page and walking-map tests passed. All five staged file hashes matched the diff. No regressions found in scope.
 - Verdict: accepted
+
+## Handoff, crash-key-2, round 1
+
+- Tree: aef98f5a0e8dbe7cc90edd0e6f92e958f611371a
+- Snapshot: `/tmp/bsc-review/crash-key-r1/`; reviewer: `bsc-reviewer` (Codex); implementer: `bsc-implementer-3` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:25:29Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 634 was accepted in the loop above. Pull requests squash-merge into main, so 634 has to be brought up to date once the one below it is in. This brings in 632's branch as just brought up to date: the publish log (plans/site.md) and the review records of 629, 630 and 632, nothing else.
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, crash-key-2, round 1
+
+- Reviewer: bsc-reviewer
+- Tree: aef98f5a0e8dbe7cc90edd0e6f92e958f611371a
+- CK-02 (confirmed, blocking) The supplied snapshot lacks the requested merge. The staged diff is empty. I computed the snapshot tree ID and verified it matches this handoff. Excluding only plans/crash-key_review.md reproduces the previously accepted tree 434c1fef866b7bbfe2846841f6e26bd66a5bec9b exactly. The accepted code is intact, but plans/site.md ends its log at 18:37 UTC and lacks the 21:30 UTC entry. The map-quick and crashes-panel records also lack their merge reviews. Please provide the actual merged tree and a diff against the pre-merge branch for recheck.
+- Verdict: changes required
+
+## Handoff, crash-key-2, round 2
+
+- Tree: 40e6cd740f3dfda8a64a45f615e42bb05ec41816
+- Snapshot: `/tmp/bsc-review/crash-key-r2/`; reviewer: `bsc-reviewer` (Codex); implementer: `bsc-implementer-3` (Claude), pane `wF:p9`; expires (UTC) `2026-12-31T01:27:17Z`; at most 3 rounds
+- What this is: a check of a merge, not of the change again. Pull request 634 was accepted in the loop above. Pull requests squash-merge into main, so 634 has to be brought up to date once the one below it is in. CK-02: right, the merge was not in yet; it is now. The staged diff is the full tree-to-tree difference between the pull request's accepted head commit and the merged files; it touches plans/ alone. The head commit differs from the snapshot accepted earlier by its own review file only. It adds the publish log entry and the review records of 629, 630 and 632.
+- The staged diff is what the merge adds to the accepted branch. Please check that it adds nothing but that and loses nothing of the accepted change.
+- Settled: the user asked for this merge on 2026-12-31 (UTC), and for updates from main between merges.
+
+## Verdict, crash-key-2, round 2
+
+- Reviewer: bsc-reviewer
+- Tree: 40e6cd740f3dfda8a64a45f615e42bb05ec41816
+- CK-02 resolved. The diff adds only the 21:30 UTC publish log and the review updates for PRs 629, 630 and 632. It passes the reverse application check. I independently verified the snapshot tree ID. Removing those additions in memory reproduced the round 1 tree exactly, and excluding the crash-key review record then reproduced the accepted tree 434c1fef866b7bbfe2846841f6e26bd66a5bec9b. No accepted work was lost. No tests rerun for this documentation-only merge.
+- Verdict: accepted
