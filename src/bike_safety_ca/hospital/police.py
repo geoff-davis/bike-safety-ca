@@ -3,7 +3,7 @@
 ``python -m bike_safety_ca.hospital.police --county "Santa Clara" --ccrs <folder>
 --out <folder>`` reads the statewide CCRS files (``Crashes_YYYY.csv`` and so on) and
 writes ``police_<county>.csv``: one row per group, with how many people were hurt, killed
-and seriously hurt.  No crash or person has a row.  ``hospital.combined`` reads it.
+and seriously hurt.  ``--county California`` does the whole state.  No crash or person has a row.  ``hospital.combined`` reads it.
 
 A victim is a pedestrian or cyclist a police report lists as hurt or killed, by where the
 crash happened.  ``with_vehicle`` is true where a motor vehicle, moving or parked, was a
@@ -40,6 +40,7 @@ PLACES = {
     "IN ROAD - INCLUDES SHOULDER": "road",
 }
 TEENS, ADULTS = (10, 17), (25, 64)
+STATE = "California"
 OUTSIDE = "Outside any city"
 UNKNOWN = "not recorded"
 COLUMNS = ["measure", "group", "who", "people", "killed", "serious"]
@@ -73,6 +74,12 @@ def _read(path: Path, columns: list[str]) -> pd.DataFrame:
     return found.rename(columns=str.strip).assign(ccrs_file=path.stem)
 
 
+def _walked(path: Path) -> set[str]:
+    """The crashes of one yearly file in which a pedestrian or cyclist is listed."""
+    v = _read(path, ["CollisionId", "InjuredPersonType"])
+    return set(v.CollisionId[v.InjuredPersonType.isin(list(WHO))].dropna())
+
+
 def _filed(path: Path, state: str) -> pd.DataFrame:
     """One yearly file's crashes: id, agency and report number, and whether in the county."""
     c = _read(path, ["Collision Id", "County Code", "NCIC Code", "Report Number"])
@@ -101,6 +108,9 @@ def _rows(path: Path, columns: list[str], ids: set[str]) -> pd.DataFrame:
 
 
 def _here(crashes: pd.DataFrame, state: str) -> pd.Series:
+    """Whether each crash is in the county numbered ``state``; all are, for the state ("")."""
+    if not state:
+        return pd.Series(True, index=crashes.index)
     return crashes["County Code"].str.strip().str.lstrip("0").eq(state)
 
 
@@ -155,8 +165,11 @@ def read(folder: Path, county: str, years: tuple[int, int]) -> tuple[pd.DataFram
     """The county's crashes, and its pedestrian and cyclist victims.
 
     Every yearly file is read, those after ``years`` too: a later one can correct a report.
+    For ``STATE`` the crashes are only those with a pedestrian or cyclist.
     """
-    state = str(population.NAMES.index(county) + 1)  # CCRS numbers the counties 1 to 58
+    whole = county == STATE
+    # CCRS numbers the counties 1 to 58.
+    state = "" if whole else str(population.NAMES.index(county) + 1)
     files = {n: sorted(Path(folder).glob(f"{n}_*.csv")) for n in TABLES}
     found = {n: {p.stem.removeprefix(f"{n}_") for p in paths} for n, paths in files.items()}
     # A correction in one year's crash file needs that year's parties and people too.
@@ -164,7 +177,11 @@ def read(folder: Path, county: str, years: tuple[int, int]) -> tuple[pd.DataFram
     if missing := sorted(f"{n}_{y}.csv" for n in TABLES for y in needed - found[n]):
         raise ValueError(f"{folder} lacks {', '.join(missing)}")
     with ProcessPoolExecutor(3) as pool:  # the statewide files are large
-        ids = _wanted(pd.concat(pool.map(_filed, files["Crashes"], repeat(state))))
+        filed = pd.concat(pool.map(_filed, files["Crashes"], repeat(state)))
+        if whole:
+            walked = set().union(*pool.map(_walked, files["InjuredWitnessPassengers"]))
+            filed["here"] = filed.id.isin(walked)
+        ids = _wanted(filed)
         crashes, parties, people = (
             pd.concat(pool.map(_rows, files[n], repeat(columns), repeat(ids)), ignore_index=True)
             for n, columns in TABLES.items()
@@ -192,6 +209,12 @@ def short(crashes: pd.DataFrame) -> dict[str, list[int]]:
     table = named.loc[counts.sum(axis=1).gt(0)]
     found = {c: reporting.short_years(table, c) for c in sorted(set(crashes.city) - {OUTSIDE})}
     return {c: [int(y) for y in f.year] for c, f in found.items() if len(f)}
+
+
+def _county(code: object) -> str:
+    number = "" if pd.isna(code) else str(code).strip()
+    known = number.isdigit() and 1 <= int(number) <= len(population.NAMES)
+    return population.NAMES[int(number) - 1] if known else UNKNOWN
 
 
 def _light(word: object) -> str:
@@ -246,6 +269,8 @@ def summarise(victims: pd.DataFrame, recent: tuple[int, int] = RECENT) -> pd.Dat
         "age": (since45, hit),
         "school_time": (band + school.map({True: " yes", False: " no"}), hit),
     }
+    if "county" in v:
+        splits["county"] = (v.county, hit)
     rows = []
     for measure, (group, kept) in splits.items():
         named = v[kept].assign(measure=measure, group=group[kept], people=1)
@@ -263,17 +288,26 @@ def write(folder: Path, county: str, out: Path) -> Path:
     names = pd.concat([crashes["City Name"], victims["City Name"]])
     home = dict(zip(names, _city(names)))
     crashes, victims = (t.assign(city=t["City Name"].map(home)) for t in (crashes, victims))
+    if county == STATE:
+        victims["county"] = victims["County Code"].map(_county)
     out.mkdir(parents=True, exist_ok=True)
     target = out / file_name(county)
     summarise(victims).to_csv(target, index=False)
-    about = {"county": county, "years": YEARS, "recent": RECENT, "short_reports": short(crashes)}
+    about = {
+        "county": county,
+        "years": YEARS,
+        "recent": RECENT,
+        "short_reports": {} if county == STATE else short(crashes),
+    }
     target.with_suffix(".json").write_text(json.dumps(about, indent=1) + "\n")
     return target
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="One county's police-recorded victims, as totals.")
-    parser.add_argument("--county", required=True, choices=population.NAMES, metavar="COUNTY")
+    parser.add_argument(
+        "--county", required=True, choices=[STATE, *population.NAMES], metavar="COUNTY"
+    )
     parser.add_argument("--ccrs", type=Path, required=True, help="the statewide CCRS folder")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
