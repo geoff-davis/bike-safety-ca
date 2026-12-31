@@ -34,6 +34,8 @@ KEYS = {
     "promising": ({"name", "why"}, set()),
     "leads": ({"where", "places"}, set()),
 }
+# The maps the first two rights questions hold back.
+FINNISH = {"Helsinki", "Oulu"}
 LINK = re.compile(r"https://[^\s\"'<>]+|(?!/)(?!\.)[\w./-]+/")
 
 ANSWER = """{place}
@@ -120,7 +122,8 @@ def _write(contact: str, place: str, words: str, subject: str, body: str) -> str
 def _map(entry: dict[str, Any], contact: str, up: str) -> str:
     e = html.escape
     link = str(entry.get("link", ""))
-    href = link if link.startswith("https://") else up + link
+    # A page of this site is named as a file, as every link here is, so the checks can find it.
+    href = link if link.startswith("https://") else f"{up}{link}index.html"
     opened = (
         f'<p class="open"><a class="button" href="{e(href)}">Open the {e(entry["name"])} map</a></p>'
         if link
@@ -152,6 +155,7 @@ def body(words: dict[str, list[dict[str, Any]]], contact: str, up: str = "../") 
     """The page between the site's bar and its footer. ``up`` leads to the site's root."""
     e = html.escape
     public = [entry["name"] for entry in words["maps"] if entry.get("link")]
+    finnish = FINNISH & set(public)
     suggest = _write(contact, "", "Suggest a city", "Suggest a city", SUGGEST)
     return (
         f"<h1>{TITLE}</h1>"
@@ -173,8 +177,9 @@ def body(words: dict[str, list[dict[str, Any]]], contact: str, up: str = "../") 
         "<li>Our method has been tested on the city’s own crashes.</li>"
         "<li>Someone local has checked the map.</li></ul>"
         '<h2 id="rights">Can you answer a question about data rights?</h2>'
-        "<p>These hold us back more than anything else. The first two are why the Finnish maps"
-        " aren’t public. A link to a rule, a license or an official answer helps most.</p>"
+        "<p>These hold us back more than anything else."
+        + ("" if finnish else " The first two are why the Finnish maps aren’t public.")
+        + " A link to a rule, a license or an official answer helps most.</p>"
         f'<ol class="rights">{"".join(_right(q, contact) for q in words["rights"])}</ol>'
         '<h2 id="candidates">Good candidates for new maps</h2>'
         "<p>We’ve opened the crash records for these places and tried our method on them. For each,"

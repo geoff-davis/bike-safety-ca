@@ -100,7 +100,9 @@ CRASH_GUIDE = "check-a-street-or-intersection"  # the guide's section on the cra
 # to the same place in the site; a page one folder down names one ``../images/...``.
 IMAGES = "images"
 # The folders that stay at the top of the site, whatever ``place:`` says.
-TOP_FOLDERS = frozenset({"methods", "how-to", "credits", "deck", "fonts", "leaflet", IMAGES})
+TOP_FOLDERS = frozenset(
+    {"methods", "how-to", "credits", "deck", "experimental", "fonts", "leaflet", IMAGES}
+)
 # The corner pages the published site has had (``<city>/corner/<streets>``, one a line,
 # beside ``cities.yaml``): one whose corner has left its city's lists keeps its page
 # (``corner_pages.kept``), as its address may have been shared.

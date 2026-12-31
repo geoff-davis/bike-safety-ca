@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from test_site import _outputs
 
-from bike_safety_ca.site import experimental
-from bike_safety_ca.site.build import build, load
+from bike_safety_ca.site import experimental, layout
+from bike_safety_ca.site.build import TOP_FOLDERS, build, check, load
 
 WORDS = Path(__file__).parent.parent / "site" / experimental.SOURCE
 
@@ -28,6 +28,37 @@ def test_a_map_is_linked_only_once_it_has_an_address() -> None:
     assert page.count("Open the Toronto map</a>") == page.count("Open the") == 1
     assert 'href="https://ca.example.org/toronto/"' in page
     assert "None of the maps is public yet." not in page
+
+
+@pytest.mark.parametrize("name", ["Toronto", "Helsinki", "Oulu"])
+def test_the_finnish_maps_are_called_private_only_while_they_are(name: str) -> None:
+    words = experimental.read(WORDS)
+    said = "the Finnish maps aren’t public"
+    assert said in experimental.body(words, "")
+    next(m for m in words["maps"] if m["name"] == name)["link"] = "https://example.org/map/"
+    assert (said in experimental.body(words, "")) == (name == "Toronto")
+
+
+def test_a_map_on_this_site_is_linked_as_a_page_the_checks_can_find(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (config.parent / experimental.SOURCE).write_text(
+        WORDS.read_text().replace(
+            "  - name: Toronto\n", "  - name: Toronto\n    link: experimental/toronto/\n", 1
+        )
+    )
+    site, out = load(config, tmp_path), tmp_path / "site"
+    # The map's own page is not there yet, and the checks say so.
+    with pytest.raises(ValueError, match="missing file: ../experimental/toronto/index.html"):
+        build(site, out, thumbnails=False)
+    toronto = out / "experimental" / "toronto" / "index.html"
+    toronto.parent.mkdir()
+    toronto.write_text("<p>map</p>")
+    assert not [p for p in check(out, [out / experimental.PAGE], site) if "links" in p]
+
+
+def test_the_places_cannot_be_moved_into_its_folder() -> None:
+    assert experimental.PAGE.split("/")[0] in TOP_FOLDERS
+    assert layout.problem("experimental", {"town"}, TOP_FOLDERS)
 
 
 def test_no_private_draft_is_linked() -> None:
