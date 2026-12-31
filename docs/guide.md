@@ -1322,8 +1322,8 @@ so it only adds to the link's name and never holds anything a reader needs.
 `site/experimental.yaml` holds the words of the Experimental page
 (`experimental/index.html`): the draft maps of places outside California, what
 each needs, open questions about data rights, and candidates for new maps. When
-the file is there the build writes the page, and a line at the top of the home page
-points to it, as maps once one is linked and as places we are exploring until then. A map
+the file is there the build writes the page, and a card under the home page's
+city menu points to it, naming the maps that are linked, or none until one is. A map
 is linked only once its entry has a `link` to a public page, or a `folder` under `--root` with
 its `crash-map.html` and `crash-map-walking.html`. The build copies a folder's two maps to
 `experimental/<name>/` and stops if one has no experimental header, so a `folder` makes the

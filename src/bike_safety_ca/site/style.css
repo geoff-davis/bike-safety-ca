@@ -219,6 +219,14 @@ section.reports h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
 section.reports ul { margin: 0; padding-left: 1.2rem; }
 section.reports li { margin: .45rem 0; }
 section.reports li > a { font-weight: 600; }
+/* The home page's card for the maps outside California (``experimental.card``). */
+a.elsewhere { display: flex; flex-direction: column; gap: .25rem; margin: 1.25rem 0 0;
+  padding: .8rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 6px; color: inherit; text-decoration: none; font-size: 16px; line-height: 1.45; }
+a.elsewhere:hover { background: #eef3ee; }
+a.elsewhere b { font-size: 17px; line-height: 1.3; }
+a.elsewhere .go { font-weight: 600; color: var(--accent); }
+a.elsewhere:hover .go { text-decoration: underline; }
 /* A slide deck as a card with a small picture of its cover (build.py: deck_card): on a
    city's page above its lists, on the home page by its figures. Filled in the
    site's soft green, so it does not read as another box of reports. */
@@ -342,7 +350,7 @@ a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   .skip { display: none; }
   header, div.crumbs, nav.on-page { display: none; }
-  p.lead-actions, p.to-sections, a.deck-card { display: none; }
+  p.lead-actions, p.to-sections, a.deck-card, a.elsewhere { display: none; }
   details.fold > summary { display: none; }
   details.fold::details-content { content-visibility: visible; }
   .screen { display: none; }

@@ -104,7 +104,8 @@ def test_the_home_page_leads_to_it_only_when_there_is_one(tmp_path: Path) -> Non
     build(load(config, tmp_path), out, thumbnails=False)
     # It offers maps only once one can be opened.
     home = (out / "index.html").read_text()
-    assert f'<a href="{experimental.PAGE}">see where, and how you can help</a>' in home
+    assert f'<a class="elsewhere" id="experimental" href="{experimental.PAGE}">' in home
+    assert "See where, and how you can help" in home and "Experimental maps:" not in home
     page = (out / experimental.PAGE).read_text()
     assert len(re.findall(r'class="trial"', page)) == 4
     assert '<link rel="stylesheet" href="../style.css">' in page
@@ -114,7 +115,18 @@ def test_the_home_page_leads_to_it_only_when_there_is_one(tmp_path: Path) -> Non
     (config.parent / experimental.SOURCE).write_text(words)
     build(load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
-    assert f'<a href="{experimental.PAGE}">see our experimental maps</a>' in home
+    assert "<b>Experimental maps: Toronto</b>" in home and "how you can help" not in home
+
+
+def test_the_home_page_card_names_every_map_that_can_be_opened() -> None:
+    words = experimental.read(WORDS)
+    for entry in words["maps"]:
+        entry.pop("link", None)
+    assert "<b>We’re exploring other places</b>" in experimental.card(words)
+    names = ("Toronto", "Toronto and Melbourne", "Toronto, Melbourne and Helsinki")
+    for entry, said in zip(words["maps"], names, strict=False):
+        entry["link"] = "https://example.org/map/"
+        assert f"<b>Experimental maps: {said}</b>" in experimental.card(words)
 
 
 def test_local_questions_are_folded_and_the_maps_come_first() -> None:
@@ -151,7 +163,7 @@ def test_a_places_two_maps_are_copied_into_the_site(tmp_path: Path) -> None:
     page = (out / experimental.PAGE).read_text()
     assert '<a class="button" href="../experimental/toronto/crash-map.html">Open the' in page
     assert "None of the maps is public yet." not in page
-    assert "see our experimental maps" in (out / "index.html").read_text()
+    assert "Experimental maps: Toronto<" in (out / "index.html").read_text()
     for name in experimental.MAPS.values():
         copied = out / "experimental" / "toronto" / name
         text = copied.read_text()
