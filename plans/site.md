@@ -634,6 +634,29 @@ sent with `noindex`; Oakland's two crash maps, deck and one intersection page op
 errors; 139 old and short addresses lead to a page; and 154 report, briefing, residents',
 slides and findings addresses return 404.
 
+Published on 2026-12-31 at 01:58 UTC, from main `e75f96f`: deployment `a904808d`;
+the one before it, `e35ab695`, is the rollback. Both crash maps of all 22 cities were
+drawn again, into the folders dated 2026-12-30c, and the 14 route studies' maps come from
+their folders dated 2026-12-30 (PR 636). On the crash maps: links from the pop-ups to the
+intersections' own pages, and ranks as "#3 of 20" (PR 627); "Worth looking at" on the
+cards, shorter lists and the background map under Layers (PR 629); the Recorded crashes
+panel, which opens with the city's totals and lists the intersections with the most
+crashes in view (PR 630); a header that holds still from view to view (PR 632); and
+pop-ups that step clear of the key (PR 634). The city pages and the guide say "Priority
+places", as the route maps now do (PR 633). The crashes, ranks, lists and student counts
+are the same in every city; `corner_states.json` differs in the 11 cities with route
+studies, in the route folders' names alone. 1,098 pages at the same addresses as before:
+`site/published-corners.txt` is unchanged. Checked before the upload: no report, briefing
+or findings files (`site/publishable.py`); `noindex` in `_headers`; no broken link; all
+1,498 links from the pop-ups to a page; 384 "Worth looking at" lines the same on the map
+as on the city page; the panel's totals the same as the city page's on all 44 maps; the
+header and key at 412, 820 and 1280 px in three cities; and printed pages. Uploaded once,
+with the `wrangler` command of `make publish`. Checked live: all 1,546 files match the
+upload, apart from what Cloudflare adds or hides (email addresses, its scripts), each sent
+with `noindex`, nine of them only once its cache had caught up; 139 old and short addresses
+lead to a page; and 176 report, briefing, residents', slides and findings addresses return
+404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
