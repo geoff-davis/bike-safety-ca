@@ -6749,6 +6749,20 @@ def _coordinate(value: Any) -> TypeGuard[float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _covers(crash_map: Path) -> list[list[float]] | None:
+    """The south-west and north-east corners of the crashes a crash map holds; ``None``
+    where its table of crashes cannot be read."""
+    rows = [
+        row
+        for row in _map_rows(crash_map.read_text()) or []
+        if _coordinate(row.get("lat")) and _coordinate(row.get("lon"))
+    ]
+    if not rows:
+        return None
+    lats, lons = [row["lat"] for row in rows], [row["lon"] for row in rows]
+    return [[min(lats), min(lons)], [max(lats), max(lons)]]
+
+
 def host_links(crash_map: Path, address: str, city: str, modes: bool = False) -> str:
     """The block of links a walkbike-routes map reads from the site's bar to link its
     places to the city's crash map (walkbike-routes docs/site-export.md, "Links to a
@@ -6756,7 +6770,8 @@ def host_links(crash_map: Path, address: str, city: str, modes: bool = False) ->
     ``covers`` the corners of the crashes the map holds, left out when its table of
     crashes cannot be read. The crash map opens on a ``#lat,lng,zoom`` view, which the
     route map fills in for each place. ``popups`` is the address of the crash map's
-    pop-ups for the route map's crash layers (``route_popups``), when there are some.
+    pop-ups for the route map's crash layers (``route_popups``), when there are some;
+    ``popups_by_mode``, ``covers_by_mode`` and ``lists`` add the walking map's.
     With ``modes``, for a city with a walking map, the addresses hold ``{mode}``, which a
     route map fills in with "biking" or "walking", if it can (``fills_mode``)."""
     at = "#{mode}" if modes else ""
@@ -6765,18 +6780,31 @@ def host_links(crash_map: Path, address: str, city: str, modes: bool = False) ->
         "place": address + (at + "," if modes else "#") + "{lat},{lng},{zoom}",
         "label": f"{city} crash map",
     }
-    rows = [
-        row
-        for row in _map_rows(crash_map.read_text()) or []
-        if _coordinate(row.get("lat")) and _coordinate(row.get("lon"))
-    ]
-    if rows:
-        lats, lons = [row["lat"] for row in rows], [row["lon"] for row in rows]
-        entry["covers"] = [[min(lats), min(lons)], [max(lats), max(lons)]]
+    if covers := _covers(crash_map):
+        entry["covers"] = covers
     # The crash map's pop-ups for the route map's crash layers, beside the crash map
     # (``route_popups``), when the build has written them.
     if crash_map.with_name(route_popups.FILE).is_file():
         entry["popups"] = posixpath.join(posixpath.dirname(address), route_popups.FILE)
+    # The same by the way of getting about, and the short lists, which route maps made
+    # before them pass over (plans/route-map-popups.md).
+    here = {
+        mode: crash_map.with_name(name)
+        for mode, name in route_popups.FILES.items()
+        if crash_map.with_name(name).is_file()
+    }
+    if here:
+        entry["popups_by_mode"] = {
+            mode: posixpath.join(posixpath.dirname(address), path.name)
+            for mode, path in here.items()
+        }
+        entry["covers_by_mode"] = {
+            mode: covers
+            for mode in here
+            if (covers := _covers(crash_map.with_name(route_popups.MAPS[mode])))
+        }
+    if crash_map.with_name(route_popups.LISTS_FILE).is_file():
+        entry["lists"] = posixpath.join(posixpath.dirname(address), route_popups.LISTS_FILE)
     # Nothing in the block, a city's name included, can close the script tag.
     text = json.dumps({"crash_map": entry}).replace("</", "<\\/")
     return f'<script type="application/json" id="host-links">{text}</script>'
@@ -7139,7 +7167,7 @@ def _route_links(study: dict[str, Any], slug: str) -> str:
 
 
 # The walking map, beside the crash map it is switched to and from (``report.walking``).
-WALKING_MAP = "crash-map-walking.html"
+WALKING_MAP: str = route_popups.WALKING_MAP
 
 
 def fills_mode(page: Path) -> bool:
@@ -7673,6 +7701,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         walks = walking_map(city, out / city.id)
         if route_studies(city):  # the pop-ups its route maps' crash layers show
             route_popups.write(out / city.id / "crash-map.html")
+            if walks:
+                route_popups.write(out / city.id / WALKING_MAP, "walking")
         for name, source in pdfs(city).items():
             _copy(source, out / city.id / name)
         for study in route_studies(city):
@@ -7796,6 +7826,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
             change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, rules)
             corner_links.add(out / city.id / WALKING_MAP, own_pages, worth_looking(city, True))
+        if route_studies(city):  # the listed corners its route maps read as they open
+            route_popups.write_lists(out / city.id, own_pages)
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
