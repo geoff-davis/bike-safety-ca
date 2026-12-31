@@ -75,7 +75,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","aboutrk","aboutun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","yrs","yrsay","yrgo","more","moretog","morebox","skipmap","said",
   "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
@@ -657,8 +657,8 @@ def test_long_tables_say_how_many_rows_were_left_out() -> None:
     panel = _run(rows, "console.log(JSON.stringify(T_.panel()));")
     assert "and 2 more streets with 3 or more crashes." in panel
     assert "S11 Street" in panel and "S12 Street" not in panel  # ties go by name, not record order
-    # The redesign shows the first six patterns and a button for the other eleven.
-    assert "and 11 more" in panel
+    # The first four kinds of crash, and a button for the other thirteen.
+    assert "and 13 more" in panel
 
 
 def test_what_a_streets_crashes_have_in_common_has_a_row_of_its_own() -> None:
@@ -846,18 +846,21 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # risky intersections if it has one; and it leads to the crashes themselves.
     # (It gave these in one run of sentences before the card.)
     assert popup.startswith(
-        "A / B Stand-out, 1 of 2 3 bike crashes since 2019. None serious or fatal."
+        "A / B Stand-out, #1 of 2 Rank 1 of 2 3 bike crashes since 2019. None serious or fatal."
         " This corner 3 Similar corners less than 1"
         f" Most common: {conflict_clause(RIGHT_TURN)} (3 of 3). See the 3 crashes"
     )
     assert "About these numbers 3 bike crashes recorded, where a similar intersection" in popup
-    assert other.startswith("C / D Stand-out, 2 of 2 ") and "Also on the Risky list, 1 of" in other
+    assert (
+        other.startswith("C / D Stand-out, #2 of 2 Rank 2 of 2 ")
+        and "Also on the Risky list, #1 of" in other
+    )
     # The panel lists them in the list's order, and the key says what the circles mean.
     assert "More crashes than similar intersections: 2" in seen["panel"]
-    assert (
-        "more bike crashes on record in 2019–2024 than a similar intersection would usually have"
-        in seen["panel"]
-    )
+    assert "Each has more bike crashes than a similar intersection" in seen["panel"]
+    # What the circles are and how the list was made is folded under it (``about``).
+    assert "How this list is made" in seen["panel"]
+    assert "more bike crashes on record in 2019–2024" not in seen["panel"]
     # Redesign: No. · Corner · Recorded · Typical; what the crashes share is in the pop-up.
     assert seen["panel"].index("1 , hard to explain by chance A / B 3 0.4") < seen["panel"].index(
         "2 C / D 2 under 0.1"
@@ -1010,7 +1013,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
         '$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso()'
         in template
     )
-    assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
+    assert '<div class="note screen">${UNNOTE}</div>`)}${kindsTable()}`' in template
     assert template.count('<div class="note">${UNNOTE}</div>') == 0
 
 
@@ -1658,7 +1661,7 @@ def test_each_row_of_a_list_holds_a_button() -> None:
     button = '<button type="button" class="rb'
     # A pattern's button holds its count, its words and a bar (redesign).
     assert (
-        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{up(hook)}'
+        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{up(movement.brief(hook))}'
         in found["city"]
     )
     assert (
@@ -1994,7 +1997,7 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
         LAYERS,
         script,
         "const out=[];for(const v of ['crashes','risk','unusual','crashes']){T_.set('view',v);"
-        "out.push([document.title,T_.ids.title.textContent]);}"
+        "out.push([document.title,T_.ids.title.innerHTML]);}"
         "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
         "T_.set('view','risk');toPrint();out.push(T_.ids.ptitleh.textContent);"
         "console.log(JSON.stringify(out));",
@@ -2004,11 +2007,24 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
         "Risky intersections from the crash model, Los Altos",
         "More crashes than similar intersections, Los Altos",
     ]
-    assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
+    assert [tab for tab, _heading in found[:4]] == [*titles, titles[0]]
+    # The heading is the city, so that nothing after it moves; the view's name is kept for a
+    # phone and a screen reader.
+    for (_tab, heading), title in zip(found[:4], [*titles, titles[0]], strict=True):
+        view = title.removesuffix("Los Altos")
+        assert (
+            heading
+            == f'<span class="tv">{view}</span>Los Altos<span class="tm">, bike crashes</span>'
+        )
     assert found[4] == titles[1]  # the printed heading says the same
     page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
     assert "<title>Bike crashes, Los Altos</title>" in page
-    assert '<h1 id="title">Bike crashes, Los Altos</h1>' in page
+    # On a wide screen the heading is the city, in every view: the rest is for a phone and a
+    # screen reader (.tv), and a page with no Biking and Walking switch says which it is (.tm).
+    assert (
+        '<h1 id="title"><span class="tv">Bike crashes, </span>Los Altos'
+        '<span class="tm">, bike crashes</span></h1>' in page
+    )
     assert "Crash Movement Map" not in page and "Crash movement map" not in page
 
 
@@ -2020,19 +2036,70 @@ def test_a_map_published_on_the_site_keeps_the_site_s_name_in_its_tab() -> None:
         LAYERS,
         "T_.meta={'meta[name=\"crash-map-site\"]':{content:'Example site'}};",
         script,
-        "const out=[[document.title,T_.ids.title.textContent]];"
+        "const out=[[document.title,T_.ids.title.innerHTML]];"
         "for(const v of ['risk','crashes']){T_.set('view',v);"
-        "out.push([document.title,T_.ids.title.textContent]);}"
+        "out.push([document.title,T_.ids.title.innerHTML]);}"
         "console.log(JSON.stringify(out));",
     )
-    assert found == [
-        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
-        [
-            "Risky intersections from the crash model, Los Altos | Example site",
-            "Risky intersections from the crash model, Los Altos",
-        ],
-        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
+    assert [tab for tab, _heading in found] == [
+        "Bike crashes, Los Altos | Example site",
+        "Risky intersections from the crash model, Los Altos | Example site",
+        "Bike crashes, Los Altos | Example site",
     ]
+    assert not any("Example site" in heading for _tab, heading in found)
+
+
+def test_a_pop_up_beside_the_key_steps_clear_of_it() -> None:
+    """How far a pop-up steps sideways, its tip still on its mark, and how far the map slides
+    for the rest; nothing where the two do not meet or there is no room beside the key."""
+    box = "({left:l,right:l+W,top:t,bottom:t+150,width:W})"
+    found = _node(
+        _page_script([AWAY]),
+        f"const stepOf=(l,t,W,edge)=>pastKey({box},{{left:10,right:250,top:180,bottom:700}},edge,190);"
+        "console.log(JSON.stringify([stepOf(200,200,400,880),stepOf(20,200,400,880),"
+        "stepOf(200,10,400,880),stepOf(260,200,400,880),stepOf(200,200,400,600)]))",
+    )
+    assert found == [[58, 0], [190, 48], None, None, None]
+
+
+def test_a_pop_up_opened_from_the_list_leaves_the_map_where_it_is() -> None:
+    """It was placed beside the panels as it opened; a slide would change the list under the
+    pointer. One opened from its mark still steps clear."""
+    moved = _node(
+        _page_script([AWAY]),
+        "L_.point=o=>o;const box=(l,r)=>({left:l,right:r,top:200,bottom:350,width:r-l});let went=[];"
+        "globalThis.innerWidth=1280;byId('map').getBoundingClientRect=()=>box(0,900);"
+        "lg.getContainer=()=>({getBoundingClientRect:()=>box(10,250)});map.panBy=by=>went.push(by);"
+        "const pop=spot=>{const el={offsetWidth:400,querySelector:q=>q.includes('wrapper')"
+        "?{getBoundingClientRect:()=>box(20,420)}:{style:{}}};"
+        "return {spot,options:{offset:{x:0,y:7}},getElement:()=>el,update(){}};};"
+        "const out=[];for(const spot of [undefined,{lat:1,lon:1}]){went=[];openPop=pop(spot);"
+        "clearKey(openPop);out.push([went.length,openPop.off0!==undefined]);}"
+        "console.log(JSON.stringify(out))",
+    )
+    assert moved == [[1, True], [0, False]]
+
+
+def test_the_header_holds_still_from_view_to_view() -> None:
+    # The count's room does not depend on its words, and Filters is as wide as Years.
+    assert "@media screen and (min-width:761px){#count{flex:1 1 40em;" in TEMPLATE
+    assert "(max-width:760px){#count{min-height:3em}}" in TEMPLATE
+    assert "#ftog::after{content:attr(data-b)}" in TEMPLATE
+    assert "@media screen and (min-width:481px){.tv{position:absolute;width:1px;" in TEMPLATE
+    script = _page_script([AWAY], ranked=RANKED, unusual=UNUSUAL)
+    panels = _node(
+        script,
+        "const out=[T_.ids.ftog.dataset];for(const v of ['crashes','risk','unusual']){T_.set('view',v);"
+        "out.push(T_.ids.panel.innerHTML);}console.log(JSON.stringify(out));",
+    )
+    assert panels.pop(0) == {"a": "Filters", "b": "Years"}  # as wide as the wider of the two
+    # Each view's name heads its panel.
+    heads = [re.sub("<[^>]*>", "", panel[: panel.index("</h2>")]) for panel in panels]
+    assert heads[0] == "Recorded crashes"
+    # Not in the class that hides text for screen readers alone, which a phone still needs.
+    assert '<h2 class="vname">' in panels[0] and ".tm,.vname{display:none}" in TEMPLATE
+    assert heads[1].startswith("Risky intersections")
+    assert heads[2].startswith("More crashes than similar intersections")
 
 
 def test_the_page_has_one_link_colour_and_headings_of_readable_size() -> None:
@@ -2058,7 +2125,8 @@ def test_the_risk_view_says_what_its_circles_are_once() -> None:
     found = _node(
         LAYERS,
         _page_script([AWAY], ranked=RANKED, circles=circles),
-        "T_.set('view','risk');console.log(JSON.stringify([T_.key(),T_.panel()]));",
+        "T_.set('view','risk');T_.ids.aboutrk.onclick();"
+        "console.log(JSON.stringify([T_.key(),T_.panel()]));",
     )
     key, panel = found
     assert "Expected bike crashes per 10 years" in key and "Outlined and numbered: the top" in key
@@ -2353,14 +2421,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04",
             "",
             [34.06, -118.04, 16],
-            "C / D Risky, 1 of 3 1 bike crash since 2019.",
+            "C / D Risky, #1 of 3 Rank 1 of 3 1 bike crash since 2019.",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         (
             "?view=unusual&corner=34.05,-118.05",
             "",
             [34.05, -118.05, 16],
-            "A / B Stand-out, 1 of 1 2 bike crashes since 2019.",
+            "A / B Stand-out, #1 of 1 Rank 1 of 1 2 bike crashes since 2019.",
             f"?view=unusual&{HERE}",
         ),
         # A ranked corner with no estimate and no crash; and one a few feet from another.
@@ -2368,14 +2436,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.07,-118.03",
             "",
             [34.07, -118.03, 16],
-            "E / F Risky, 2 of 3 No bike crash at this intersection is on this map.",
+            "E / F Risky, #2 of 3 Rank 2 of 3 No bike crash at this intersection is on this map.",
             "?view=risk&corner=34.07000,-118.03000",
         ),
         (
             "?view=risk&corner=34.06001,-118.04001",
             "",
             [34.06001, -118.04001, 16],
-            "G / H Risky, 3 of 3",
+            "G / H Risky, #3 of 3 Rank 3 of 3",
             "?view=risk&corner=34.06001,-118.04001",
         ),
         # With a place of its own, the address keeps it, and the pop-up is opened there.
@@ -2384,7 +2452,7 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04&open=1",
             "#34.058,-118.042,15",
             [34.058, -118.042, 15],
-            "C / D Risky, 1 of 3",
+            "C / D Risky, #1 of 3 Rank 1 of 3",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         # Among the recorded crashes a corner alone is a place come to for its crashes:
@@ -2549,7 +2617,7 @@ PRINTED = {
         "",
         "row('rk',1,1);",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "a risky corner in the address": (
@@ -2557,7 +2625,7 @@ PRINTED = {
         "#34.062,-118.042,16",
         "",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "a corner the risky view has not": (
@@ -2573,7 +2641,7 @@ PRINTED = {
         "",
         "row('un',1,1);",
         (34.05, -118.05),
-        "A / B Stand-out, 1 of 1",
+        "A / B Stand-out, #1 of 1 Rank 1 of 1",
         HERE,
     ),
     "a risky corner's row, at a place": (
@@ -2581,7 +2649,7 @@ PRINTED = {
         "#34.06,-118.04,15",
         "row('rk',1,1);",
         (34.06, -118.04),
-        "C / D Risky, 1 of 3",
+        "C / D Risky, #1 of 3 Rank 1 of 3",
         THERE,
     ),
     "an unusual corner's row, at a place": (
@@ -2589,7 +2657,7 @@ PRINTED = {
         "#34.05,-118.05,15",
         "row('un',1,1);",
         (34.05, -118.05),
-        "A / B Stand-out, 1 of 1",
+        "A / B Stand-out, #1 of 1 Rank 1 of 1",
         HERE,
     ),
 }
@@ -2855,7 +2923,7 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
     assert found["none"] == [
         True,
         True,
-        "A / B No bike crash here matches the filters. More crashes than similar intersections, number 1: 3 bike crashes recorded.",
+        "A / B No bike crash here matches the filters. More crashes than similar intersections, #1 Rank 1 : 3 bike crashes recorded.",
     ]
     assert found["back"] == [False, True]
     assert found["crash"] == [True, True, True] and found["gone"] == [False, True, True]
@@ -3004,7 +3072,7 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
     assert found["none"] == (
-        "E / F Risky, 2 of 3 No bike crash at this intersection is on this map. About these numbers why not"
+        "E / F Risky, #2 of 3 Rank 2 of 3 No bike crash at this intersection is on this map. About these numbers why not"
         " The estimate is for comparing corners. It is not a forecast or the risk of one trip."
     )
 
@@ -3393,7 +3461,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "main / oak",
             [34.05, -118.05, 16],
-            "Main Street / Oak Road Risky, 1 of 2 ",
+            "Main Street / Oak Road Risky, #1 of 2 Rank 1 of 2 ",
         ),
         (
             "risk",
@@ -3405,7 +3473,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "unusual",
             "main and oak",
             [34.05, -118.05, 16],
-            "Main Street / Oak Road Stand-out, 1 of 1 ",
+            "Main Street / Oak Road Stand-out, #1 of 1 Rank 1 of 1 ",
         ),
         (
             "unusual",
@@ -3910,9 +3978,9 @@ def test_the_repeated_patterns_open_to_the_whole_list_and_back() -> None:
     few, every, opened, again, closed, markup = found
     # Opened, the focus goes to the first new row, so Tab goes on through the new rows
     # (MPNL-001); closed, it stays on the button.
-    assert opened == "k:pattern 06" and closed == "morepats"
-    assert "Pattern 05" in few and "Pattern 06" not in few and "and 2 more" in few
-    assert "Pattern 07" in every and "Show fewer" in every and "and 2 more" not in every
+    assert opened == "k:pattern 04" and closed == "morepats"
+    assert "Pattern 03" in few and "Pattern 04" not in few and "and 4 more" in few
+    assert "Pattern 07" in every and "Show fewer" in every and "and 4 more" not in every
     assert again == few
     assert 'style="width:100%"' in markup and 'style="width:50%"' in markup  # 4 crashes, then 2
 
@@ -3956,9 +4024,9 @@ def test_the_police_reporting_warning_is_at_the_top_of_the_panel_in_every_view()
     )
 
 
-def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
-    # Redesign: Rank · Corner · Recorded · Expected, the top five and "Show all 7", which
-    # gives the focus to the sixth row; the unusual corners likewise. On paper, every row.
+def test_the_corner_tables_show_ten_rows_then_all_of_them() -> None:
+    # Redesign: Rank · Corner · Recorded · Expected, the top ten and "Show all 12", which
+    # gives the focus to the eleventh row; the unusual corners likewise. On paper, every row.
     ranked = [
         {
             "r": i,
@@ -3966,11 +4034,11 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
             "n": f"K{i} / L",
             "lat": 34.05 + i / 1000,
             "lon": -118.05,
-            "o": 8 - i,
-            "e": None if i == 7 else round(3 - i / 4, 1),
+            "o": 13 - i,
+            "e": None if i == 12 else round(3 - i / 4, 1),
             "w": "why",
         }
-        for i in range(1, 8)
+        for i in range(1, 13)
     ]
     corners = {
         "y": "2019–2024",
@@ -3982,10 +4050,10 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
                 "lat": 34.05 + i / 1000,
                 "x": 2 - i / 10,
                 "v": i < 3,
-                "o": 9 - i,
-                "t": 0.03 if i == 6 else 0.5,
+                "o": 14 - i,
+                "t": 0.03 if i == 11 else 0.5,
             }
-            for i in range(1, 7)
+            for i in range(1, 12)
         ],
     }
     found = _node(
@@ -3999,15 +4067,24 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
     )
     few, every, opened, again, closed, unusual, markup, unopened, paper = found
     assert "Rank Intersection Recorded Expected" in few
-    assert "K5 / L 3 1.8" in few and "K6 / L" not in few and "Show all 7" in few
-    assert "K7 / L 1 –" in every and "Show the first 5" in every  # no estimate: a dash
-    assert opened == "rk:6" and closed == "allrk" and again == few
-    assert "No. Intersection Recorded Similar intersection" in unusual and "U6 / V" not in unusual
-    assert "Show all 6" in unusual and unopened == "un:6"
+    assert "K10 / L 3 0.5" in few and "K11 / L" not in few and "Show all 12" in few
+    assert "K12 / L 1 –" in every and "Show the first 10" in every  # no estimate: a dash
+    assert opened == "rk:11" and closed == "allrk" and again == few
+    assert "No. Intersection Recorded Similar intersection" in unusual and "U11 / V" not in unusual
+    assert "Show all 11" in unusual and unopened == "un:11"
     # The badge is the circle's colour: dark purple with a white number, light with ink.
     assert '<span class="badge" style="background:#54278f;color:#fff">1</span>' in markup
     assert '<span class="badge" style="background:#bcb4dd;color:var(--ink)">3</span>' in markup
-    assert "K7 / L" in paper and "Show all" not in paper and "Show the first" not in paper
+    assert (
+        "K10 / L" in paper
+        and "and 2 more, on the map." in paper
+        and "Show all" not in paper
+        and "Show the first" not in paper
+    )
+    # What the list is and how it was made is folded under it; the line over it stays.
+    assert "Where our crash model expects the most bike crashes" in few
+    assert "How this list is made" in few and "Tested on later years" not in few
+    assert few.index("K10 / L") < few.index("How this list is made")
 
 
 def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
@@ -4039,7 +4116,7 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     )
     risk, unusual = found
     assert '<div class="tw"><table>' in risk and "Rank in area" not in risk
-    assert '<td class="n">1<span class="sub">11 in area</span></td>' in risk
+    assert '<td class="n">1<span class="sub">#11 in the wider area</span></td>' in risk
     assert "U1 2 under 0.1" in unusual
     assert "Show the top 50" in unusual and "Show all" not in unusual
 
@@ -5074,7 +5151,7 @@ def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> No
     # Redesign section 14: the lowered sheet shows the headline count, then the data warning
     # in one line. The count's block is drawn first on a phone (it follows the warning in
     # the markup, which a desktop keeps); its heading is hidden from sight while lowered.
-    assert 'let h=`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
+    assert '`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
     assert "body:not(.printing) #panel .ivb{order:-1}" in TEMPLATE
     assert "body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;" in TEMPLATE
     assert (
@@ -6530,7 +6607,25 @@ def test_a_rank_with_no_estimate_gives_the_rank_alone() -> None:
     given = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": 2.0}]), says)
     assert "Our estimate for this intersection: about 2.0 bike crashes" in given
     none = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": None}]), says)
-    assert "Risky intersection, rank 1." in none and "estimate" not in none
+    # "#1" to the eye, "Rank 1" to a screen reader.
+    rank = '<span aria-hidden="true">#1</span><span class="vh">Rank 1</span>'
+    assert f"Risky intersection, {rank}." in none and "estimate" not in none
+
+
+def test_a_change_of_years_keeps_the_buttons_the_site_added_to_an_open_card() -> None:
+    """The years rewrite a card's crash buttons; the route studies' (``site/route_links.py``,
+    class ``rl``) beside them stay, once each, also when no crash is left there."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY | {"y": 2021}], ranked=RANKED),
+        "const box=(key,rl)=>({dataset:{go:key},all:rl,set innerHTML(h){this.own=h;this.all=[];},"
+        "querySelectorAll(){return this.all;},append(...a){this.all.push(...a);}});"
+        "const key=(w=>at(w[0],w[1]))(where(DATA[0])),g=[box(key,['route']),box('0.00000,0.00000',['a','b']),box(key,[])];"
+        "T_.ids.seg.listeners.click.forEach(f=>f({target:{closest:()=>({dataset:{v:'risk'}})}}));"
+        "document.querySelectorAll=q=>q==='[data-go]'?g:[];yrSay();yrSay();"
+        "console.log(JSON.stringify(g.map(b=>[b.own===yrGo(b.dataset.go),b.all])));",
+    )
+    assert found == [[True, ["route"]], [True, ["a", "b"]], [True, []]]
 
 
 def test_a_changed_corner_on_the_risky_list_says_what_was_changed() -> None:
@@ -6760,7 +6855,7 @@ def test_two_listed_corners_at_one_place_each_have_a_circle() -> None:
     )
     circles, risky, odd, first = found
     assert [c[:2] for c in circles] == [[list(p), True] for p in at]
-    assert ["Risky, 1 of 2" in circles[0][2], "Risky, 2 of 2" in circles[1][2]] == [True, True]
+    assert ["#1 of 2" in circles[0][2], "#2 of 2" in circles[1][2]] == [True, True]
     assert (risky, odd, first) == (2, 2, True)
 
 
@@ -6926,3 +7021,147 @@ def test_the_years_choose_the_crashes_drawn_in_the_model_s_views() -> None:
     assert gray["paper"] == "crashes drawn: 2021–2023 only"
     assert (found["grayAll"]["dots"], found["grayNone"]["dots"]) == (2, 0)
     assert {found[k]["ranked"] for k in ("off", "cut", "bad")} == {len(RANKED)}
+
+
+def test_a_tick_opens_its_own_corner_and_paper_explains_it() -> None:
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            ODD | {"c": 1, "n": "Own / V", "o": 6, "t": 0.5},
+            ODD | {"c": 2, "si": 8, "n": "Near / V", "lat": 34.0502, "x": 3.0, "o": 9, "t": 0.5},
+        ],
+    }
+    changed = [
+        {
+            "n": "Own / V",
+            "lat": 34.05,
+            "lon": -118.05,
+            "s": "noted",
+            "m": "2022-05",
+            "t": "Changed: a signal.",
+        }
+    ]
+    script = _page_script([AWAY], unusual=corners, changed=changed)
+    assert "/*?switch*/" not in script and "HERE6" in script
+    # The ticks lie over the rings of the corners round them, which would take the tap.
+    assert 'L_.marker(ll,{pane:"marks",zIndexOffset:1e5,' in script
+    opened, key, six = _node(
+        LAYERS,
+        script,
+        "T_.set('view','unusual');for(const v of [...marked])marked.delete(v);{const out=[];"
+        "for(const [k,c] of unAt){c._map=map;c.openPopup=()=>out.push(k);c.getLatLng=()=>k===at(34.05,-118.05)?"
+        "{lat:0,lng:0}:{lat:1,lng:1};c.getRadius=()=>k===at(34.05,-118.05)?5:40;}"
+        "const px=map.latLngToContainerPoint;map.latLngToContainerPoint=ll=>ll.lat===0?{x:0,y:0}:"
+        "ll.lat===1?{x:10,y:10}:ll.lat===2?{x:4,y:4}:{x:20,y:4};"
+        # Two ticks 16 px apart: the room of either can lie over the other, so each is tapped by way of
+        # its neighbor's marker; then a tap beside both.
+        "const A=at(34.05,-118.05),B=at(34.0502,-118.05);ticks.length=0;"
+        "ticks.push([A,{lat:2,lng:2}],[B,{lat:3,lng:3}]);const tap=(x,y,key)=>"
+        "tickOpen({originalEvent:{x,y},containerPoint:{x:4,y:4}},CHANGED[0],key);map.mouseEventToContainerPoint=e=>e;tap(4,4,B);tap(20,4,A);tap(12,14,A);"
+        "map.latLngToContainerPoint=px;inPrint=true;"
+        "console.log(JSON.stringify([out,mkAlso(),SIX.get(at(34.05,-118.05))]));}",
+    )
+    assert opened == ["34.05000,-118.05000", "34.05020,-118.05000", "34.05020,-118.05000"]
+    # The tick is explained on paper with nothing else drawn over the view.
+    assert "A street change is on record" in key
+    # A map without the biking and walking switch knows its corners to six decimals too.
+    assert six == "34.050000,-118.050000"
+
+
+def test_every_short_kind_of_crash_is_its_own() -> None:
+    moves = ["going straight", "left turn", "right turn", "traveling wrong way", "entering traffic"]
+    ways = [
+        "same direction",
+        "opposite direction",
+        "from the cyclist's left",
+        "from the cyclist's right",
+        "direction not stated",
+    ]
+    kinds = [
+        f"cyclist{lost} {rider}; {other}"
+        for rider in [*moves, "not stated"]
+        for lost in ("", ", direction not stated,")
+        for other in [
+            "no other party",
+            "2 other parties",
+            *(
+                f"{p} {m}, {w}"
+                for p in movement.PARTY_WORDS
+                for m in [*moves, "parked"]
+                for w in ways
+            ),
+        ]
+    ]
+    who = ["driver turning left", "driver making another or unstated movement", "vehicle stopped"]
+    where = [
+        "in a crosswalk at an intersection",
+        "in a crosswalk away from an intersection",
+        "crossing outside a crosswalk",
+        "in the road or on its shoulder",
+        "not in the road",
+        "action not stated",
+    ]
+    kinds += [f"{a}; pedestrian {b}" for a in who for b in where]
+    # Two kinds may share their short words only where their whole sentence is one too.
+    held: dict[str, str] = {}
+    for kind in kinds:
+        assert held.setdefault(movement.brief(kind), movement.plain(kind)) == movement.plain(kind)
+    turn = "cyclist going straight; car or truck right turn, same direction"
+    assert movement.brief(turn) == "car or truck turning right, same direction"
+    assert movement.brief("driver turning left; pedestrian in a crosswalk at an intersection") == (
+        "driver turning left; pedestrian in intersection crosswalk"
+    )
+    # The wording settled for two whose paths crossed at a right angle is kept whole.
+    cross = "cyclist going straight; car or truck going straight, from the cyclist's left"
+    assert movement.brief(cross) == movement.plain(cross)
+
+
+def test_the_crashes_panel_opens_on_the_city_and_its_busiest_corners() -> None:
+    found = _node(
+        _page_script([*AT_CORNER, _crash(si=7, sv="1"), AWAY], sites=[CORNER]),
+        "const a=T_.panel(),n=DATA.length;console.log(JSON.stringify([a,citySays(DATA),"
+        "citySays([]),share(0,3),share(3,3),share(1,3),share(1,1)]))",
+    )
+    panel, says, nothing, none, every, third, one = found
+    assert "4</b> bike crashes recorded" in says and "<b>1</b> fatal" in says and nothing == ""
+    # Its class is its own: ``cs`` is the phone's short credits, hidden on a wider screen.
+    assert says.startswith('<p class="citysum">')
+    assert not re.search(r"[.]citysum[^{}]*[{]display:none", TEMPLATE)
+    assert panel.index("bike crashes recorded") < panel.index("In view")
+    assert panel.index("In view") < panel.index("Intersections with the most crashes in view")
+    assert "not a list of the most dangerous" in panel and "Fatal: 1" in panel
+    assert none == "None were at an intersection." and every == "All were at an intersection."
+    assert third == "About 33% were at an intersection." and one == "It was at an intersection."
+
+
+def test_the_opening_sentence_counts_the_city_as_its_page_does() -> None:
+    # One of these is drawn just past the city's line, which the city's page leaves out.
+    rows = [_crash(si=1), _crash(si=2, sv="1"), {**_crash(si=3, sv="1"), "eg": True}]
+    says, city, wide = _node(
+        _page_script(rows, sites=[CORNER]),
+        "const v=x=>{$('area').value=x;return citySays(DATA);};"
+        "console.log(JSON.stringify([v('la'),(DATA[2].eg=false,v('la')),(DATA[2].eg=true,v('all'))]))",
+    )
+    assert "<b>2</b> bike crashes recorded" in says and "<b>1</b> fatal" in says
+    assert says.endswith("The map also shows 1 just outside the city.</p>")
+    assert "<b>3</b> bike crashes recorded" in city and "just outside" not in city
+    assert "<b>3</b> bike crashes recorded" in wide and "just outside" not in wide
+    # With only such a crash left, the city has none, and the one drawn is still accounted for.
+    only = _node(
+        _page_script([{**_crash(si=1), "eg": True}], sites=[CORNER]),
+        "$('area').value='la';console.log(JSON.stringify(citySays(DATA)))",
+    )
+    assert "no bike crashes recorded" in only and "The map also shows 1 just outside" in only
+    assert "at an intersection" not in only
+
+
+@pytest.mark.parametrize(("zoom", "short"), [(12, True), (19, False)])
+def test_a_repeated_kind_is_said_in_full_among_the_diagrams(zoom: int, short: bool) -> None:
+    panel = _run(
+        [_crash(lon=-118.05), _crash(lon=-118.0501)],
+        f"T_.view({zoom});console.log(JSON.stringify(T_.panel()));",
+    )
+    title = "Most common kinds of crash" if short else "Repeated patterns"
+    repeated = panel[panel.index(title) :].split("Crashes in view")[0]
+    assert ("Car or truck turning right, same direction" in repeated) is short
+    assert ("unless it says otherwise" in repeated) is short

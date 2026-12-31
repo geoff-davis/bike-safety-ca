@@ -62,7 +62,10 @@ def test_each_map_marks_itself_and_the_other_ones_corners() -> None:
 
 def test_the_walking_page_speaks_of_pedestrians() -> None:
     walk = _page(True, {"risk": [], "unusual": []})
-    assert '<h1 id="title">Pedestrian crashes, ' in walk and "walking_model.md" in walk
+    assert (
+        '<h1 id="title"><span class="tv">Pedestrian crashes, </span>' in walk
+        and "walking_model.md" in walk
+    )
     prose = walk.replace("bike-safety-ca", "").replace("Biking: bike", "")
     assert not re.search(r"\b[Bb]ike (crash|injur)|\b[Cc]yclist", prose)
 
@@ -170,7 +173,7 @@ def _opened(
 
 def test_the_way_over_takes_the_open_corner_along() -> None:
     here = _opened("?view=unusual&corner=34.05000,-118.05000", listed=True)
-    assert here["said"].startswith("A / B Stand-out, 1 of 1 for biking")
+    assert here["said"].startswith("A / B Stand-out, #1 of 1 Rank 1 of 1 for biking")
     assert here["way"] == "other.html?view=unusual&corner=34.050000,-118.050000"
     assert here["hash"] == "walking"
     # The line for the other map's list is a link to the corner there, with the right plural.
@@ -216,7 +219,7 @@ def test_a_place_out_of_reach_or_beside_a_corner() -> None:
     assert _opened("?view=unusual&corner=x,y")["said"] == ""
     # The two maps can write one corner a last decimal apart.
     near = _opened("?view=unusual&corner=34.05000,-118.05001", listed=True)
-    assert near["said"].startswith("A / B Stand-out, 1 of 1")
+    assert near["said"].startswith("A / B Stand-out, #1 of 1 Rank 1 of 1")
 
 
 def _lists(*corners: tuple[str, str, int]) -> dict[str, Any]:

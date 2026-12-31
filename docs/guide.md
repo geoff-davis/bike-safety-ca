@@ -777,15 +777,35 @@ Zoomed in to the diagrams, the key shows each of these marks with its picture, u
 "Marks on a diagram"; "How to read a diagram" there explains them at length. A print
 carries that long list where it fits the sheet, and otherwise the short one.
 Crashes are placed at intersections by the same rules as the hold-out check.
-The side panel lists the crashes in view and the repeated patterns among them,
-such as a cyclist going straight and a car turning right the same way. On a
+The heading over the map is the city's name in every view, and the buttons after
+it keep their places, so the map starts at the same height whichever view is
+picked. The picked tab and the first line of the side panel say which view it
+is; the Biking and Walking switch says whose crashes they are (a map without
+the switch says so beside the name). A phone's heading and a print still name
+the view, as do the browser's tab and a shared link's preview.
+
+A pop-up opened from a mark beside the open key steps to the key's right, with
+its tip still on its mark, and the map slides if that is not enough
+(`clearKey` in the page's script). The key stays as the reader left it.
+
+The side panel opens with one sentence on all the crashes the filters keep (how
+many, in which years, fatal and serious apart, and the share at intersections:
+`citySays` in the page's script). Below it are the crashes in view, the five
+intersections with the most of them (`topHere`; a count of records, not the
+model's estimate, that follows the map as it moves) and the four most common
+kinds of crash, each with a button for the rest. A kind is named in a few words
+there (`brief` in `report/movement.py` shortens the full sentence by rule) and
+in full in its details and in print; the kinds where two paths crossed at a
+right angle keep the full sentence. Crashes with no other party recorded are
+folded under their own line. On a
 screen narrower than 760 pixels, such as a phone's, the panel is under the map
 and the page scrolls as a whole: the controls, the map, then the panel at its
 full length; a row that leads to a place on the map brings the map back into
 view. On such a screen the header keeps the title, the biking and walking
 switch, the views and Filters. Search, Copy link and Print wait behind one
 button, which is open when the address looks for a street (`find=`), and the
-marks that Layers offers are in the map's own layers button. A button on the
+marks that Layers offers are in the map's own layers button, with the choice of
+background map (on a wider screen that choice is in the Layers menu too). A button on the
 map gives it the whole screen (`body.maxed`); the same button or Escape puts
 everything back. Up to 480 pixels the lists are a sheet over the foot of the
 map with three places: its handle and one line, a peek, and the full height
@@ -891,7 +911,13 @@ ranking's corners in the city, the ranking's years, Benjamini-Hochberg at a 10%
 false discovery rate). Each has a green diamond, on by default in the view of
 more crashes than similar intersections and offered in the Layers menu on the
 others. That view's list ends with a table of them, and the pop-up of a corner
-in that list names its kind. "See these
+in that list names its kind. Each of the two lists opens with one line and its
+first ten rows; "How this list is made", under them, unfolds the rest of the
+explanation. A small gray check mark on a stand-out corner's circle or ring is a
+street change on record (`TICK` in the page's script): a tap on it opens the
+corner's pop-up. The site build adds a "Worth looking at" line to a listed
+corner's card, the same words as its row on the city page (`worth_looking` in
+`site/build.py`). "See these
 crashes" in a pop-up or the table opens the corner's crashes with the ones of
 that kind picked out and the rest drawn faint, until the filters or the view
 change.
@@ -1064,6 +1090,11 @@ makes the PDFs to go with it.
 The map shows individual crash records and carries the TIMS and CCRS
 credits; it, its PDFs and the summary tables may be shared or published (see
 "Crash records").
+
+On the site, a pop-up of an intersection that has a page of its own, on either crash map,
+links to it: "See this corner's page" (`site/corner_links.py`). The site build writes the
+addresses in from the list the pages are made from (`corner_pages.every`), so no map is
+drawn again when a page comes or goes, and a map on its own, as in a report, has no link.
 
 #### When someone tells us of a change
 
