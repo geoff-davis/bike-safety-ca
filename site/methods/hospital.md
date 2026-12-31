@@ -2,7 +2,7 @@
 
 ## The method in brief
 
-1. Download published counts of walking and biking injuries treated in emergency departments and admitted to hospital from the California Department of Public Health (CDPH). The counts are grouped by the patient's county of residence, age and sex.
+1. Download published counts of walking and biking injuries treated in emergency departments and admitted to hospital from the California Department of Public Health (CDPH). Most are grouped by the patient's county of residence, and some by the county of the hospital. They are also grouped by age and sex.
 2. Divide each count by the number of residents of the same place, ages and years, from the U.S. Census Bureau, and give it as a rate per 100,000 residents a year.
 3. Where CDPH hides a small count, treat it as "some whole number from 1 to 10" and show the result as a range. Never guess the hidden number or work it out from other figures.
 4. On the charts, add an interval showing how much the figure could move by chance alone.
@@ -119,7 +119,7 @@ Take ages 10–14 in an imagined county, 2023–2024.
 
 The crash maps on this site come from police crash reports. Those reports are made mainly for collisions involving motor vehicles. Hospital counts also include falls and other bicycle injuries that police reports seldom cover, so they show part of the problem that crash maps miss.
 
-The two are different sources counting different things: hospital figures are by where the patient lives, with no crash location; police reports are by where the crash happened. The site never combines them, and they should not be added together.
+The two are different sources counting different things: hospital figures are by where the patient lives, or for some by where they were treated, with no crash location; police reports are by where the crash happened. The site never combines them, and they should not be added together.
 
 ## Credit and the EpiCenter user agreement
 
@@ -135,7 +135,7 @@ Every table and chart on the hospital pages carries the credit: *Source: Califor
 
 - **Per resident, not per ride.** There is no count of riders or miles. A place or age group where more people ride will have more injuries per resident.
 - **Visits, not people.** The counts are hospital visits, and one person can have several.
-- **Where people live, not where they crashed.** Counts are by county of residence.
+- **Where people live, not where they crashed.** Most counts are by county of residence. Those marked as treated in the county are by where the hospital is. Neither says where the person was hurt.
 - **Coding.** A record names an e-bike or a motor vehicle only if it was noted. Hospitals differ in how fully they code causes, and a change in recording looks like a change in injuries.
 - **Seriousness and coding.** An e-bike is probably named more often on an admitted patient's fuller record, which would make e-bike injuries look more serious than they are.
 - **Comparing counties is not yet done.** The project has a method, tested on made-up data, for comparing all 58 counties fairly after allowing for age and small numbers. It needs every county's tables, which have not yet been pulled.

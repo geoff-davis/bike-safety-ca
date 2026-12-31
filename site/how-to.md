@@ -144,7 +144,7 @@ Start from a city's page, under **Walking and biking injuries across the county*
 1. The county's page opens with a summary. **How many people are hurt** then sets walking beside biking: people treated in hospital, and people police recorded as hurt or killed.
 2. Next come what police recorded about crashes with drivers, such as darkness and turning, and who is hurt, by age. Most counties also have a table of their cities, with a rate per resident where the police records allow one.
 3. The later sections, from **Bike injuries treated in hospital, by age**, are about biking only: rates by age, and trends since 2016.
-4. The hospital figures are by **county of residence**, except a row for people treated at the county's hospitals. They count people by where they live, not where they were hurt. They are not a total for one city, and a visitor hurt in the county is counted in their home county. The police figures count people by where the crash happened.
+4. Check whom each figure counts. Most hospital figures count **residents**: people who live in the county, wherever they were hurt. The row **Treated in the county** counts people treated at the county's hospitals, wherever they live. **Police figures** count people hurt or killed in crashes in the county, wherever they live. None of the hospital figures is for one city.
 5. Compare the county with the state's figures on the California page.
 
 Hospital figures show how many people are hurt, including in the falls and crashes that police reports miss. They measure something different from the crash map, so the two are never added together.

@@ -3166,8 +3166,9 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     assert (
         "</svg>Walking and biking injuries across the county</h2><p>How many people are hurt"
         " walking and biking, from hospital and police records, for Example County as a whole"
-        " and for California. Hospitals count people by where they live. Don’t add these"
-        " figures to the counts above.</p>" in city
+        " and for California. Most hospital figures count people by where they live, and"
+        " police figures by where the crash happened. Don’t add these figures to the counts"
+        " above.</p>" in city
     )
     # The hand-built blend gives no expected count, and the page promises none.
     table.assign(expected_bike_crashes=float("nan")).to_csv(ranked, index=False)
@@ -3253,12 +3254,15 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     # What the headline total covers, in one line under the figures, and in full over the
     # table of cities.
     assert (
-        '<p class="sub coverage">Records run to 2021; hospital figures count each county\'s'
+        '<p class="sub coverage">Records run to 2021; most hospital figures count each county\'s'
         ' residents. <a href="#cities">More</a></p>'
     ) in home
     table = home[home.index('<h2 id="cities">') :]
     assert "The crash total counts bike injury crashes police" in table
-    assert "Hospital figures count each county's residents, wherever they were hurt." in table
+    assert (
+        "Most hospital figures count each county's residents, wherever they were hurt. The county"
+        " pages also count people treated at the county's hospitals, wherever they live." in table
+    )
 
 
 def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(

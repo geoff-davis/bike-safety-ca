@@ -4052,8 +4052,8 @@ def city_page(
         f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries across the county</h2>'
         "<p>How many people are hurt walking and biking, from hospital and police records, for"
         f" {e(county.name) + ' as a whole and for California' if county.hospital else 'California'}."
-        " Hospitals count people by where they live. Don’t add these figures to the counts"
-        " above.</p>"
+        " Most hospital figures count people by where they live, and police figures by where"
+        " the crash happened. Don’t add these figures to the counts above.</p>"
         + _more(
             _how_link(site, "hospital", "How these figures are made", "../"),
             _guide_link(
@@ -4652,8 +4652,9 @@ def _hospital_section(counties: Sequence[County]) -> str:
     return (
         '<section class="hospital" aria-labelledby="hospital">'
         f'<h2 id="hospital">{_icon("hospital", 22)}Walking and biking injuries by county</h2>'
-        "<p>How many people are hurt walking and biking, from hospital and police records. Hospitals report by"
-        " where patients live, so these pages are by county and statewide, not by city.</p>"
+        "<p>How many people are hurt walking and biking, from hospital and police records."
+        " Hospital figures are by county and statewide, not by city. Most count people by"
+        " where they live. Police figures count people by where the crash happened.</p>"
         f'<ul class="pills">{links}</ul></section>'
     )
 
@@ -5003,7 +5004,7 @@ def _ends(shown: Sequence[City]) -> list[int]:
 
 def _in_brief(shown: Sequence[City]) -> str:
     """The home page's fine print under its figures, one line: how far the records run,
-    and that hospital figures count residents. The table's note says it in full."""
+    and that most hospital figures count residents. The table's note says it in full."""
     ends = _ends(shown)
     if not ends:
         return ""
@@ -5014,14 +5015,14 @@ def _in_brief(shown: Sequence[City]) -> str:
     else:
         run = f"Records run to between {ends[0]} and {ends[-1]} by city"
     return (
-        f'<p class="sub coverage">{run}; hospital figures count each county\'s residents.'
+        f'<p class="sub coverage">{run}; most hospital figures count each county\'s residents.'
         ' <a href="#cities">More</a></p>'
     )
 
 
 def _coverage(shown: Sequence[City], walked: int = 0) -> str:
     """What the home page's headline total covers (#306): police records of crashes in
-    the cities listed, whose latest year differs from city to city; hospital figures
+    the cities listed, whose latest year differs from city to city; most hospital figures
     count a county's residents instead. Said in full above the table of cities.
     ``walked``: how many have pedestrian counts, too; with only some, there is no total."""
     ends = _ends(shown)
@@ -5043,8 +5044,9 @@ def _coverage(shown: Sequence[City], walked: int = 0) -> str:
     return (
         f" The crash {'totals count bike and pedestrian' if every else 'total counts bike'}"
         " injury crashes police recorded"
-        f" at places in the cities listed.{some}{last} Hospital figures count each county's"
-        " residents, wherever they were hurt."
+        f" at places in the cities listed.{some}{last} Most hospital figures count each"
+        " county's residents, wherever they were hurt. The county pages also count people"
+        " treated at the county's hospitals, wherever they live."
     )
 
 
