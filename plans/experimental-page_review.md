@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted in round 2; round 3 covers the merge with main
-- Next action: reviewer, round 2
-- Base commit: `116e55d` (the head of `safercorners-move`, pull request 649); snapshot: `/tmp/bsc-review/experimental-page-r2/`
+- Status: complete, accepted in round 3
+- Next action: none; the merge waits for the user
+- Base commit: `586a3da` (main, with pull request 649 merged); snapshot: `/tmp/bsc-review/experimental-page-r3/`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `experimental-page-1`, round 2 of at most 3
+- Loop ID and round: `experimental-page-1`, round 3 of at most 3
 - Implementer: `bsc-experimental-page` (Claude, a remote session with no pane), worktree
   `bike-safety-ca-experimental-page`. Reply by appending the round and its verdict to this
   file only; send no prompt to any pane.
@@ -85,3 +85,31 @@
 - EXP-02 and EXP-03 resolved. A synthetic build with place set to ca and Helsinki linked showed the map without the conflicting sentence. Loading the configuration with place set to experimental rejected the folder collision before building.
 - Verified the snapshot tree and ran test_experimental.py, test_site_layout.py and test_site.py. All 258 tests passed. No new blocking findings. I did not repeat the production build or browser preview.
 - Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `bbb8a4bad5938f5d55b5dbaf5e0e19aa9c93bbfe`
+- Snapshot: `/tmp/bsc-review/experimental-page-r3/` (`staged.diff` is the whole change against main, `since-round-2.diff`
+  what the merge brought)
+- Pull request 649 was squash-merged as `586a3da`, so the base is now main. Its last commit
+  was merged into this branch, then main. `build.py` conflicted; main's files are identical
+  to that last commit's, so this branch's side was kept. The only difference from the tree
+  accepted in round 2 is main's entry in `plans/site.md`, besides this file.
+- Please confirm that the merge lost nothing and that the diff against main holds this
+  change alone.
+- Verification: the comparison above. `make check` runs on the result before the push, once
+  the site builds now running are done.
+
+## Verdict, experimental-page-1, round 3
+
+- Reviewer: bsc-reviewer
+- Tree: bbb8a4bad5938f5d55b5dbaf5e0e19aa9c93bbfe
+- No findings. Excluding the handoff and reversing only main’s publication log entry in memory reproduced the accepted round 2 tree exactly. The build.py conflict resolution preserved the reviewed code. The supplied diff against main contains only the experimental page change, its documentation, tests and review record.
+- Both diffs passed reverse application checks. All 63 focused tests in test_experimental.py and test_site_layout.py passed.
+- Verdict: accepted
+
+## After round 3
+
+- Site builds of `586a3da` (main) and of this change, 22 cities each, no warnings. The only
+  new file is `experimental/index.html`. The page's links work and the sitemap has it. The
+  home page was looked at at 1,280 px and 390 px.
